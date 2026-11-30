@@ -1,5 +1,6 @@
 #include "StlWriter.h"
 
+#include "ExportMeshUtil.h"
 #include "ExportSession.h"
 
 #include <assimp/scene.h>
@@ -18,39 +19,9 @@
 
 namespace
 {
+using namespace ExportMeshUtil;
+
 constexpr int kFlushBytes = 8 * 1024 * 1024;
-
-struct Instance
-{
-    const aiMesh* mesh;
-    aiMatrix4x4 world;
-};
-
-void collect(const aiScene* scene, const aiNode* node, const aiMatrix4x4& parent, std::vector<Instance>& out)
-{
-    if (!node)
-        return;
-    const aiMatrix4x4 world = parent * node->mTransformation;
-    for (unsigned int i = 0; i < node->mNumMeshes; ++i)
-        if (node->mMeshes[i] < scene->mNumMeshes)
-            out.push_back({ scene->mMeshes[node->mMeshes[i]], world });
-    for (unsigned int i = 0; i < node->mNumChildren; ++i)
-        collect(scene, node->mChildren[i], world, out);
-}
-
-bool isMirrored(const aiMatrix4x4& m)
-{
-    const double det = double(m.a1) * (double(m.b2) * m.c3 - double(m.b3) * m.c2)
-                     - double(m.a2) * (double(m.b1) * m.c3 - double(m.b3) * m.c1)
-                     + double(m.a3) * (double(m.b1) * m.c2 - double(m.b2) * m.c1);
-    return det < 0.0;
-}
-
-bool isIdentity(const aiMatrix4x4& m)
-{
-    return m.a1 == 1 && m.b2 == 1 && m.c3 == 1 && m.d4 == 1 && m.a2 == 0 && m.a3 == 0 && m.a4 == 0 && m.b1 == 0 && m.b3 == 0 && m.b4 == 0
-        && m.c1 == 0 && m.c2 == 0 && m.c4 == 0 && m.d1 == 0 && m.d2 == 0 && m.d3 == 0;
-}
 
 // The unit normal of the triangle (a, b, c), computed in double so that a very small or very large triangle keeps its direction;
 // (0, 0, 0) for a degenerate one.
@@ -67,34 +38,15 @@ aiVector3D facetNormal(const aiVector3D& a, const aiVector3D& b, const aiVector3
     return aiVector3D(float(nx / length), float(ny / length), float(nz / length));
 }
 
-void appendFloat(QByteArray& out, float value)
-{
-    if (!std::isfinite(value))
-        value = 0.0f;
-    char buffer[40];
-    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
-    out.append(buffer, static_cast<qsizetype>(result.ptr - buffer));
-}
-
 void appendVector(QByteArray& out, const char* prefix, const aiVector3D& v)
 {
     out.append(prefix);
-    appendFloat(out, v.x);
+    appendFloatText(out, v.x);
     out.append(' ');
-    appendFloat(out, v.y);
+    appendFloatText(out, v.y);
     out.append(' ');
-    appendFloat(out, v.z);
+    appendFloatText(out, v.z);
     out.append('\n');
-}
-
-void appendLittleEndianFloat(QByteArray& out, float value)
-{
-    if (!std::isfinite(value))
-        value = 0.0f;
-    std::uint32_t bits;
-    std::memcpy(&bits, &value, sizeof(bits));
-    const char bytes[4] = { char(bits & 0xff), char((bits >> 8) & 0xff), char((bits >> 16) & 0xff), char((bits >> 24) & 0xff) };
-    out.append(bytes, 4);
 }
 
 // A name on one line, without control characters; STL names have no quoting, so spaces stay and line breaks go.
@@ -121,7 +73,7 @@ ExportResult StlWriter::write(const ExportRequest& request) const
 
     ExportSession session(QStringLiteral("stl"));
     std::vector<Instance> instances;
-    collect(request.scene, request.scene->mRootNode, aiMatrix4x4(), instances);
+    collectInstances(request.scene, request.scene->mRootNode, aiMatrix4x4(), instances);
 
     // The triangles that will be written: a face of n >= 3 corners gives n - 2.
     std::uint64_t triangles = 0;
