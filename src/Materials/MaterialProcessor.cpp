@@ -2955,7 +2955,7 @@ QString MaterialProcessor::getGlbCacheDir(const QString& glbPath)
 	QString baseName = QFileInfo(glbPath).baseName();
 	QString cacheDir = QDir::tempPath()
 		+ "/ModelViewerCache/"
-		+ AppContext::SessionId()
+		+ ModelViewerApplication::sessionId()
 		+ "/"
 		+ baseName;
 

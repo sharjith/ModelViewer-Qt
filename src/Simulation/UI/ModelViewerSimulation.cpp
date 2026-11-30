@@ -80,10 +80,6 @@ namespace
 		return QLocale().toString(static_cast<qulonglong>(n));
 	}
 
-	// The status-bar progress bar is application-wide, but each document loads on its own: count the loads in flight so
-	// one document finishing does not hide the bar while another is still reading.
-	int g_simulationLoadsInFlight = 0;
-
 	// An all-steps range scan reads every step of a lazy result from disk and may take a while. It is not threaded (every
 	// reader of a step's data would need to lock against the loader, see
 	// LazySteps in ResultDataset.h), so a busy cursor is shown for its duration instead: cheap, no threading risk, and the
@@ -108,6 +104,8 @@ namespace
 		}
 	};
 }
+
+int ModelViewer::_simulationLoadsInFlight = 0;
 
 void ModelViewer::openSimulationResult()
 {
@@ -147,7 +145,7 @@ bool ModelViewer::openSimulationResultFile(const QString& path)
 
 	// Read and extract off the UI thread: a production-size result must not freeze the application.
 	_simulationLoadInFlight = true;
-	if (++g_simulationLoadsInFlight == 1)
+	if (++_simulationLoadsInFlight == 1)
 		MainWindow::showProgressBar(false);
 	QApplication::setOverrideCursor(Qt::WaitCursor);
 
@@ -159,9 +157,9 @@ bool ModelViewer::openSimulationResultFile(const QString& path)
 	connect(thread, &QThread::finished, thread, [self, thread, holder, path]() {
 		thread->deleteLater();
 		QApplication::restoreOverrideCursor();
-		if (--g_simulationLoadsInFlight <= 0)
+		if (--_simulationLoadsInFlight <= 0)
 		{
-			g_simulationLoadsInFlight = 0;
+			_simulationLoadsInFlight = 0;
 			MainWindow::hideProgressBar();
 		}
 		if (!self)
