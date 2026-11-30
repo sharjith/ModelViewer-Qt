@@ -30,8 +30,10 @@
 #include <QtEndian>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <unordered_map>
@@ -181,6 +183,11 @@ private:
     void addLights();
     void addCameras();
     double unitScaleForExtras() const;
+    void collectNodeNames(const aiNode* node);
+    // Animation data (an accessor without a buffer view target: it is not vertex data).
+    int addAnimationAccessor(const std::vector<float>& values, std::size_t count, const char* type, bool withBounds);
+    void finishSkins();
+    void addAnimations();
     bool primitiveFor(unsigned int meshIndex, QJsonObject& out);
     int meshFor(const aiNode* node);
     int addNode(const aiNode* node, double scale = 1.0);
@@ -206,6 +213,12 @@ private:
     QJsonArray _lightsJson;                                         // KHR_lights_punctual definitions
     QJsonArray _camerasJson;
     bool _variantsWritten = false;
+    QSet<QString> _allAiNodeNames;                                  // every node name of the scene (a joint must be one of them)
+    QHash<int, unsigned int> _skinMeshByNode;                       // glTF node -> the aiMesh whose bones its skin is made of
+    std::map<QStringList, int> _skinByJoints;                       // joint names -> glTF skin
+    std::unordered_map<unsigned int, std::vector<float>> _morphWeightsByMesh;  // aiMesh -> default weights of its morph targets
+    QJsonArray _skinsJson;
+    QJsonArray _animationsJson;
     QJsonArray _bufferViews;
     QJsonArray _accessors;
     std::vector<QJsonObject> _meshes;
@@ -488,6 +501,268 @@ void GltfBuilder::addCameras()
                                                               static_cast<double>(rotation.z), static_cast<double>(rotation.w) });
         _nodes.push_back(node);
         _sceneRoots.push_back(static_cast<int>(_nodes.size()) - 1);
+    }
+}
+
+void GltfBuilder::collectNodeNames(const aiNode* node)
+{
+    if (!node)
+        return;
+    const QString name = toQString(node->mName);
+    if (!name.isEmpty())
+        _allAiNodeNames.insert(name);
+    for (unsigned int i = 0; i < node->mNumChildren; ++i)
+        collectNodeNames(node->mChildren[i]);
+}
+
+int GltfBuilder::addAnimationAccessor(const std::vector<float>& values, std::size_t count, const char* type, bool withBounds)
+{
+    const std::size_t bytes = values.size() * sizeof(float);
+    const int view = addBufferView(_bin.append(values.data(), bytes), bytes, 0); // no target: not vertex data
+    if (!withBounds || count == 0)
+        return addAccessor(view, kComponentFloat, count, type, nullptr, nullptr);
+    const std::size_t components = values.size() / count;
+    std::vector<double> lo(components, std::numeric_limits<double>::infinity());
+    std::vector<double> hi(components, -std::numeric_limits<double>::infinity());
+    for (std::size_t i = 0; i < count; ++i)
+        for (std::size_t c = 0; c < components; ++c)
+        {
+            lo[c] = std::min(lo[c], static_cast<double>(values[i * components + c]));
+            hi[c] = std::max(hi[c], static_cast<double>(values[i * components + c]));
+        }
+    return addAccessor(view, kComponentFloat, count, type, &lo, &hi);
+}
+
+// Skins: one per distinct joint list. The joints are glTF nodes (found by the bone's name), the inverse bind matrices are written
+// column-major. A joint's parent chain and the mesh node stay under the same file node, so a unit scale put on that node cancels out
+// of the skinning and needs no change here.
+void GltfBuilder::finishSkins()
+{
+    for (auto it = _skinMeshByNode.constBegin(); it != _skinMeshByNode.constEnd(); ++it)
+    {
+        const aiMesh* mesh = _scene->mMeshes[it.value()];
+        QStringList names;
+        for (unsigned int b = 0; b < mesh->mNumBones; ++b)
+            names.append(toQString(mesh->mBones[b]->mName));
+
+        int skinIndex = -1;
+        const auto known = _skinByJoints.find(names);
+        if (known != _skinByJoints.end())
+            skinIndex = known->second;
+        else
+        {
+            QJsonArray joints;
+            std::vector<float> inverseBind;
+            inverseBind.reserve(names.size() * 16);
+            for (unsigned int b = 0; b < mesh->mNumBones; ++b)
+            {
+                joints.append(_nodeIndexByAiName.value(names[static_cast<int>(b)], 0));
+                const aiMatrix4x4& m = mesh->mBones[b]->mOffsetMatrix;
+                const float column[16] = { m.a1, m.b1, m.c1, m.d1, m.a2, m.b2, m.c2, m.d2, m.a3, m.b3, m.c3, m.d3, m.a4, m.b4, m.c4, m.d4 };
+                inverseBind.insert(inverseBind.end(), column, column + 16);
+            }
+            QJsonObject skin;
+            skin.insert(QStringLiteral("joints"), joints);
+            skin.insert(QStringLiteral("inverseBindMatrices"), num(addAnimationAccessor(inverseBind, names.size(), "MAT4", false)));
+            _skinsJson.append(skin);
+            skinIndex = _skinsJson.size() - 1;
+            _skinByJoints[names] = skinIndex;
+        }
+        _nodes[static_cast<std::size_t>(it.key())].insert(QStringLiteral("skin"), skinIndex);
+    }
+}
+
+// Animations from the scene's aiAnimation list: node translation / rotation / scale channels and morph weights, all LINEAR (the
+// viewer interpolates linearly and keeps no other mode). The scene builder fills a channel type a node does not animate with one key
+// at time 0 holding the node's own value; such a key is not an animation and is not written.
+void GltfBuilder::addAnimations()
+{
+    const auto base = [&](int node, const char* key, std::array<float, 4> fallback) {
+        std::array<float, 4> out = fallback;
+        const QJsonArray values = _nodes[static_cast<std::size_t>(node)].value(QString::fromLatin1(key)).toArray();
+        for (int i = 0; i < values.size() && i < 4; ++i)
+            out[static_cast<std::size_t>(i)] = static_cast<float>(values[i].toDouble());
+        return out;
+    };
+
+    for (unsigned int ai = 0; ai < _scene->mNumAnimations; ++ai)
+    {
+        const aiAnimation* animation = _scene->mAnimations[ai];
+        if (!animation)
+            continue;
+        const double ticksPerSecond = animation->mTicksPerSecond > 0.0 ? animation->mTicksPerSecond : 25.0;
+        QJsonArray samplers;
+        QJsonArray channels;
+
+        const auto addChannel = [&](int node, const char* path, const std::vector<float>& times, const std::vector<float>& values, const char* type) {
+            QJsonObject sampler;
+            sampler.insert(QStringLiteral("input"), num(addAnimationAccessor(times, times.size(), "SCALAR", true)));
+            sampler.insert(QStringLiteral("output"), num(addAnimationAccessor(values, std::string(type) == "SCALAR" ? values.size() : times.size(), type, false)));
+            samplers.append(sampler);
+            QJsonObject target;
+            target.insert(QStringLiteral("node"), num(node));
+            target.insert(QStringLiteral("path"), QString::fromLatin1(path));
+            QJsonObject channel;
+            channel.insert(QStringLiteral("sampler"), num(samplers.size() - 1));
+            channel.insert(QStringLiteral("target"), target);
+            channels.append(channel);
+        };
+
+        for (unsigned int ci = 0; ci < animation->mNumChannels; ++ci)
+        {
+            const aiNodeAnim* channel = animation->mChannels[ci];
+            if (!channel)
+                continue;
+            const QString name = toQString(channel->mNodeName);
+            const auto found = _nodeIndexByAiName.constFind(name);
+            if (found == _nodeIndexByAiName.constEnd())
+            {
+                _session.warn(QStringLiteral("animation \"%1\": its node \"%2\" is not in the exported hierarchy; the channel was left out")
+                    .arg(toQString(animation->mName), name));
+                continue;
+            }
+            const int node = found.value();
+            if (_nodes[static_cast<std::size_t>(node)].contains(QStringLiteral("matrix")))
+            {
+                _session.warn(QStringLiteral("animation \"%1\": node \"%2\" has a matrix (skew), which cannot be animated; the channel was left out")
+                    .arg(toQString(animation->mName), name));
+                continue;
+            }
+
+            // The scene builder gives a node that animates only some of translation / rotation / scale a one-key channel for each of the
+            // others (the Assimp writer needed them). Next to a channel with several keys such a channel is filler, whatever value it
+            // holds; a node whose channels all have one key is a static pose and is written as it is.
+            const bool realAnimation = std::max({ channel->mNumPositionKeys, channel->mNumRotationKeys, channel->mNumScalingKeys }) > 1;
+
+            // Times strictly increasing, from ticks to seconds.
+            const auto secondsOf = [&](double ticks) { return static_cast<float>(ticks / ticksPerSecond); };
+            const auto closeTo = [](float a, float b) { return std::fabs(a - b) < 1e-5f; };
+
+            if (channel->mNumPositionKeys > 0)
+            {
+                std::vector<float> times, values;
+                for (unsigned int k = 0; k < channel->mNumPositionKeys; ++k)
+                {
+                    const float t = secondsOf(channel->mPositionKeys[k].mTime);
+                    if (!times.empty() && t <= times.back())
+                        continue;
+                    times.push_back(t);
+                    values.push_back(channel->mPositionKeys[k].mValue.x);
+                    values.push_back(channel->mPositionKeys[k].mValue.y);
+                    values.push_back(channel->mPositionKeys[k].mValue.z);
+                }
+                const auto b = base(node, "translation", { 0.0f, 0.0f, 0.0f, 0.0f });
+                const bool placeholder = times.size() == 1 && (realAnimation || (times[0] == 0.0f && closeTo(values[0], b[0]) && closeTo(values[1], b[1]) && closeTo(values[2], b[2])));
+                if (!times.empty() && !placeholder)
+                    addChannel(node, "translation", times, values, "VEC3");
+            }
+            if (channel->mNumRotationKeys > 0)
+            {
+                std::vector<float> times, values;
+                for (unsigned int k = 0; k < channel->mNumRotationKeys; ++k)
+                {
+                    const float t = secondsOf(channel->mRotationKeys[k].mTime);
+                    if (!times.empty() && t <= times.back())
+                        continue;
+                    aiQuaternion q = channel->mRotationKeys[k].mValue; // (w, x, y, z)
+                    q.Normalize();
+                    times.push_back(t);
+                    values.push_back(q.x);
+                    values.push_back(q.y);
+                    values.push_back(q.z);
+                    values.push_back(q.w);
+                }
+                const auto b = base(node, "rotation", { 0.0f, 0.0f, 0.0f, 1.0f });
+                const bool placeholder = times.size() == 1 && (realAnimation || (times[0] == 0.0f && closeTo(values[0], b[0]) && closeTo(values[1], b[1]) && closeTo(values[2], b[2]) && closeTo(values[3], b[3])));
+                if (!times.empty() && !placeholder)
+                    addChannel(node, "rotation", times, values, "VEC4");
+            }
+            if (channel->mNumScalingKeys > 0)
+            {
+                std::vector<float> times, values;
+                for (unsigned int k = 0; k < channel->mNumScalingKeys; ++k)
+                {
+                    const float t = secondsOf(channel->mScalingKeys[k].mTime);
+                    if (!times.empty() && t <= times.back())
+                        continue;
+                    times.push_back(t);
+                    values.push_back(channel->mScalingKeys[k].mValue.x);
+                    values.push_back(channel->mScalingKeys[k].mValue.y);
+                    values.push_back(channel->mScalingKeys[k].mValue.z);
+                }
+                const auto b = base(node, "scale", { 1.0f, 1.0f, 1.0f, 0.0f });
+                const bool placeholder = times.size() == 1 && (realAnimation || (times[0] == 0.0f && closeTo(values[0], b[0]) && closeTo(values[1], b[1]) && closeTo(values[2], b[2])));
+                if (!times.empty() && !placeholder)
+                    addChannel(node, "scale", times, values, "VEC3");
+            }
+        }
+
+        // Morph target weights: one output value per target and key.
+        for (unsigned int mi = 0; mi < animation->mNumMorphMeshChannels; ++mi)
+        {
+            const aiMeshMorphAnim* channel = animation->mMorphMeshChannels[mi];
+            if (!channel || channel->mNumKeys == 0 || !channel->mKeys)
+                continue;
+            const QString name = toQString(channel->mName);
+            const auto found = _nodeIndexByAiName.constFind(name);
+            if (found == _nodeIndexByAiName.constEnd())
+            {
+                _session.warn(QStringLiteral("animation \"%1\": the morph target node \"%2\" is not in the exported hierarchy; the channel was left out")
+                    .arg(toQString(animation->mName), name));
+                continue;
+            }
+            const unsigned int targets = channel->mKeys[0].mNumValuesAndWeights;
+            std::vector<float> times, values;
+            for (unsigned int k = 0; k < channel->mNumKeys; ++k)
+            {
+                const aiMeshMorphKey& key = channel->mKeys[k];
+                const float t = static_cast<float>(key.mTime / ticksPerSecond);
+                if ((!times.empty() && t <= times.back()) || key.mNumValuesAndWeights != targets)
+                    continue;
+                times.push_back(t);
+                for (unsigned int w = 0; w < targets; ++w)
+                    values.push_back(static_cast<float>(key.mWeights[w]));
+            }
+            if (times.empty() || targets == 0)
+                continue;
+
+            std::vector<int> carriers;
+            const std::function<void(int)> collect = [&](int node) {
+                const QJsonObject& object = _nodes[static_cast<std::size_t>(node)];
+                if (object.contains(QStringLiteral("mesh")))
+                {
+                    const int meshIndex = object.value(QStringLiteral("mesh")).toInt(-1);
+                    if (meshIndex >= 0 && static_cast<std::size_t>(meshIndex) < _meshes.size())
+                    {
+                        const QJsonArray primitives = _meshes[static_cast<std::size_t>(meshIndex)].value(QStringLiteral("primitives")).toArray();
+                        if (!primitives.isEmpty() && primitives[0].toObject().value(QStringLiteral("targets")).toArray().size() == static_cast<int>(targets))
+                            carriers.push_back(node);
+                    }
+                    return;
+                }
+                for (const QJsonValue& child : object.value(QStringLiteral("children")).toArray())
+                    collect(child.toInt());
+            };
+            collect(found.value());
+            if (carriers.empty())
+            {
+                _session.warn(QStringLiteral("animation \"%1\": no mesh with %2 morph targets under node \"%3\"; the weights channel was left out")
+                    .arg(toQString(animation->mName)).arg(targets).arg(name));
+                continue;
+            }
+            for (const int carrier : carriers)
+                addChannel(carrier, "weights", times, values, "SCALAR");
+        }
+
+        if (channels.isEmpty())
+            continue;
+        QJsonObject out;
+        const QString name = toQString(animation->mName);
+        if (!name.isEmpty())
+            out.insert(QStringLiteral("name"), name);
+        out.insert(QStringLiteral("samplers"), samplers);
+        out.insert(QStringLiteral("channels"), channels);
+        _animationsJson.append(out);
     }
 }
 
@@ -783,6 +1058,109 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
         }
     }
 
+    // Skinning: JOINTS_0 (indices into the skin's joint list, which is the order of the mesh's bones) and WEIGHTS_0, at most four
+    // influences per vertex, as the viewer holds them. Only when every bone names a node of the scene.
+    if (mode == 4 && mesh->mNumBones > 0 && mesh->mBones && mesh->mNumBones <= 65535u)
+    {
+        bool resolvable = true;
+        for (unsigned int b = 0; b < mesh->mNumBones && resolvable; ++b)
+            resolvable = mesh->mBones[b] && _allAiNodeNames.contains(toQString(mesh->mBones[b]->mName));
+        if (resolvable)
+        {
+            struct Influence { std::array<std::uint16_t, 4> joint{}; std::array<float, 4> weight{}; int count = 0; };
+            std::vector<Influence> influences(n);
+            for (unsigned int b = 0; b < mesh->mNumBones; ++b)
+            {
+                const aiBone* bone = mesh->mBones[b];
+                for (unsigned int w = 0; w < bone->mNumWeights; ++w)
+                {
+                    const unsigned int vertex = bone->mWeights[w].mVertexId;
+                    const float weight = bone->mWeights[w].mWeight;
+                    if (vertex >= n || weight <= 0.0f)
+                        continue;
+                    Influence& inf = influences[vertex];
+                    if (inf.count < 4)
+                    {
+                        inf.joint[static_cast<std::size_t>(inf.count)] = static_cast<std::uint16_t>(b);
+                        inf.weight[static_cast<std::size_t>(inf.count)] = weight;
+                        ++inf.count;
+                    }
+                    else
+                    {
+                        std::size_t smallest = 0;
+                        for (std::size_t k = 1; k < 4; ++k)
+                            if (inf.weight[k] < inf.weight[smallest])
+                                smallest = k;
+                        if (weight > inf.weight[smallest])
+                        {
+                            inf.joint[smallest] = static_cast<std::uint16_t>(b);
+                            inf.weight[smallest] = weight;
+                        }
+                    }
+                }
+            }
+            std::vector<std::uint16_t> joints(n * 4, 0);
+            std::vector<float> weights(n * 4, 0.0f);
+            for (std::size_t i = 0; i < n; ++i)
+            {
+                const Influence& inf = influences[i];
+                float sum = 0.0f;
+                for (int k = 0; k < inf.count; ++k)
+                    sum += inf.weight[static_cast<std::size_t>(k)];
+                if (sum <= 0.0f)
+                {
+                    weights[i * 4] = 1.0f; // no influence at all: follow the first joint
+                    continue;
+                }
+                for (int k = 0; k < inf.count; ++k)
+                {
+                    joints[i * 4 + static_cast<std::size_t>(k)] = inf.joint[static_cast<std::size_t>(k)];
+                    weights[i * 4 + static_cast<std::size_t>(k)] = inf.weight[static_cast<std::size_t>(k)] / sum; // the weights add up to 1
+                }
+            }
+            const std::size_t jointBytes = joints.size() * sizeof(std::uint16_t);
+            const int jointView = addBufferView(_bin.append(joints.data(), jointBytes), jointBytes, kArrayBuffer);
+            attributes.insert(QStringLiteral("JOINTS_0"), num(addAccessor(jointView, kComponentUShort, n, "VEC4", nullptr, nullptr)));
+            attributes.insert(QStringLiteral("WEIGHTS_0"), num(addFloatAttribute(weights, n, 4, "VEC4", false)));
+        }
+    }
+
+    // Morph targets: the scene holds each target as absolute positions / normals, glTF as deltas from the base.
+    QJsonArray morphTargets;
+    if (mode == 4 && mesh->mNumAnimMeshes > 0 && mesh->mAnimMeshes)
+    {
+        std::vector<float> defaultWeights;
+        for (unsigned int k = 0; k < mesh->mNumAnimMeshes; ++k)
+        {
+            const aiAnimMesh* target = mesh->mAnimMeshes[k];
+            QJsonObject targetAttributes;
+            if (target && target->mNumVertices == n && target->mVertices)
+            {
+                _scratch.resize(n * 3);
+                for (std::size_t i = 0; i < n; ++i)
+                {
+                    _scratch[i * 3 + 0] = target->mVertices[i].x - mesh->mVertices[i].x;
+                    _scratch[i * 3 + 1] = target->mVertices[i].y - mesh->mVertices[i].y;
+                    _scratch[i * 3 + 2] = target->mVertices[i].z - mesh->mVertices[i].z;
+                }
+                targetAttributes.insert(QStringLiteral("POSITION"), num(addFloatAttribute(_scratch, n, 3, "VEC3", true)));
+                if (target->mNormals && hasNormals)
+                {
+                    for (std::size_t i = 0; i < n; ++i)
+                    {
+                        _scratch[i * 3 + 0] = target->mNormals[i].x - mesh->mNormals[i].x;
+                        _scratch[i * 3 + 1] = target->mNormals[i].y - mesh->mNormals[i].y;
+                        _scratch[i * 3 + 2] = target->mNormals[i].z - mesh->mNormals[i].z;
+                    }
+                    targetAttributes.insert(QStringLiteral("NORMAL"), num(addFloatAttribute(_scratch, n, 3, "VEC3", false)));
+                }
+            }
+            morphTargets.append(targetAttributes); // a target the scene could not provide stays an empty one, so the weights still line up
+            defaultWeights.push_back(target ? target->mWeight : 0.0f);
+        }
+        _morphWeightsByMesh[meshIndex] = defaultWeights;
+    }
+
     // Indices: 16-bit when every index fits (a 16-bit index may not be 65535: that value is the restart marker).
     int indexAccessor = 0;
     if (n <= 65535u)
@@ -806,6 +1184,8 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
     primitive.insert(QStringLiteral("indices"), num(indexAccessor));
     if (mode != 4)
         primitive.insert(QStringLiteral("mode"), num(mode));
+    if (!morphTargets.isEmpty())
+        primitive.insert(QStringLiteral("targets"), morphTargets);
     if (materialIndex >= 0)
         primitive.insert(QStringLiteral("material"), num(materialIndex));
     if (!variantMappings.isEmpty())
@@ -860,6 +1240,21 @@ int GltfBuilder::meshFor(const aiNode* node)
     if (!name.isEmpty() && !isGeneratedNodeName(name))
         mesh.insert(QStringLiteral("name"), name);
     mesh.insert(QStringLiteral("primitives"), primitives);
+    for (unsigned int meshIndex : key)
+    {
+        const auto weights = _morphWeightsByMesh.find(meshIndex);
+        if (weights == _morphWeightsByMesh.end() || weights->second.empty())
+            continue;
+        const bool anyWeight = std::any_of(weights->second.begin(), weights->second.end(), [](float w) { return w != 0.0f; });
+        if (anyWeight)
+        {
+            QJsonArray defaults;
+            for (const float w : weights->second)
+                defaults.append(static_cast<double>(w));
+            mesh.insert(QStringLiteral("weights"), defaults);
+        }
+        break;
+    }
     _meshes.push_back(mesh);
     const int index = static_cast<int>(_meshes.size()) - 1;
     _meshCache[key] = index;
@@ -881,7 +1276,25 @@ int GltfBuilder::addNode(const aiNode* node, double scale)
 
     const int meshIndex = meshFor(node);
     if (meshIndex >= 0)
+    {
         object.insert(QStringLiteral("mesh"), num(meshIndex));
+        for (unsigned int i = 0; i < node->mNumMeshes; ++i)
+        {
+            const unsigned int aiMeshIndex = node->mMeshes[i];
+            if (aiMeshIndex < _scene->mNumMeshes && _scene->mMeshes[aiMeshIndex] && _scene->mMeshes[aiMeshIndex]->mNumBones > 0)
+            {
+                bool resolvable = true;
+                const aiMesh* skinned = _scene->mMeshes[aiMeshIndex];
+                for (unsigned int b = 0; b < skinned->mNumBones && resolvable; ++b)
+                    resolvable = skinned->mBones[b] && _allAiNodeNames.contains(toQString(skinned->mBones[b]->mName));
+                if (resolvable)
+                {
+                    _skinMeshByNode.insert(index, aiMeshIndex);
+                    break;
+                }
+            }
+        }
+    }
 
     QJsonArray children;
     for (unsigned int i = 0; i < node->mNumChildren; ++i)
@@ -909,6 +1322,7 @@ void GltfBuilder::build()
     const aiNode* root = _scene->mRootNode;
     if (!root)
         return;
+    collectNodeNames(root);
 
     // The scene's synthetic root only exists because an aiScene needs one: its children become the glTF scene's nodes. A root
     // that carries a transform or meshes is a real node and is kept.
@@ -935,6 +1349,8 @@ void GltfBuilder::build()
         _sceneRoots.push_back(addNode(root));
     }
 
+    finishSkins();
+    addAnimations();
     addLights();
     addCameras();
 }
@@ -973,6 +1389,10 @@ QJsonObject GltfBuilder::json(const QString& binaryUri) const
     }
     if (!_camerasJson.isEmpty())
         root.insert(QStringLiteral("cameras"), _camerasJson);
+    if (!_skinsJson.isEmpty())
+        root.insert(QStringLiteral("skins"), _skinsJson);
+    if (!_animationsJson.isEmpty())
+        root.insert(QStringLiteral("animations"), _animationsJson);
     if (!_materialsJson.isEmpty())
         root.insert(QStringLiteral("materials"), _materialsJson);
     if (!_textures.textures().isEmpty())
