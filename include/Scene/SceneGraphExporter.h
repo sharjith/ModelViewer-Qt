@@ -12,6 +12,8 @@ class SceneMesh;
 
 #include <assimp/scene.h>
 
+#include "LengthUnits.h"
+
 class SceneGraph;
 struct SceneNode;
 class SceneNode;
@@ -60,7 +62,11 @@ public:
         QHash<QUuid, QString>* outMeshNodeNameByUuid = nullptr,
         // allowedTopLevelNodes: optional; when non-empty only these top-level nodes are exported and allowedSourceFiles is
         // ignored. For a node that has no source file (content pasted into the document), which the file list cannot name.
-        const QList<const SceneNode*>& allowedTopLevelNodes = QList<const SceneNode*>());
+        const QList<const SceneNode*>& allowedTopLevelNodes = QList<const SceneNode*>(),
+        // outFileUnits: optional output, one entry per child of the returned scene's root node (the exported files, in order):
+        // the length unit that file declares or the user set (LengthUnit::Unknown when it has none). The document default and the
+        // millimetre fallback are NOT applied here: a writer must scale only from a unit that is actually known.
+        std::vector<LengthUnit>* outFileUnits = nullptr);
 
 private:
     static aiNode* buildNodeRecursive(

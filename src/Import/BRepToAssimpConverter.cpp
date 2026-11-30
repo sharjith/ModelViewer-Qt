@@ -52,18 +52,6 @@
 #include <BRepLib.hxx>
 #include <ShapeUpgrade_UnifySameDomain.hxx>
 
-// Per-document STEP colour map (populated by XCAFSTEPProcessor::buildStepColorMap).
-BRepToAssimpConverter::StepColorMap BRepToAssimpConverter::s_stepColorMap;
-BRepToAssimpConverter::StepColorMap BRepToAssimpConverter::s_faceColourOverrides;
-
-// Per-document B-Rep edge data, keyed by aiMesh* produced during this load.
-std::unordered_map<const aiMesh*, BRepToAssimpConverter::OccEdgeData>
-    BRepToAssimpConverter::s_occEdges;
-
-// Per-document B-Rep per-face axis data, keyed by aiMesh* produced during this load.
-std::unordered_map<const aiMesh*, BRepToAssimpConverter::OccFaceData>
-    BRepToAssimpConverter::s_occFaces;
-
 namespace {
 // Settings > Import/Export > OpenCascade: rebuild faces the mesher could not tessellate (default on).
 bool healUntessellatedFacesEnabled()
@@ -222,13 +210,12 @@ Standard_Real BRepToAssimpConverter::resolveAngularDeflection()
  */
 namespace
 {
-std::atomic<bool> s_fillMeshGaps{false};
 thread_local bool t_groupIsSolid = false;
 } // namespace
 
 void BRepToAssimpConverter::setFillMeshGaps(bool enabled)
 {
-	s_fillMeshGaps = enabled;
+	_fillMeshGaps = enabled;
 }
 
 aiScene* BRepToAssimpConverter::convert(const std::vector<ShapeWithNameAndTrsf>& shapeTuples, bool copyTriangulation,
@@ -397,16 +384,16 @@ aiScene* BRepToAssimpConverter::convert(const TopoDS_Shape& shape, const Quantit
 	std::vector<aiMesh*> meshes;
 
 	// One colour per face of a group when any face of it has an override (the rest take `color`), else empty.
-	const auto overrideColours = [&color](const TopTools_IndexedMapOfShape& group) {
+	const auto overrideColours = [this, &color](const TopTools_IndexedMapOfShape& group) {
 		std::vector<aiColor4D> colours;
-		if (s_faceColourOverrides.empty())
+		if (_faceColourOverrides.empty())
 			return colours;
 		colours.reserve(static_cast<size_t>(group.Extent()));
 		bool any = false;
 		for (int f = 1; f <= group.Extent(); ++f)
 		{
-			const auto found = s_faceColourOverrides.find(group(f));
-			if (found != s_faceColourOverrides.end())
+			const auto found = _faceColourOverrides.find(group(f));
+			if (found != _faceColourOverrides.end())
 			{
 				any = true;
 				colours.emplace_back(static_cast<float>(found->second.Red()), static_cast<float>(found->second.Green()),
@@ -649,12 +636,12 @@ aiScene* BRepToAssimpConverter::cloneConverted(const aiScene* source)
 		return nullptr;
 	for (unsigned int i = 0; i < source->mNumMeshes && i < copy->mNumMeshes; ++i)
 	{
-		const auto edges = s_occEdges.find(source->mMeshes[i]);
-		if (edges != s_occEdges.end())
-			s_occEdges[copy->mMeshes[i]] = edges->second;
-		const auto faces = s_occFaces.find(source->mMeshes[i]);
-		if (faces != s_occFaces.end())
-			s_occFaces[copy->mMeshes[i]] = faces->second;
+		const auto edges = _occEdges.find(source->mMeshes[i]);
+		if (edges != _occEdges.end())
+			_occEdges[copy->mMeshes[i]] = edges->second;
+		const auto faces = _occFaces.find(source->mMeshes[i]);
+		if (faces != _occFaces.end())
+			_occFaces[copy->mMeshes[i]] = faces->second;
 	}
 	return copy;
 }
@@ -665,35 +652,33 @@ void BRepToAssimpConverter::discardConverted(aiScene* master)
 		return;
 	for (unsigned int i = 0; i < master->mNumMeshes; ++i)
 	{
-		s_occEdges.erase(master->mMeshes[i]);
-		s_occFaces.erase(master->mMeshes[i]);
+		_occEdges.erase(master->mMeshes[i]);
+		_occFaces.erase(master->mMeshes[i]);
 	}
 	delete master;
 }
 
-// Clears per-document colour caches.  Called before each new file load.
-// Face colours found under a definition label by the XCAF sub-label scan, by label entry; cleared with the other per-document caches.
-static std::unordered_map<std::string, std::unordered_map<TopoDS_Shape, Quantity_Color, ShapeHasher, ShapeEqual>> s_definitionFaceColours;
+// Clears what was kept from the previous file.  Called before each new file load.
 
 void BRepToAssimpConverter::clearColorCache()
 {
-	s_definitionFaceColours.clear();
-	s_stepColorMap.clear();
-	s_faceColourOverrides.clear();
+	_definitionFaceColours.clear();
+	_stepColorMap.clear();
+	_faceColourOverrides.clear();
 	clearEdgeCache();
 }
 
 void BRepToAssimpConverter::clearEdgeCache()
 {
-	s_occEdges.clear();
-	s_occFaces.clear();
+	_occEdges.clear();
+	_occFaces.clear();
 }
 
 const BRepToAssimpConverter::OccEdgeData*
-BRepToAssimpConverter::getPrecomputedEdges(const aiMesh* mesh)
+BRepToAssimpConverter::getPrecomputedEdges(const aiMesh* mesh) const
 {
-	auto it = s_occEdges.find(mesh);
-	return (it != s_occEdges.end()) ? &it->second : nullptr;
+	auto it = _occEdges.find(mesh);
+	return (it != _occEdges.end()) ? &it->second : nullptr;
 }
 
 void BRepToAssimpConverter::registerPrecomputedEdges(const aiMesh* mesh, OccEdgeSegments segments, OccEdgeBoundaries bounds)
@@ -702,7 +687,7 @@ void BRepToAssimpConverter::registerPrecomputedEdges(const aiMesh* mesh, OccEdge
 	OccEdgeData data;
 	data.segments = std::move(segments);
 	data.bounds   = std::move(bounds);
-	s_occEdges[mesh] = std::move(data);
+	_occEdges[mesh] = std::move(data);
 }
 
 std::unique_ptr<aiMesh> BRepToAssimpConverter::mergeConvertedMeshes(std::vector<std::unique_ptr<aiMesh>>& parts)
@@ -795,27 +780,27 @@ std::unique_ptr<aiMesh> BRepToAssimpConverter::mergeConvertedMeshes(std::vector<
 		edges.bounds.push_back(static_cast<int>(edges.segments.size() / 3));
 		if (!anyCircles)
 			edges.circles.clear();
-		s_occEdges[merged.get()] = std::move(edges);
+		_occEdges[merged.get()] = std::move(edges);
 	}
 	if (allFaceTables && !faceTables.bounds.empty())
 	{
 		faceTables.bounds.push_back(static_cast<int>(faceTotal));
-		s_occFaces[merged.get()] = std::move(faceTables);
+		_occFaces[merged.get()] = std::move(faceTables);
 	}
 	for (const auto& part : parts)
 	{
-		s_occEdges.erase(part.get());
-		s_occFaces.erase(part.get());
+		_occEdges.erase(part.get());
+		_occFaces.erase(part.get());
 	}
 	parts.clear();
 	return merged;
 }
 
 const BRepToAssimpConverter::OccFaceData*
-BRepToAssimpConverter::getPrecomputedFaces(const aiMesh* mesh)
+BRepToAssimpConverter::getPrecomputedFaces(const aiMesh* mesh) const
 {
-	auto it = s_occFaces.find(mesh);
-	return (it != s_occFaces.end()) ? &it->second : nullptr;
+	auto it = _occFaces.find(mesh);
+	return (it != _occFaces.end()) ? &it->second : nullptr;
 }
 
 // Tessellates all unique non-degenerate B-Rep edges in faceGroup and returns
@@ -909,22 +894,22 @@ BRepToAssimpConverter::extractEdgesFromFaceGroup(
 // Stores the shape→colour map built by XCAFSTEPProcessor::buildStepColorMap().
 void BRepToAssimpConverter::setStepColorMap(const StepColorMap& map)
 {
-	s_stepColorMap = map;
+	_stepColorMap = map;
 }
 
 void BRepToAssimpConverter::setFaceColourOverrides(StepColorMap map)
 {
-	s_faceColourOverrides = std::move(map);
+	_faceColourOverrides = std::move(map);
 }
 
 // Converts a group of faces to Assimp meshes, grouping by colour.
 //
 // Colour resolution priority (part-level then face-level):
-//   Part: A. s_stepColorMap solid lookup (direct STEP entity scan, primary for AP214)
+//   Part: A. _stepColorMap solid lookup (direct STEP entity scan, primary for AP214)
 //         B. XCAF instance label  (per-occurrence override)
 //         C. XCAF definition label
 //         D. Grey fallback
-//   Face: A. s_stepColorMap face lookup  (STYLED_ITEM → ADVANCED_FACE)
+//   Face: A. _stepColorMap face lookup  (STYLED_ITEM → ADVANCED_FACE)
 //         B. XCAF TDF_ChildIterator scan (fallback for non-AP214 / future OCCT)
 //
 // The STEP entity map is built by XCAFSTEPProcessor::buildStepColorMap() which walks
@@ -963,12 +948,12 @@ std::vector<aiMesh*> BRepToAssimpConverter::convertFaceGroupToMeshesWithCache(
 	// If that has no explicit STEP colour, fall back to the definition root shape.
 	// This avoids multi-body parts incorrectly inheriting the first coloured sub-solid's
 	// colour across all sibling solids.
-	if (!s_stepColorMap.empty() && !defLabel.IsNull() && !shapeTool.IsNull())
+	if (!_stepColorMap.empty() && !defLabel.IsNull() && !shapeTool.IsNull())
 	{
 		if (!colorContextShape.IsNull())
 		{
-			auto it = s_stepColorMap.find(colorContextShape);
-			if (it != s_stepColorMap.end())
+			auto it = _stepColorMap.find(colorContextShape);
+			if (it != _stepColorMap.end())
 			{
 				partColor = it->second;
 				hasPartColor = true;
@@ -978,8 +963,8 @@ std::vector<aiMesh*> BRepToAssimpConverter::convertFaceGroupToMeshesWithCache(
 		const TopoDS_Shape rootShape = shapeTool->GetShape(defLabel);
 		if (!hasPartColor && !rootShape.IsNull())
 		{
-			auto it = s_stepColorMap.find(rootShape);
-			if (it != s_stepColorMap.end())
+			auto it = _stepColorMap.find(rootShape);
+			if (it != _stepColorMap.end())
 			{
 				partColor    = it->second;
 				hasPartColor = true;
@@ -991,7 +976,7 @@ std::vector<aiMesh*> BRepToAssimpConverter::convertFaceGroupToMeshesWithCache(
 	// When the STEP map is populated we trust it exclusively for part colour;
 	// XCAF can return stale or misattributed colours for AP214 assemblies because
 	// FindShape() is unreliable in OCCT 7.x — skipping it avoids contamination.
-	if (!hasPartColor && s_stepColorMap.empty() && !colorTool.IsNull())
+	if (!hasPartColor && _stepColorMap.empty() && !colorTool.IsNull())
 	{
 		if (!instanceLabel.IsNull() && !instanceLabel.IsEqual(defLabel))
 		{
@@ -1021,13 +1006,13 @@ std::vector<aiMesh*> BRepToAssimpConverter::convertFaceGroupToMeshesWithCache(
 	std::unordered_map<TopoDS_Shape, Quantity_Color, ShapeHasher, ShapeEqual> faceColorMap;
 
 	// A. STEP colour map — per-face colours (STYLED_ITEM → ADVANCED_FACE)
-	if (!s_stepColorMap.empty())
+	if (!_stepColorMap.empty())
 	{
 		for (int f = 1; f <= faceGroup.Extent(); ++f)
 		{
 			const TopoDS_Face face = TopoDS::Face(faceGroup(f));
-			auto it = s_stepColorMap.find(face);
-			if (it != s_stepColorMap.end())
+			auto it = _stepColorMap.find(face);
+			if (it != _stepColorMap.end())
 				faceColorMap[face] = it->second;
 		}
 	}
@@ -1040,8 +1025,8 @@ std::vector<aiMesh*> BRepToAssimpConverter::convertFaceGroupToMeshesWithCache(
 		TCollection_AsciiString entry;
 		TDF_Tool::Entry(defLabel, entry);
 		const std::string definitionKey = entry.ToCString();
-		auto scanned = s_definitionFaceColours.find(definitionKey);
-		if (scanned == s_definitionFaceColours.end())
+		auto scanned = _definitionFaceColours.find(definitionKey);
+		if (scanned == _definitionFaceColours.end())
 		{
 			std::unordered_map<TopoDS_Shape, Quantity_Color, ShapeHasher, ShapeEqual> definitionColours;
 			for (TDF_ChildIterator it(defLabel); it.More(); it.Next())
@@ -1059,7 +1044,7 @@ std::vector<aiMesh*> BRepToAssimpConverter::convertFaceGroupToMeshesWithCache(
 					definitionColours[subShape] = faceCol;
 				}
 			}
-			scanned = s_definitionFaceColours.emplace(definitionKey, std::move(definitionColours)).first;
+			scanned = _definitionFaceColours.emplace(definitionKey, std::move(definitionColours)).first;
 		}
 		for (int f = 1; f <= faceGroup.Extent(); ++f)
 		{
@@ -1853,7 +1838,7 @@ aiMesh* BRepToAssimpConverter::convertFaceGroupToMesh(const TopTools_IndexedMapO
 		}
 	}
 
-	if (s_fillMeshGaps && t_groupIsSolid && !vertices.empty() && !faces.empty())
+	if (_fillMeshGaps && t_groupIsSolid && !vertices.empty() && !faces.empty())
 	{
 		// A solid has no open boundary: what is left open between its faces is a tessellation gap, closed here.
 		const size_t originalTriangles = faces.size();
@@ -1926,7 +1911,7 @@ aiMesh* BRepToAssimpConverter::convertFaceGroupToMesh(const TopTools_IndexedMapO
 	{
 		OccEdgeData edges = extractEdgesFromFaceGroup(faceGroup, deflection);
 		if (!edges.segments.empty())
-			s_occEdges[result] = std::move(edges);
+			_occEdges[result] = std::move(edges);
 	}
 
 	// Cache the per-face axis data collected during the triangle loop above
@@ -1935,7 +1920,7 @@ aiMesh* BRepToAssimpConverter::convertFaceGroupToMesh(const TopTools_IndexedMapO
 	if (!faceData.bounds.empty())
 	{
 		faceData.bounds.push_back(static_cast<int>(faces.size()));
-		s_occFaces[result] = std::move(faceData);
+		_occFaces[result] = std::move(faceData);
 	}
 
 	return result;

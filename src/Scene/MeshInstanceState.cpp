@@ -60,12 +60,17 @@ bool intersectTriangle(const QVector3D& rayPos,
 {
     // Same double-sided Moller-Trumbore test previously used by each retained
     // TriangleMollerTrumbore object, now evaluated directly over indexed data.
+    // The tolerances are relative to the triangle's own size. The determinant `a` grows with the triangle's area, so an absolute
+    // 1e-7 rejected every triangle of a very small model (edges around 3e-4 or less) as "parallel to the ray" and the CPU pick
+    // only hit the larger ones. `a` is compared with |edge1| * |edge2| (the sine of the angle between ray and triangle plane
+    // times a constant), in double so that a tiny edge length squared does not underflow.
     constexpr float epsilon = 0.0000001f;
     const QVector3D edge1 = v1 - v0;
     const QVector3D edge2 = v2 - v0;
     const QVector3D h = QVector3D::crossProduct(rayDir, edge2);
     const float a = QVector3D::dotProduct(edge1, h);
-    if (a > -epsilon && a < epsilon)
+    const double edgeProduct2 = static_cast<double>(edge1.lengthSquared()) * static_cast<double>(edge2.lengthSquared());
+    if (static_cast<double>(a) * static_cast<double>(a) <= static_cast<double>(epsilon) * static_cast<double>(epsilon) * edgeProduct2)
         return false;
 
     const float f = 1.0f / a;
@@ -80,7 +85,8 @@ bool intersectTriangle(const QVector3D& rayPos,
         return false;
 
     const float distance = f * QVector3D::dotProduct(edge2, q);
-    if (distance <= epsilon)
+    // A hit has to be in front of the ray origin by more than round-off on the triangle's own scale.
+    if (distance <= epsilon * (edge1.length() + edge2.length()))
         return false;
 
     outDistance = distance;

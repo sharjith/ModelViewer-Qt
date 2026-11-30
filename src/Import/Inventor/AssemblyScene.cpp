@@ -139,11 +139,13 @@ public:
         }
 
         // Faces carry the colour the part saves for them; the placed copies share the faces, so the colours still match.
-        BRepToAssimpConverter::setFaceColourOverrides(_overrides);
+        BRepToAssimpConverter ownConverter;
+        BRepToAssimpConverter& converter = _options.converter ? *_options.converter : ownConverter;
+        converter.setFaceColourOverrides(_overrides);
         report(say(QT_TRANSLATE_NOOP("InventorImport", "Converting %1 bodies to the scene")).arg(_tuples.size()), 0.90);
         // The converter moves the bar itself; keep it inside the 90 to 97 % reserved for the conversion.
-        std::unique_ptr<aiScene> scene(BRepToAssimpConverter::convert(_tuples, false, nullptr, 90, 97));
-        BRepToAssimpConverter::setFaceColourOverrides({});
+        std::unique_ptr<aiScene> scene(converter.convert(_tuples, false, nullptr, 90, 97));
+        converter.setFaceColourOverrides({});
         if (!scene || !scene->mRootNode || scene->mNumMeshes == 0)
             throw std::runtime_error("Inventor assembly did not produce display geometry");
         report(say(QT_TRANSLATE_NOOP("InventorImport", "Arranging the model tree")), 0.97);

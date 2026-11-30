@@ -54,6 +54,9 @@
 #include "GltfVariantData.h"
 
 
+class BRepToAssimpConverter; // owned by the loader (see brep())
+struct DefinitionPrepCache; // owned by the loader (see AssImpModelLoader.cpp)
+
 class AssImpModelProgressHandler : public QObject, public Assimp::ProgressHandler
 {
 	Q_OBJECT
@@ -294,7 +297,7 @@ public:
 	// on a pool of threads. It is pure CPU work on the meshes' own arrays, and was done one mesh at a time on the GUI thread inside
 	// the SceneMesh constructor. Meshes that are skinned, morphed, not triangle lists or carry OCC face tables are left to the
 	// constructor as before.
-	static void optimizeBatch(std::vector<AssImpMeshData>& batch);
+	void optimizeBatch(std::vector<AssImpMeshData>& batch);
 
 	// GUI side of the progressive hand-off: moves the oldest waiting batch out of the queue. Returns false when none is waiting.
 	// The worker keeps converting the next batch while the viewer creates meshes for this one; it only waits when more than
@@ -433,6 +436,12 @@ private:
 	std::unique_ptr<aiScene> _xcafScene; // Owns the scene an OCC document processor built (STEP, IGES, BREP, VRML).
 	Jt::ImportResult _jt;
 	LengthUnit _declaredLengthUnit = LengthUnit::Unknown;
+	// The B-Rep converter of this loader: the colour maps and the edge / face tables of the file being read live in it, so two loaders
+	// (documents loading at the same time) share nothing. Made on first use.
+	std::unique_ptr<BRepToAssimpConverter> _brep;
+	BRepToAssimpConverter& brep();
+	// What the repeats of one part take from its first occurrence (see optimizeBatch); made with the loader, so loads never share it.
+	std::unique_ptr<DefinitionPrepCache> _definitionPrep;
 	
 	SceneMeshInfo _sceneStats; // Holds statistics about the scene
 	int _totalNodeCount = 0;

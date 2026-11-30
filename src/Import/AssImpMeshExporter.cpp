@@ -1,14 +1,13 @@
-#include "ObjColourBaking.h"
 #include "AssImpMeshExporter.h"
 #include "RenderableMesh.h"
 #include "SceneMesh.h"
 #include "Material.h"
 #include "UnlitMaterialExport.h"
-#include "GltfPostProcessor.h"
 #include <assimp/GltfMaterial.h>
 
 #include <numeric>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -23,6 +22,44 @@
 
 namespace
 {
+// A texture that came out of a GLB is kept in the texture packaging as "glb://<file>::<image>"; this is the same image under one name
+// whichever file it came from.
+QString normalisedGlbPath(const QString& path)
+{
+    if (path.startsWith(QStringLiteral("glb://")) && path.contains(QStringLiteral("::")))
+        return QStringLiteral("glb://") + path.mid(path.lastIndexOf(QStringLiteral("::")) + 2);
+    return path;
+}
+
+// glTF and GLB are written by GltfWriter (ExportFormatRegistry); this exporter does not produce them any more.
+bool isGltfFamilyTarget(const QString& exportPath, const QString& formatId)
+{
+    const QString suffix = QFileInfo(exportPath).suffix().toLower();
+    return suffix == QLatin1String("glb") || suffix == QLatin1String("gltf") || suffix == QLatin1String("gltf-binary")
+        || formatId == QLatin1String("glb2") || formatId == QLatin1String("gltf2");
+}
+}
+
+namespace
+{
+// Wall-clock time per export phase, one "[ExportProfile]" line each (always on: a handful of lines per export).
+class ExportProfile
+{
+public:
+    explicit ExportProfile(const char* what) : _what(what) { _timer.start(); }
+    void phase(const char* name)
+    {
+        const qint64 now = _timer.elapsed();
+        qDebug().noquote() << QStringLiteral("[ExportProfile] %1 / %2: %3 ms (total %4 ms)").arg(_what, name).arg(now - _last).arg(now);
+        _last = now;
+    }
+
+private:
+    const char* _what;
+    QElapsedTimer _timer;
+    qint64 _last = 0;
+};
+
 void setFaceIndices(aiFace& face, std::initializer_list<unsigned int> values)
 {
     face.mNumIndices = static_cast<unsigned int>(values.size());
@@ -285,11 +322,16 @@ aiReturn AssImpMeshExporter::exportMeshes(
     _currentSettings = settings;
     _lastEmbeddedIndexMapping.clear();
     _packedTextureCache.clear();
-    _lastVariantEntries.clear();
 
     logMessage(QString("=== AssImpMeshExporter::exportMeshes ==="));
     logMessage(QString("Target: %1").arg(exportPath));
     logMessage(QString("Output directory: %1").arg(settings.outputDirectory));
+
+    if (isGltfFamilyTarget(exportPath, settings.formatId))
+    {
+        logError("glTF and GLB are written by GltfWriter, not by this exporter");
+        return aiReturn_FAILURE;
+    }
 
     if (meshes.empty())
     {
@@ -513,59 +555,6 @@ aiReturn AssImpMeshExporter::exportMeshes(
             .arg(indices.size()));
     }
 
-    // ===== STEP 2b: Add variant materials (KHR_materials_variants export) =====
-    QMap<int, Material> variantMatsByJsonIdx2b;  // non-default variant mat index -> Material
-    if (!settings.variantNames.isEmpty())
-    {
-        logMessage("Step 2b: Adding variant materials for KHR_materials_variants export...");
-
-        for (size_t vi = 0; vi < validMeshes.size(); ++vi)
-        {
-            const SceneMesh* mesh = validMeshes[vi];
-            MeshVariantExportEntry entry;
-
-            if (!mesh->hasVariants())
-            {
-                _lastVariantEntries.append(entry);  // empty entry preserves 1:1 indexing
-                continue;
-            }
-
-            entry.variantMappings = mesh->variantMappings();
-
-            int defaultKey      = exportedBaseMaterialKey(mesh);
-            int defaultMatIdx   = static_cast<int>(aiMeshes[vi]->mMaterialIndex);
-            entry.matKeyToJsonMatIdx[defaultKey] = defaultMatIdx;
-
-            const QMap<int, Material>& varMats = mesh->allVariantMaterials();
-            for (auto it = varMats.constBegin(); it != varMats.constEnd(); ++it)
-            {
-                int key = it.key();
-                if (key == defaultKey) continue;  // default is already in aiMaterials
-
-                aiMaterial* varAiMat = createMaterial(it.value(), _lastTexturePackage, exportPath, mesh->getName());
-                if (!varAiMat)
-                {
-                    logWarning(QString("  -> Failed to create variant material (key %1) for mesh: %2")
-                        .arg(key).arg(mesh->getName()));
-                    continue;
-                }
-
-                int newMatIdx = static_cast<int>(aiMaterials.size());
-                aiMaterials.push_back(varAiMat);
-                entry.matKeyToJsonMatIdx[key] = newMatIdx;
-                variantMatsByJsonIdx2b[newMatIdx] = it.value();
-
-                logMessage(QString("  -> Variant material (key=%1 -> mat[%2]) added for mesh: %3")
-                    .arg(key).arg(newMatIdx).arg(mesh->getName()));
-            }
-
-            _lastVariantEntries.append(entry);
-        }
-
-        logMessage(QString("  -> %1 variant entries built, %2 total materials")
-            .arg(_lastVariantEntries.size()).arg(aiMaterials.size()));
-    }
-
     if (aiMeshes.empty())
     {
         logError("No valid meshes created");
@@ -588,19 +577,11 @@ aiReturn AssImpMeshExporter::exportMeshes(
 
     logMessage("  -> Scene hierarchy created");
 
-    // OBJ has no vertex colours: turn them into materials (vertex colours take precedence)
-    if (ext == "obj")
-    {
-        const ObjColourBaking::Result baked = ObjColourBaking::bake(newScene.get());
-        logMessage(QString("  -> OBJ vertex colours -> materials: %1 meshes recoloured, %2 added by splitting, %3 materials created")
-            .arg(baked.meshesChanged).arg(baked.meshesAdded).arg(baked.materialsCreated));
-    }
-
     // ===== STEP 4: Export via Assimp =====
     logMessage("Step 4: Exporting to file...");
 
     Assimp::Exporter exporter;
-    const aiExportFormatDesc* format = findExportFormat(exportPath.toStdString(), exporter);
+    const aiExportFormatDesc* format = findExportFormat(exportPath.toStdString(), exporter, settings.formatId);
 
     if (!format)
     {
@@ -627,62 +608,6 @@ aiReturn AssImpMeshExporter::exportMeshes(
     logMessage(QString("  -> Meshes: %1").arg(aiMeshes.size()));
     logMessage(QString("  -> Materials: %1").arg(aiMaterials.size()));
     logMessage(QString("  -> Textures: %1").arg(_lastTexturePackage.textures.size()));
-
-    // ===== STEP 5: Post-process to add lights and fix materials =====
-    logMessage("Step 5: Post-processing exported file...");
-
-    auto logCallback = [this](const QString& msg) { logMessage(msg); };
-
-    // Names for the punctual lights (parallel to settings.lights); always set, so a previous export's names never leak into this one.
-    GltfPostProcessor::setLightExportNames(settings.lightNames);
-
-    // Register camera data so the post-processor injects glTF cameras.
-    if (!settings.cameras.isEmpty())
-        GltfPostProcessor::setGltfCameraData(settings.cameras);
-    else
-        GltfPostProcessor::clearGltfCameraData();
-
-    // Register variant data so the post-processor writes KHR_materials_variants
-    if (!settings.variantNames.isEmpty() && !_lastVariantEntries.isEmpty())
-    {
-        GltfPostProcessor::setVariantExportData(settings.variantNames, _lastVariantEntries);
-        GltfPostProcessor::setVariantMaterialData(variantMatsByJsonIdx2b);
-        logMessage(QString("  -> Variant export: %1 variants, %2 mesh entries, %3 variant materials registered")
-            .arg(settings.variantNames.size()).arg(_lastVariantEntries.size())
-            .arg(variantMatsByJsonIdx2b.size()));
-    }
-    else
-    {
-        GltfPostProcessor::clearVariantExportData();
-    }
-
-    // Register pointer-animation data for KHR_animation_pointer injection.
-    if (!settings.animationDataList.isEmpty())
-        GltfPostProcessor::setPointerAnimationData(
-            settings.animationDataList, settings.nodeIndexToExportedName);
-    else
-        GltfPostProcessor::clearPointerAnimationData();
-
-    if (isGLB)
-    {
-        if (GltfPostProcessor::postProcessGlbFileWithMaterials(
-            exportPath, meshes, settings.lights, logCallback, textureSubfolder, _lastTexturePackage.pathMapping, _lastEmbeddedIndexMapping))
-            logMessage("  -> Post-processing complete");
-        else
-            logWarning("  -> Post-processing failed (file may still be valid)");
-    }
-    else if (QFileInfo(exportPath).suffix().toLower() == "gltf")
-    {
-        if (GltfPostProcessor::postProcessGltfFileWithMaterials(
-            exportPath, meshes, settings.lights, logCallback, textureSubfolder, _lastTexturePackage.pathMapping, _lastEmbeddedIndexMapping))
-            logMessage("  -> Post-processing complete");
-        else
-            logWarning("  -> Post-processing failed (file may still be valid)");
-    }
-
-    GltfPostProcessor::clearVariantExportData();    // Always clean up after use
-    GltfPostProcessor::clearGltfCameraData();       // Always clean up after use
-    GltfPostProcessor::clearPointerAnimationData(); // Always clean up after use
 
     // ===== STEP 6: Cleanup temp texture folder for GLB exports =====
     if (isGLB && settings.copyTextures && !_lastTexturePackage.textures.empty())
@@ -741,9 +666,16 @@ aiReturn AssImpMeshExporter::exportScene(
     const std::string& exportPath,
     const ExportSettings& settings)
 {
+    ExportProfile profile("exportScene");
     logMessage(QString("=== AssImpMeshExporter::exportScene (GLB with Embedded Textures) ==="));
     logMessage(QString("Target: %1").arg(QString::fromStdString(exportPath)));
     logMessage(QString("Output directory: %1").arg(settings.outputDirectory));
+
+    if (isGltfFamilyTarget(QString::fromStdString(exportPath), settings.formatId))
+    {
+        logError("glTF and GLB are written by GltfWriter, not by this exporter");
+        return aiReturn_FAILURE;
+    }
 
     if (!scene)
     {
@@ -816,7 +748,7 @@ aiReturn AssImpMeshExporter::exportScene(
             }
         }
         
-        // Add normalised-path aliases so the GltfPostProcessor's normalisedGlbPath()
+        // Add normalised-path aliases so normalisedGlbPath()
         // lookups ("glb://image_N") find the same entries as the full-path keys
         // ("glb://D:/path/model.glb::image_N") that packageTextures stored.
         // Without this, findOrCreateTexture() misses existing embedded textures and
@@ -826,7 +758,7 @@ aiReturn AssImpMeshExporter::exportScene(
             for (auto it = _lastTexturePackage.pathMapping.constBegin();
                  it != _lastTexturePackage.pathMapping.constEnd(); ++it)
             {
-                const QString normKey = GltfPostProcessor::normalisedGlbPath(it.key());
+                const QString normKey = normalisedGlbPath(it.key());
                 if (normKey != it.key())
                 {
                     aliases.append({normKey, it.value()});
@@ -870,8 +802,10 @@ aiReturn AssImpMeshExporter::exportScene(
     // copy may contain stale aiMesh/aiNode entries.  Prune them here so that
     // scene->mMeshes and the meshes vector are in 1-to-1 correspondence before
     // applyMaterialsToScene() rebuilds the material array.
+    profile.phase("1 package textures");
     logMessage("Step 2: Syncing scene to mesh store...");
     syncSceneToMeshStore(scene, meshes);
+    profile.phase("2 sync scene to mesh store");
 
     // ===== STEP 3: Apply materials to scene =====
     // syncSceneToMeshStore produces scene->mMeshes[] in ASCENDING sceneIndex order.
@@ -886,83 +820,7 @@ aiReturn AssImpMeshExporter::exportScene(
             return a->getSceneIndex() < b->getSceneIndex();
         });
     applyMaterialsToScene(scene, sortedMeshes, QString::fromStdString(exportPath));
-
-    // ===== STEP 3b: Add variant materials (KHR_materials_variants export) =====
-    _lastVariantEntries.clear();
-    QMap<int, Material> variantMatsByJsonIdx3b;  // non-default variant mat index -> Material
-    if (!settings.variantNames.isEmpty())
-    {
-        logMessage("Step 3b: Adding variant materials for KHR_materials_variants export...");
-
-        // Collect all new variant aiMaterials so we can extend scene->mMaterials
-        std::vector<aiMaterial*> variantAiMats;
-
-        for (size_t vi = 0; vi < sortedMeshes.size() && vi < scene->mNumMeshes; ++vi)
-        {
-            const SceneMesh* mesh = sortedMeshes[vi];
-            MeshVariantExportEntry entry;
-
-            if (!mesh || !mesh->hasVariants())
-            {
-                _lastVariantEntries.append(entry);
-                continue;
-            }
-
-            entry.variantMappings = mesh->variantMappings();
-
-            // The default aiMaterial index is whatever applyMaterialsToScene assigned
-            int defaultKey    = exportedBaseMaterialKey(mesh);
-            int defaultMatIdx = static_cast<int>(scene->mMeshes[vi]->mMaterialIndex);
-            entry.matKeyToJsonMatIdx[defaultKey] = defaultMatIdx;
-
-            const QMap<int, Material>& varMats = mesh->allVariantMaterials();
-            for (auto it = varMats.constBegin(); it != varMats.constEnd(); ++it)
-            {
-                int key = it.key();
-                if (key == defaultKey) continue;
-
-                aiMaterial* varAiMat = createMaterial(
-                    it.value(), _lastTexturePackage,
-                    QString::fromStdString(exportPath), mesh->getName());
-                if (!varAiMat)
-                {
-                    logWarning(QString("  -> Failed to create variant material (key %1) for: %2")
-                        .arg(key).arg(mesh->getName()));
-                    continue;
-                }
-
-                // New mat index = current scene mat count + number added so far
-                int newMatIdx = static_cast<int>(scene->mNumMaterials) +
-                                static_cast<int>(variantAiMats.size());
-                variantAiMats.push_back(varAiMat);
-                entry.matKeyToJsonMatIdx[key] = newMatIdx;
-                variantMatsByJsonIdx3b[newMatIdx] = it.value();
-
-                logMessage(QString("  -> Variant material (key=%1 -> mat[%2]) added for: %3")
-                    .arg(key).arg(newMatIdx).arg(mesh->getName()));
-            }
-
-            _lastVariantEntries.append(entry);
-        }
-
-        // Extend scene->mMaterials to include the variant materials
-        if (!variantAiMats.empty())
-        {
-            unsigned int oldCount = scene->mNumMaterials;
-            unsigned int newCount = oldCount + static_cast<unsigned int>(variantAiMats.size());
-            aiMaterial** newArray = new aiMaterial*[newCount];
-            for (unsigned int i = 0; i < oldCount; ++i)
-                newArray[i] = scene->mMaterials[i];
-            for (size_t i = 0; i < variantAiMats.size(); ++i)
-                newArray[oldCount + i] = variantAiMats[i];
-            delete[] scene->mMaterials;
-            scene->mMaterials = newArray;
-            scene->mNumMaterials = newCount;
-
-            logMessage(QString("  -> Extended scene materials: %1 default + %2 variant = %3 total")
-                .arg(oldCount).arg(variantAiMats.size()).arg(newCount));
-        }
-    }
+    profile.phase("3 apply materials");
 
     // ===== STEP 4: Embed textures in scene (CRITICAL FOR GLB) =====
     logMessage("Step 4: Embedding textures in scene...");
@@ -990,19 +848,12 @@ aiReturn AssImpMeshExporter::exportScene(
         updateSceneMaterialPaths(scene, _lastTexturePackage);
     }
 
-    // ===== STEP 4c: OBJ has no vertex colours: turn them into materials (vertex colours take precedence) =====
-    if (ext == "obj")
-    {
-        const ObjColourBaking::Result baked = ObjColourBaking::bake(scene);
-        logMessage(QString("Step 4c: OBJ vertex colours -> materials: %1 meshes recoloured, %2 added by splitting, %3 materials created")
-            .arg(baked.meshesChanged).arg(baked.meshesAdded).arg(baked.materialsCreated));
-    }
-
+    profile.phase("4 embed textures / update paths");
     // ===== STEP 5: Export =====
     logMessage("Step 5: Exporting scene...");
 
     Assimp::Exporter exporter;
-    const aiExportFormatDesc* format = findExportFormat(exportPath, exporter);
+    const aiExportFormatDesc* format = findExportFormat(exportPath, exporter, settings.formatId);
 
     if (!format)
     {
@@ -1017,9 +868,9 @@ aiReturn AssImpMeshExporter::exportScene(
 
     // Set export flags for GLB to embed textures
     aiReturn result;
-    if (ext == "glb" || ext == "gltf-binary")
+    if (settings.formatId.isEmpty() && (ext == "glb" || ext == "gltf-binary"))
     {
-        // Use glTF2 exporter with embedding
+        // No format chosen by id: a .glb always means the glTF2 binary exporter (with embedded textures)
         logMessage("  -> Exporting with embedded textures...");
         result = exporter.Export(scene, "glb2", exportPath.c_str());
     }
@@ -1035,6 +886,7 @@ aiReturn AssImpMeshExporter::exportScene(
         return result;
     }
 
+    profile.phase("5 Assimp write");
     logMessage(QString("Export successful!"));
     logMessage(QString("  -> File: %1").arg(QString::fromStdString(exportPath)));
     logMessage(QString("  -> Meshes: %1").arg(scene->mNumMeshes));
@@ -1045,84 +897,6 @@ aiReturn AssImpMeshExporter::exportScene(
     if (isGLB && !embeddedTextureNames.isEmpty())
         patchGlbImageNames(exportFilePath, embeddedTextureNames, scene,
             _lastTexturePackage.textureDirectory, &_lastEmbeddedIndexMapping);
-
-    // OBJ-specific: patch the .mtl file with PBR extension lines (Pm, Pr, map_Pm,
-    // map_Pr, map_Ke, norm) that Assimp's OBJ writer does not emit.
-    if (ext == "obj" && settings.copyTextures)
-    {
-        QString mtlPath = exportFilePath;
-        mtlPath.replace(QRegularExpression("\\.obj$",
-            QRegularExpression::CaseInsensitiveOption), ".mtl");
-        if (QFileInfo::exists(mtlPath))
-        {
-            logMessage("Step 5b: Patching MTL with PBR extensions...");
-            patchMtlWithPbrExtensions(mtlPath, meshes, _lastTexturePackage);
-        }
-    }
-
-    // ===== STEP 6: Post-process glTF/GLB to add missing optional properties and write transforms =====
-    logMessage("Step 6: Post-processing exported file with material transforms...");
-
-    auto logCallback = [this](const QString& msg) {
-        logMessage(msg);
-        };
-
-    // Names for the punctual lights (parallel to settings.lights); always set, so a previous export's names never leak into this one.
-    GltfPostProcessor::setLightExportNames(settings.lightNames);
-
-    // Register camera data so the post-processor injects glTF cameras.
-    if (!settings.cameras.isEmpty())
-        GltfPostProcessor::setGltfCameraData(settings.cameras);
-    else
-        GltfPostProcessor::clearGltfCameraData();
-
-    // Register variant data so the post-processor writes KHR_materials_variants
-    if (!settings.variantNames.isEmpty() && !_lastVariantEntries.isEmpty())
-    {
-        GltfPostProcessor::setVariantExportData(settings.variantNames, _lastVariantEntries);
-        GltfPostProcessor::setVariantMaterialData(variantMatsByJsonIdx3b);
-        logMessage(QString("  -> Variant export: %1 variants, %2 mesh entries, %3 variant materials registered")
-            .arg(settings.variantNames.size()).arg(_lastVariantEntries.size())
-            .arg(variantMatsByJsonIdx3b.size()));
-    }
-    else
-    {
-        GltfPostProcessor::clearVariantExportData();
-    }
-
-    // Register pointer-animation data for KHR_animation_pointer injection.
-    if (!settings.animationDataList.isEmpty())
-        GltfPostProcessor::setPointerAnimationData(
-            settings.animationDataList, settings.nodeIndexToExportedName);
-    else
-        GltfPostProcessor::clearPointerAnimationData();
-
-    if (isGLB)
-    {
-        if (GltfPostProcessor::postProcessGlbFileWithMaterials(exportFilePath, meshes, settings.lights, logCallback, textureSubfolder, _lastTexturePackage.pathMapping, _lastEmbeddedIndexMapping))
-        {
-            logMessage("  -> Post-processing complete");
-        }
-        else
-        {
-            logWarning("  -> Post-processing failed (file may still be valid)");
-        }
-    }
-    else if (ext == "gltf")
-    {
-        if (GltfPostProcessor::postProcessGltfFileWithMaterials(exportFilePath, meshes, settings.lights, logCallback, textureSubfolder, _lastTexturePackage.pathMapping, _lastEmbeddedIndexMapping))
-        {
-            logMessage("  -> Post-processing complete");
-        }
-        else
-        {
-            logWarning("  -> Post-processing failed (file may still be valid)");
-        }
-    }
-
-    GltfPostProcessor::clearVariantExportData();
-    GltfPostProcessor::clearGltfCameraData();
-    GltfPostProcessor::clearPointerAnimationData();
 
     // ===== STEP 6: Cleanup temp texture folder for GLB exports =====
     if (isGLB && settings.copyTextures && !_lastTexturePackage.textures.empty())
@@ -1141,6 +915,7 @@ aiReturn AssImpMeshExporter::exportScene(
                 .arg(_lastTexturePackage.textureDirectory));
         }
     }
+    profile.phase("6b cleanup temp textures");
 
     return aiReturn_SUCCESS;
 }
@@ -1218,8 +993,22 @@ aiMesh* AssImpMeshExporter::createMesh(
 
 const aiExportFormatDesc* AssImpMeshExporter::findExportFormat(
     const std::string& filePath,
-    Assimp::Exporter& exporter)
+    Assimp::Exporter& exporter,
+    const QString& formatId)
 {
+    // The dialog's choice wins: formats that share an extension (OBJ with / without MTL, ASCII / binary STL and PLY) differ only by id.
+    if (!formatId.isEmpty())
+    {
+        const std::string wanted = formatId.toStdString();
+        for (unsigned int i = 0; i < exporter.GetExportFormatCount(); ++i)
+        {
+            const aiExportFormatDesc* fmt = exporter.GetExportFormatDescription(i);
+            if (fmt && wanted == fmt->id)
+                return fmt;
+        }
+        return nullptr;
+    }
+
     // Extract file extension
     size_t dotPos = filePath.find_last_of('.');
     if (dotPos == std::string::npos)
@@ -1407,7 +1196,7 @@ void AssImpMeshExporter::patchGlbImageNames(
                     if (embeddedIndexMapping)
                     {
                         int authoritativeIndex = imgIdx;
-                        const QString normalizedPath = GltfPostProcessor::normalisedGlbPath(authoritativePath);
+                        const QString normalizedPath = normalisedGlbPath(authoritativePath);
                         if (normalizedPath.startsWith("glb://image_"))
                         {
                             bool ok = false;
@@ -1594,7 +1383,7 @@ void AssImpMeshExporter::patchGlbImageNames(
         // reopen (a GLB's embedded buffer has no "uri", so a bufferView that
         // overruns its declared byteLength surfaces as a buffer/uri error even
         // though the real defect is this length field, not a URI). This mirrors
-        // GltfPostProcessor.cpp's injectPointerAnimationChannels()/
+        // the former glTF post-processor's injectPointerAnimationChannels()/
         // injectMorphWeightAnimations(), which already patch buf0["byteLength"]
         // the same way after their own binary-chunk appends.
         if (nextByteOffset > 0)
@@ -2073,7 +1862,7 @@ void AssImpMeshExporter::assignTexturesToMaterial(
         // "glb://image_N" for any legacy entries injected by extractEmbeddedTextures.
         auto it = texturePackage.pathMapping.find(originalPath);
         if (it == texturePackage.pathMapping.end())
-            it = texturePackage.pathMapping.find(GltfPostProcessor::normalisedGlbPath(originalPath));
+            it = texturePackage.pathMapping.find(normalisedGlbPath(originalPath));
 
         if (it == texturePackage.pathMapping.end())
         {
@@ -2181,7 +1970,7 @@ void AssImpMeshExporter::assignTexturesToMaterial(
         QString originalPath = QString::fromStdString(metallicRoughnessPath);
         auto it = texturePackage.pathMapping.find(originalPath);
         if (it == texturePackage.pathMapping.end())
-            it = texturePackage.pathMapping.find(GltfPostProcessor::normalisedGlbPath(originalPath));
+            it = texturePackage.pathMapping.find(normalisedGlbPath(originalPath));
 
         // If the path is a newly created packed filename, it won't be in pathMapping yet
         // In that case, use it directly (relative to output directory)
@@ -2304,7 +2093,7 @@ void AssImpMeshExporter::assignTexturesToMaterial(
             QString originalAoPath = aoPath;
             auto it = texturePackage.pathMapping.find(originalAoPath);
             if (it == texturePackage.pathMapping.end())
-                it = texturePackage.pathMapping.find(GltfPostProcessor::normalisedGlbPath(originalAoPath));
+                it = texturePackage.pathMapping.find(normalisedGlbPath(originalAoPath));
 
             if (it != texturePackage.pathMapping.end())
             {
@@ -2383,7 +2172,7 @@ void AssImpMeshExporter::updateSceneMaterialPaths(aiScene* scene, const TextureP
                 // Try the stored path, then the normalised glb:// form.
                 auto it = pkg.pathMapping.find(orig);
                 if (it == pkg.pathMapping.end())
-                    it = pkg.pathMapping.find(GltfPostProcessor::normalisedGlbPath(orig));
+                    it = pkg.pathMapping.find(normalisedGlbPath(orig));
                 if (it == pkg.pathMapping.end())
                     continue;
 
@@ -2394,128 +2183,6 @@ void AssImpMeshExporter::updateSceneMaterialPaths(aiScene* scene, const TextureP
             }
         }
     }
-}
-
-void AssImpMeshExporter::patchMtlWithPbrExtensions(
-    const QString& mtlPath,
-    const std::vector<SceneMesh*>& meshes,
-    const TexturePackage& pkg)
-{
-    // Read the file Assimp wrote.
-    QFile file(mtlPath);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-    {
-        logWarning(QString("MTL patch: cannot open %1").arg(mtlPath));
-        return;
-    }
-    const QString content = QString::fromUtf8(file.readAll());
-    file.close();
-
-    // Build name → Material lookup matching SceneGraphExporter's naming logic.
-    QMap<QString, Material> matByName;
-    for (const SceneMesh* mesh : meshes)
-    {
-        if (!mesh)
-            continue;
-        const Material mat = mesh->getMaterial();
-        const QString name = mat.name().trimmed().isEmpty()
-            ? mesh->getName()
-            : mat.name().trimmed();
-        matByName[name] = mat;
-    }
-
-    // Helper: resolve a texture path to a relative output path.
-    auto relPath = [&](const Material::Texture& tex) -> QString
-    {
-        if (tex.path.empty())
-            return {};
-        const QString orig = QString::fromStdString(tex.path);
-        auto it = pkg.pathMapping.find(orig);
-        if (it == pkg.pathMapping.end())
-            it = pkg.pathMapping.find(GltfPostProcessor::normalisedGlbPath(orig));
-        if (it == pkg.pathMapping.end())
-            return {};
-        QString rel = it.value();
-        rel.replace('\\', '/');
-        return rel;
-    };
-
-    // Helper: append PBR lines for one material.
-    auto appendPbr = [&](QStringList& out, const Material& mat)
-    {
-        out << "# PBR extensions (Pm/Pr/map_Pm/map_Pr/map_Ke/norm)";
-        out << QString("Pm %1").arg(mat.metalness(), 0, 'f', 4);
-        out << QString("Pr %1").arg(mat.roughness(), 0, 'f', 4);
-
-        const QString metallicTex = relPath(mat.texture(Material::TextureType::Metallic));
-        if (!metallicTex.isEmpty())
-            out << QString("map_Pm %1").arg(metallicTex);
-
-        const QString roughnessTex = relPath(mat.texture(Material::TextureType::Roughness));
-        if (!roughnessTex.isEmpty())
-            out << QString("map_Pr %1").arg(roughnessTex);
-
-        // Emissive texture — Assimp writes Ke scalar but never map_Ke.
-        const QString emissiveTex = relPath(mat.texture(Material::TextureType::Emissive));
-        if (!emissiveTex.isEmpty())
-            out << QString("map_Ke %1").arg(emissiveTex);
-
-        // norm: tangent-space normal map, preferred over bump for PBR-aware importers.
-        const QString normalTex = relPath(mat.texture(Material::TextureType::Normal));
-        if (!normalTex.isEmpty())
-            out << QString("norm %1").arg(normalTex);
-
-        out << "";  // blank separator before next block
-    };
-
-    // Walk line-by-line, flushing PBR lines at each newmtl boundary and at EOF.
-    const QStringList lines = content.split('\n');
-    QStringList output;
-    output.reserve(lines.size() + 64);
-
-    const Material* current = nullptr;
-
-    for (const QString& line : lines)
-    {
-        const QString trimmed = line.trimmed();
-
-        if (trimmed.startsWith("newmtl "))
-        {
-            // Flush PBR block for the previous material before starting a new one.
-            if (current)
-                appendPbr(output, *current);
-
-            output << line;
-
-            // a material coloured from vertex colours (ObjColourBaking) carries a "_vc<RRGGBBAA>" suffix after the name of the original
-            QString name = trimmed.mid(7).trimmed();
-            name.remove(QRegularExpression(QStringLiteral("(_m[0-9]+)?(_vc[0-9A-Fa-f]{8})?$")));
-            auto it = matByName.find(trimmed.mid(7).trimmed());   // an original name that itself ends like a suffix
-            if (it == matByName.end())
-                it = matByName.find(name);
-            current = (it != matByName.end()) ? &it.value() : nullptr;
-        }
-        else
-        {
-            output << line;
-        }
-    }
-
-    // Flush the last material block.
-    if (current)
-        appendPbr(output, *current);
-
-    // Write back.
-    QFile outFile(mtlPath);
-    if (!outFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
-    {
-        logWarning(QString("MTL patch: cannot write %1").arg(mtlPath));
-        return;
-    }
-    outFile.write(output.join('\n').toUtf8());
-    outFile.close();
-
-    logMessage(QString("  -> Patched %1 with PBR extensions").arg(QFileInfo(mtlPath).fileName()));
 }
 
 /**
@@ -2866,7 +2533,7 @@ QStringList AssImpMeshExporter::embedTexturesInScene(aiScene* scene, const Textu
             QString resolvedPath = path;
             auto it = texturePackage.pathMapping.find(path);
             if (it == texturePackage.pathMapping.end())
-                it = texturePackage.pathMapping.find(GltfPostProcessor::normalisedGlbPath(path));
+                it = texturePackage.pathMapping.find(normalisedGlbPath(path));
 
             if (it != texturePackage.pathMapping.end() && !it.value().isEmpty())
             {

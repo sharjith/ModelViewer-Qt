@@ -615,8 +615,22 @@ public:
 	QVector3D getLightPosition() const;
 	QVector3D getLightOffset() const { return _renderCtrl.lightOffset(); }
 	void setLightOffset(const QVector3D& offset);
+	// True while this document's light is at its default position (the light slider midpoints for the model's current range). The flag
+	// belongs to the document, not to the shared Environment panel: the panel is rebound on every tab switch and must not carry it over.
+	// Centre of the visible scene (bounding box centre); unlike boundingSphere().getCenter() it does not follow camera fits.
+	QVector3D sceneCenter() const;
+	// A lower limit for view ranges and fit distances that follows the scene size: `legacyFloor` (an absolute value, 1e-4 unless
+	// given) for any scene of radius 0.1 or more, 1e-3 of the scene radius below that, so very small models can be framed.
+	float viewRangeFloor(float legacyFloor = 0.0001f) const;
+	bool isLightOffsetDefault() const { return _lightOffsetIsDefault; }
+	void setLightOffsetIsDefault(bool isDefault) { _lightOffsetIsDefault = isDefault; }
 
 	float getFloorSize() const { return _floorSize; }
+	// Opt-in diagnostic (environment variable MODELVIEWER_LIGHT_DIAGNOSTICS=1): logs one "[LightDiag]" line with every input of the
+	// default light's effect on shading and shadows, tagged with `reason`. Does nothing when the variable is not set.
+	static bool lightDiagnosticsEnabled();
+	QString lightStateString() const;
+	void logLightState(const char* reason) const;
 
 	bool isShaded() const;
 	DisplayMode getDisplayMode() const;
@@ -2805,8 +2819,23 @@ private:
 	QVector4D _ambientLight;
 	QVector4D _diffuseLight;
 	QVector4D _specularLight;
+	// Intensity of the default light's ambient/diffuse/specular terms relative to its colour.
+	// Single source of truth: the Settings sliders write them, and every path that rebuilds
+	// the light uniforms (start-up, Reset Lights, colour change) reads them. Defaults match
+	// the Settings dialog defaults (20 / 80 / 50 %).
+	float _ambientIntensity  = 0.20f;
+	float _diffuseIntensity  = 0.80f;
+	float _specularIntensity = 0.50f;
+	bool  _lightOffsetIsDefault = true;
 
 	QVector3D _lightPosition;
+	// What the shadow map was last rendered from: the light position and the scene bounds its frustum is fitted to. The light position
+	// follows the floor and the bounds, which change after the first shadow pass of a new model, so renderToShadowBuffer() compares
+	// these with the current values and renders again when they differ (radius < 0: nothing rendered yet).
+	QVector3D _shadowInputLight;
+	QVector3D _shadowInputCenter;
+	float _shadowInputRadius = -1.0f;
+	QString _lastLightDiagState; // the last state line logged by the per-frame light diagnostic
 	// _lightOffsetX/Y/Z â†’ SceneRenderController._lightOffset (Phase 12)
 
 	QMatrix4x4 _lightSpaceMatrix;

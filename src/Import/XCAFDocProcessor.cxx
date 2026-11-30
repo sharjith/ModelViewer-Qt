@@ -131,7 +131,7 @@ std::string resolvedLabelName(const TDF_Label& primary,
 void XCAFDocProcessor::initializeDocumentProcessing()
 {
     // Clear all per-document caches so stale data from a previous file never leaks in.
-    BRepToAssimpConverter::clearColorCache();
+    myConverter.clearColorCache();
     myRefCache.Clear();
     releaseConvertedParts();
 }
@@ -141,7 +141,7 @@ void XCAFDocProcessor::releaseConvertedParts()
     if (myConvertedHits || myConvertedMisses)
         ImportDiagnostics::checkpoint("xcaf.part-cache", -1, myConvertedHits, myConvertedMisses);
     for (auto& entry : myConvertedParts)
-        BRepToAssimpConverter::discardConverted(entry.second);
+        myConverter.discardConverted(entry.second);
     myConvertedParts.clear();
     myConvertedHits = myConvertedMisses = 0;
 }
@@ -346,7 +346,7 @@ void XCAFDocProcessor::traverseXCAFAssembly(
     // with the STEP colour map they never do; otherwise an instance with a colour of its own is converted by itself.
     static const bool partCacheEnabled = qEnvironmentVariableIntValue("MODELVIEWER_NO_XCAF_CACHE") == 0;
     bool cacheable = partCacheEnabled && !defLabel.IsNull();
-    if (cacheable && !BRepToAssimpConverter::stepColourMapActive() && !label.IsEqual(defLabel) && !colorTool.IsNull())
+    if (cacheable && !myConverter.stepColourMapActive() && !label.IsEqual(defLabel) && !colorTool.IsNull())
     {
         Quantity_Color instanceColour;
         for (XCAFDoc_ColorType type : { XCAFDoc_ColorSurf, XCAFDoc_ColorCurv, XCAFDoc_ColorGen })
@@ -366,18 +366,18 @@ void XCAFDocProcessor::traverseXCAFAssembly(
         ++myConvertedHits;
         if (cached->second)
         {
-            subScene = BRepToAssimpConverter::cloneConverted(cached->second);
+            subScene = myConverter.cloneConverted(cached->second);
             BRepToAssimpConverter::nameConvertedScene(subScene, defLabel, label, nodeName);
             meshIndex += static_cast<int>(cached->second->mNumMeshes);
         }
     }
     else
     {
-        subScene = BRepToAssimpConverter::convert(shape, colorTool, shapeTool, defLabel, label, meshIndex, nodeName);
+        subScene = myConverter.convert(shape, colorTool, shapeTool, defLabel, label, meshIndex, nodeName);
         if (cacheable)
         {
             ++myConvertedMisses;
-            myConvertedParts[cacheKey] = subScene ? BRepToAssimpConverter::cloneConverted(subScene) : nullptr;
+            myConvertedParts[cacheKey] = subScene ? myConverter.cloneConverted(subScene) : nullptr;
         }
     }
 

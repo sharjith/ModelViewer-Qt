@@ -907,6 +907,54 @@ bool AssImpModelProgressHandler::Update(float percentage)
 }
 
 /*  Functions   */
+namespace
+{
+	// Repeat occurrences of one part (the same aiMesh referenced by several nodes) are prepared once. The first occurrence runs the
+	// full optimisation; later ones - same source mesh, same pre-optimisation index array, same extents - take its vertex remap,
+	// optimised indices, LOD1 indices and feature edges instead of repeating meshopt. MODELVIEWER_NO_DEFINITION_PREP=1 turns this off.
+	// The overdraw pass is tuned to the first occurrence's orientation; only the triangle draw order within the mesh is affected.
+	struct DefinitionPrep
+	{
+		std::mutex mutex; // held while the first occurrence computes, so a concurrent repeat waits for it instead of redoing the work
+		bool ready = false;
+		quint64 indexHash = 0;
+		size_t vertexCount = 0, indexCount = 0;
+		float extents[3] = { 0.0f, 0.0f, 0.0f };
+		std::vector<unsigned int> remap, indices, lod1;
+		std::vector<uint32_t> featureEdges;
+		bool hasFeatureEdges = false;
+	};
+}
+
+// The prepared geometry of the parts of one load, by scene index: the first occurrence of a part computes it, the repeats take it. Belongs to
+// the loader that reads the file (two loaders - documents loading at the same time - have separate caches, so scene indices cannot collide).
+struct DefinitionPrepCache
+{
+	std::mutex mutex;
+	std::unordered_map<int, std::shared_ptr<DefinitionPrep>> entries;
+	std::atomic<int> hits{ 0 }, misses{ 0 };
+
+	std::shared_ptr<DefinitionPrep> forScene(int sceneIndex)
+	{
+		std::lock_guard<std::mutex> lock(mutex);
+		std::shared_ptr<DefinitionPrep>& entry = entries[sceneIndex];
+		if (!entry)
+			entry = std::make_shared<DefinitionPrep>();
+		return entry;
+	}
+
+	void release()
+	{
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			entries.clear();
+		}
+		const int hitCount = hits.exchange(0), missCount = misses.exchange(0);
+		if (hitCount + missCount > 0)
+			ImportDiagnostics::checkpoint("worker.definition-prep", -1, hitCount, missCount);
+	}
+};
+
 // Constructor, expects a filepath to a 3D model.
 AssImpModelLoader::AssImpModelLoader() : QObject(),
 	_importer(),
@@ -918,13 +966,90 @@ AssImpModelLoader::AssImpModelLoader() : QObject(),
 	_autoOrient(true)
 {
 	_loadingCancelled = false;
+	_definitionPrep = std::make_unique<DefinitionPrepCache>();
 	_progHandler = new AssImpModelProgressHandler();
 	_progHandler->setCancelFlag(&_loadingCancelled);
 	_importer.SetProgressHandler(_progHandler);
 	connect(_progHandler, SIGNAL(fileReadProcessed(float)), this, SLOT(processFileReadProgress(float)));
 
-	_autoOrient = QSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName())
-		.value("assimpAutoOrientCheckBox", true).toBool();
+	{
+		const QSettings importSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+		_autoOrient = importSettings.value("assimpAutoOrientCheckBox", true).toBool();
+		// Settings > Import/Export > Auto Scale Models (default on): a loader is created per import, so a change applies to the next one.
+		_autoScale = importSettings.value("assimpAutoScaleCheckBox", true).toBool();
+	}
+}
+
+namespace
+{
+	// Assimp's aiProcess_JoinIdenticalVertices treats two vertices as the same when they are closer than an absolute 1e-5
+	// (JoinVerticesProcess.cpp, CompareVerticesAlmostEqual), whatever the size of the mesh. A mesh whose vertices lie that close
+	// together collapses into a handful of vertices (a glTF model of the public sample collection, scaled to 1e-4, lost the
+	// vertices of its text labels this way). Auto-scale cannot help: it is applied to the finished scene, after the join.
+	// Reads the POSITION bounds of a glTF / GLB file's meshes (the JSON only, not the binary data) and returns the diagonal of
+	// the smallest mesh, or a negative value when it cannot be told.
+	double smallestGltfMeshDiagonal(const QString& path)
+	{
+		QFile file(path);
+		if (!file.open(QIODevice::ReadOnly))
+			return -1.0;
+
+		QByteArray json;
+		if (path.endsWith(QStringLiteral(".glb"), Qt::CaseInsensitive))
+		{
+			const QByteArray head = file.read(20); // 12-byte header, then the first chunk's length and type
+			if (head.size() < 20 || head.mid(0, 4) != "glTF" || head.mid(16, 4) != "JSON")
+				return -1.0;
+			const auto u32 = [&head](int at) {
+				return static_cast<quint32>(static_cast<unsigned char>(head[at]))
+					| (static_cast<quint32>(static_cast<unsigned char>(head[at + 1])) << 8)
+					| (static_cast<quint32>(static_cast<unsigned char>(head[at + 2])) << 16)
+					| (static_cast<quint32>(static_cast<unsigned char>(head[at + 3])) << 24);
+			};
+			const quint32 length = u32(12);
+			if (length == 0 || length > 512u * 1024u * 1024u)
+				return -1.0;
+			json = file.read(length);
+		}
+		else
+		{
+			if (file.size() > 512LL * 1024 * 1024)
+				return -1.0;
+			json = file.readAll();
+		}
+
+		const QJsonObject root = QJsonDocument::fromJson(json).object();
+		const QJsonArray accessors = root.value(QStringLiteral("accessors")).toArray();
+		double smallest = -1.0;
+		for (const QJsonValue& meshValue : root.value(QStringLiteral("meshes")).toArray())
+		{
+			for (const QJsonValue& primValue : meshValue.toObject().value(QStringLiteral("primitives")).toArray())
+			{
+				const int index = primValue.toObject().value(QStringLiteral("attributes")).toObject()
+					.value(QStringLiteral("POSITION")).toInt(-1);
+				if (index < 0 || index >= accessors.size())
+					continue;
+				const QJsonObject accessor = accessors.at(index).toObject();
+				const QJsonArray lo = accessor.value(QStringLiteral("min")).toArray();
+				const QJsonArray hi = accessor.value(QStringLiteral("max")).toArray();
+				if (lo.size() < 3 || hi.size() < 3)
+					continue;
+				double sum = 0.0;
+				for (int k = 0; k < 3; ++k)
+				{
+					const double d = hi.at(k).toDouble() - lo.at(k).toDouble();
+					sum += d * d;
+				}
+				const double diagonal = std::sqrt(sum);
+				if (diagonal > 0.0 && (smallest < 0.0 || diagonal < smallest))
+					smallest = diagonal;
+			}
+		}
+		return smallest;
+	}
+
+	// A mesh with a diagonal below this has vertices within a few 1e-5 of each other for any realistic vertex count.
+	constexpr double kTinyMeshDiagonal = 0.01;
 }
 
 namespace
@@ -967,46 +1092,6 @@ namespace
 
 namespace
 {
-	// Repeat occurrences of one part (the same aiMesh referenced by several nodes) are prepared once. The first occurrence runs the
-	// full optimisation; later ones - same source mesh, same pre-optimisation index array, same extents - take its vertex remap,
-	// optimised indices, LOD1 indices and feature edges instead of repeating meshopt. MODELVIEWER_NO_DEFINITION_PREP=1 turns this off.
-	// The overdraw pass is tuned to the first occurrence's orientation; only the triangle draw order within the mesh is affected.
-	struct DefinitionPrep
-	{
-		std::mutex mutex; // held while the first occurrence computes, so a concurrent repeat waits for it instead of redoing the work
-		bool ready = false;
-		quint64 indexHash = 0;
-		size_t vertexCount = 0, indexCount = 0;
-		float extents[3] = { 0.0f, 0.0f, 0.0f };
-		std::vector<unsigned int> remap, indices, lod1;
-		std::vector<uint32_t> featureEdges;
-		bool hasFeatureEdges = false;
-	};
-
-	std::mutex g_definitionPrepMutex;
-	std::unordered_map<int, std::shared_ptr<DefinitionPrep>> g_definitionPrep;
-	std::atomic<int> g_definitionPrepHits{ 0 }, g_definitionPrepMisses{ 0 };
-
-	std::shared_ptr<DefinitionPrep> definitionPrepFor(int sceneIndex)
-	{
-		std::lock_guard<std::mutex> lock(g_definitionPrepMutex);
-		std::shared_ptr<DefinitionPrep>& entry = g_definitionPrep[sceneIndex];
-		if (!entry)
-			entry = std::make_shared<DefinitionPrep>();
-		return entry;
-	}
-
-	void releaseDefinitionPrep()
-	{
-		{
-			std::lock_guard<std::mutex> lock(g_definitionPrepMutex);
-			g_definitionPrep.clear();
-		}
-		const int hits = g_definitionPrepHits.exchange(0), misses = g_definitionPrepMisses.exchange(0);
-		if (hits + misses > 0)
-			ImportDiagnostics::checkpoint("worker.definition-prep", -1, hits, misses);
-	}
-
 	quint64 hashIndices(const std::vector<unsigned int>& indices)
 	{
 		quint64 hash = 1469598103934665603ULL;
@@ -1040,7 +1125,7 @@ namespace
 
 namespace
 {
-	void optimizeMeshData(AssImpMeshData& mesh, bool computeEdges)
+	void optimizeMeshData(AssImpMeshData& mesh, bool computeEdges, DefinitionPrepCache& cache)
 	{
 		if (mesh.geometryPrepared || mesh.featureEdgesPrepared || mesh.occFaceRemapPrepared)
 			return;
@@ -1076,7 +1161,7 @@ namespace
 			quint64 indexHash = 0;
 			if (definitionPrep && !hasOccFaces && mesh.sceneIndex >= 0)
 			{
-				definition = definitionPrepFor(mesh.sceneIndex);
+				definition = cache.forScene(mesh.sceneIndex);
 				definitionLock = std::unique_lock<std::mutex>(definition->mutex);
 				indexHash = hashIndices(mesh.indices);
 				sortedExtents(mesh.vertices, extents);
@@ -1103,7 +1188,7 @@ namespace
 						mesh.preparedFeatureEdges = definition->featureEdges;
 						mesh.featureEdgesPrepared = true;
 					}
-					++g_definitionPrepHits;
+					++cache.hits;
 					return;
 				}
 			}
@@ -1161,7 +1246,7 @@ namespace
 				if (mesh.featureEdgesPrepared)
 					definition->featureEdges = mesh.preparedFeatureEdges;
 				definition->ready = true;
-				++g_definitionPrepMisses;
+				++cache.misses;
 			}
 		}
 		catch (...)
@@ -1183,6 +1268,7 @@ void AssImpModelLoader::optimizeBatch(std::vector<AssImpMeshData>& batch)
 
 	// Read once here (QSettings), not per mesh on the pool threads.
 	const bool computeEdges = SceneMesh::featureEdgesEnabledInSettings();
+	DefinitionPrepCache& cache = *_definitionPrep;
 	const size_t hardware = std::max<size_t>(1, std::thread::hardware_concurrency());
 	// One core is left to the GUI thread (it is uploading the previous batch's meshes meanwhile).
 	const size_t workers = std::min(order.size(), hardware > 1 ? hardware - 1 : size_t(1));
@@ -1194,7 +1280,7 @@ void AssImpModelLoader::optimizeBatch(std::vector<AssImpMeshData>& batch)
 			const size_t slot = next.fetch_add(1);
 			if (slot >= order.size())
 				break;
-			optimizeMeshData(batch[order[slot]], computeEdges);
+			optimizeMeshData(batch[order[slot]], computeEdges, cache);
 		}
 	};
 	if (workers <= 1)
@@ -1312,6 +1398,13 @@ bool AssImpModelLoader::takeReadyBatch(AssImpMeshDataBatch& out)
 	return true;
 }
 
+BRepToAssimpConverter& AssImpModelLoader::brep()
+{
+	if (!_brep)
+		_brep = std::make_unique<BRepToAssimpConverter>();
+	return *_brep;
+}
+
 AssImpModelLoader::~AssImpModelLoader()
 {
 	flushBatches();
@@ -1386,7 +1479,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 #endif
 
 	// Check if the file is a supported XCAF document type
-	std::unique_ptr<IXCAFDocProcessor> processor = XCAFDocProcessorFactory::createProcessor(fi.suffix().toLower().toStdString());
+	std::unique_ptr<IXCAFDocProcessor> processor = XCAFDocProcessorFactory::createProcessor(fi.suffix().toLower().toStdString(), brep());
 	if (processor)
 	{
 		_xcafScene.reset(processor->processFile(path));
@@ -1423,9 +1516,9 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			_scene = _threeDXml.scene.get();
 			// The file's own edge polylines take the B-Rep edge path (edge/wireframe display modes). Stale entries from
 			// an earlier load must go first: mesh pointers can be reused.
-			BRepToAssimpConverter::clearEdgeCache();
+			brep().clearEdgeCache();
 			for (auto edge = _threeDXml.meshEdges.cbegin(); edge != _threeDXml.meshEdges.cend(); ++edge)
-				BRepToAssimpConverter::registerPrecomputedEdges(edge.key(), edge.value()->segments, edge.value()->bounds);
+				brep().registerPrecomputedEdges(edge.key(), edge.value()->segments, edge.value()->bounds);
 			for (const QString& warning : _threeDXml.warnings) qWarning().noquote() << warning;
 		} catch (const std::exception& e) {
 			_errorMessage = QString::fromUtf8(e.what());
@@ -1465,7 +1558,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 					outcomes[simulated - 1].error = QStringLiteral("Simulated failure for testing (MODELVIEWER_INVENTOR_SIMULATE_FAILED_BODY).");
 				}
 			}
-			BRepToAssimpConverter::clearColorCache();
+			brep().clearColorCache();
 			_importStage = "worker.inventor-tessellate";
 			ImportDiagnostics::checkpoint(_importStage);
 			const QString baseName = fi.completeBaseName();
@@ -1548,7 +1641,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 						colorTool->SetColor(faceLabel, faceColor, XCAFDoc_ColorSurf);
 				}
 				int meshIndex = 0;
-				_xcafScene.reset(BRepToAssimpConverter::convert(solids.front(), colorTool, shapeTool, label, label,
+				_xcafScene.reset(brep().convert(solids.front(), colorTool, shapeTool, label, label,
 					meshIndex, baseName.toStdString()));
 				if (_xcafScene && _xcafScene->mRootNode) {
 					auto root = std::make_unique<aiNode>("Root");
@@ -1564,11 +1657,11 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 					overrides.reserve(appearance.faces.size());
 					for (const auto& [face, faceColor] : appearance.faces)
 						overrides.emplace(face, faceColor);
-					BRepToAssimpConverter::setFaceColourOverrides(std::move(overrides));
+					brep().setFaceColourOverrides(std::move(overrides));
 				}
 				// The part reader and the pre-tessellation used the bar up to 90 %; the converter fills the rest.
-				_xcafScene.reset(BRepToAssimpConverter::convert(parts, false, nullptr, 90, 99));
-				BRepToAssimpConverter::setFaceColourOverrides({});
+				_xcafScene.reset(brep().convert(parts, false, nullptr, 90, 99));
+				brep().setFaceColourOverrides({});
 			}
 			if (!_xcafScene || !_xcafScene->mRootNode || _xcafScene->mNumMeshes == 0 ||
 				_xcafScene->mRootNode->mNumChildren != solids.size())
@@ -1680,7 +1773,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			const auto cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
 			_importStage = "worker.inventor-assembly";
 			ImportDiagnostics::checkpoint(_importStage);
-			BRepToAssimpConverter::clearColorCache();
+			brep().clearColorCache();
 			Inventor::AssemblySceneOptions options;
 			options.cancelled = cancelled;
 			options.progress = [this](const QString& stage, double fraction) {
@@ -1693,6 +1786,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			// as an error item in the tree.
 			options.strict = QSettings().value(QStringLiteral("inventorStrict"), false).toBool()
 				|| qEnvironmentVariableIntValue("MODELVIEWER_INVENTOR_STRICT") != 0;
+			options.converter = &brep();
 			Inventor::AssemblySceneResult built = Inventor::buildAssemblyScene(fi.absoluteFilePath(), options);
 			_xcafScene = std::move(built.scene);
 			_scene = _xcafScene.get();
@@ -1715,7 +1809,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 	else if (fi.suffix().compare("x_t", Qt::CaseInsensitive) == 0 || fi.suffix().compare("xmt_txt", Qt::CaseInsensitive) == 0)
 	{
 		try {
-			BRepToAssimpConverter::clearColorCache();
+			brep().clearColorCache();
 			Xt::SceneImportOptions options;
 			options.cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
 			// The callback also runs on the meshing worker threads, so the remembered stage text is guarded.
@@ -1737,6 +1831,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			};
 			_importStage = "worker.xt-read";
 			ImportDiagnostics::checkpoint(_importStage);
+			options.converter = &brep();
 			Xt::SceneImportResult imported = Xt::importScene(fi.absoluteFilePath(), options);
 			_importStage = "worker.xt-read-complete";
 			ImportDiagnostics::checkpoint(_importStage);
@@ -1765,7 +1860,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			if (options.useExactBRep)
 			{
 				// The edge and face tables of the previous document are keyed by mesh address; drop them before new meshes can reuse an address.
-				BRepToAssimpConverter::clearColorCache();
+				brep().clearColorCache();
 				options.exactDecoder = [this](const QByteArray& bytes, double metresToJt) -> TopoDS_Shape {
 					Xt::BuildOptions build;
 					build.lengthScale = metresToJt;
@@ -1776,7 +1871,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 					return shape;
 				};
 				options.exactMesher = [this](const TopoDS_Shape& shape) {
-					return Xt::meshesFromShape(shape, [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); });
+					return Xt::meshesFromShape(shape, brep(), [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); });
 				};
 			}
 			options.cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
@@ -1802,7 +1897,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 				// Whether the B-Rep edge tables registered while meshing survived to the finished scene (they are keyed by mesh address).
 				unsigned withEdges = 0;
 				for (unsigned i = 0; i < _scene->mNumMeshes; ++i)
-					if (BRepToAssimpConverter::getPrecomputedEdges(_scene->mMeshes[i]))
+					if (brep().getPrecomputedEdges(_scene->mMeshes[i]))
 						++withEdges;
 				const bool edgeExtraction = QSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName())
 				                                .value("showWireframeCheckBox", true).toBool();
@@ -1864,7 +1959,16 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 		if (wantOptimizeMesh)
 			importFlags |= aiProcess_OptimizeMeshes;
 		if (wantRemoveDuplicates)
-			importFlags |= aiProcess_JoinIdenticalVertices;
+		{
+			// A glTF file's vertices are indexed already, so skipping the join for a model with tiny meshes costs next to
+			// nothing, while joining them would collapse their vertices (see smallestGltfMeshDiagonal()).
+			const double smallestMesh = isGltfFile ? smallestGltfMeshDiagonal(qPathCheck) : -1.0;
+			if (smallestMesh > 0.0 && smallestMesh < kTinyMeshDiagonal)
+				qDebug().noquote() << QStringLiteral("[Import] vertex joining skipped: the smallest mesh of this glTF file is only %1 units across")
+					.arg(smallestMesh, 0, 'g', 3);
+			else
+				importFlags |= aiProcess_JoinIdenticalVertices;
+		}
 
 		if (!isGltfFile)
 		{
@@ -2093,7 +2197,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 	_importStage = "worker.process-nodes";
 	ImportDiagnostics::checkpoint(_importStage, -1, 0, _totalMeshOccurrences);
 	// Whatever way processing ends, the preparation stage must be drained and stopped before loadingFinished is emitted.
-	struct BatchFlush { AssImpModelLoader* loader; ~BatchFlush() { loader->flushBatches(); releaseDefinitionPrep(); } } batchFlush{ this };
+	struct BatchFlush { AssImpModelLoader* loader; ~BatchFlush() { loader->flushBatches(); loader->_definitionPrep->release(); } } batchFlush{ this };
 	workerLap("before processNode");
 	this->processNode(0, _scene->mRootNode, _scene, aiMatrix4x4());
 	workerLap("processNode done");
@@ -2104,7 +2208,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 		optimizeBatch(_meshes);
 		workerLap("optimizeBatch done");
 		ImportDiagnostics::checkpoint("worker.optimize-meshes-end", -1, _meshes.size(), 0);
-			ImportDiagnostics::checkpoint("worker.definition-prep", -1, g_definitionPrepHits.load(), g_definitionPrepMisses.load());
+			ImportDiagnostics::checkpoint("worker.definition-prep", -1, _definitionPrep->hits.load(), _definitionPrep->misses.load());
 	}
 	_importStage = "worker.nodes-complete";
 	ImportDiagnostics::checkpoint(_importStage, _importSceneIndex, _processedMeshCount, _totalMeshOccurrences);
@@ -2435,6 +2539,17 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 			mesh->mNumVertices, mesh->mNumFaces);
 	}
 
+	// A colour set read from three-component data (glTF COLOR_0 as VEC3, for example) can reach us with alpha 0 in every vertex. A mesh whose
+	// vertices are all fully transparent is not what the file means, so alpha 1 is used there (it would otherwise be written to OBJ, PLY and
+	// 3MF as invisible).
+	bool colourAlphaMissing = false;
+	if (mesh->HasVertexColors(0))
+	{
+		colourAlphaMissing = true;
+		for (unsigned int c = 0; c < nbVertices && colourAlphaMissing; ++c)
+			colourAlphaMissing = mesh->mColors[0][c].a == 0.0f;
+	}
+
 	bool hasNegativeScale = false;
 	aiMatrix3x3 normalMatrix = aiMatrix3x3(transform);
 	normalMatrix = normalMatrix.Inverse().Transpose();
@@ -2526,7 +2641,7 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 		if (mesh->HasVertexColors(0))
 		{
 			aiColor4D color = mesh->mColors[0][i];
-			vertex.Color = glm::vec4(color.r, color.g, color.b, color.a);
+			vertex.Color = glm::vec4(color.r, color.g, color.b, colourAlphaMissing ? 1.0f : color.a);
 		}
 		else
 		{
@@ -2997,7 +3112,7 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 
 	// Attach precomputed B-Rep edges if this mesh was produced by BRepToAssimpConverter
 	// (STEP/IGES/BREP). For OBJ/glTF the lookup returns nullptr and the fields stay empty.
-	if (const auto* occData = BRepToAssimpConverter::getPrecomputedEdges(mesh))
+	if (const auto* occData = brep().getPrecomputedEdges(mesh))
 	{
 		meshData.precomputedOccEdges           = occData->segments;
 		meshData.precomputedOccEdgeBoundaries  = occData->bounds;
@@ -3035,7 +3150,7 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 
 	// Attach precomputed B-Rep per-face axis data (Cylindrical/Conical
 	// Diameter measurement tool) - same nullptr-for-non-OCC convention.
-	if (const auto* occFaces = BRepToAssimpConverter::getPrecomputedFaces(mesh))
+	if (const auto* occFaces = brep().getPrecomputedFaces(mesh))
 	{
 		meshData.precomputedOccFaceTriangleBounds = occFaces->bounds;
 
@@ -3734,11 +3849,14 @@ void AssImpModelLoader::parseGltfPrimitiveModes(const QString& gltfPath)
 					{
 					case 0: glMode = GL_POINTS;         break;
 					case 1: glMode = GL_LINES;           break;
-					case 2: glMode = GL_LINE_LOOP;       break;
-					case 3: glMode = GL_LINE_STRIP;      break;
+					// Assimp's glTF importer has already expanded loops, strips and fans into plain line and triangle lists, so
+					// the mesh data is a LINES / TRIANGLES list whatever the file's mode was. Tagging it with the file's mode
+					// would draw (and export) the list as a strip or fan again.
+					case 2: glMode = GL_LINES;           break; // LINE_LOOP
+					case 3: glMode = GL_LINES;           break; // LINE_STRIP
 					case 4: glMode = GL_TRIANGLES;       break;
-					case 5: glMode = GL_TRIANGLE_STRIP;  break;
-					case 6: glMode = GL_TRIANGLE_FAN;    break;
+					case 5: glMode = GL_TRIANGLES;       break; // TRIANGLE_STRIP
+					case 6: glMode = GL_TRIANGLES;       break; // TRIANGLE_FAN
 					default: glMode = GL_TRIANGLES;      break;
 					}
 
@@ -3811,11 +3929,12 @@ void AssImpModelLoader::parseGltfPrimitiveModes(const QString& gltfPath)
 							{
 							case 0: glMode = GL_POINTS;         break;
 							case 1: glMode = GL_LINES;          break;
-							case 2: glMode = GL_LINE_LOOP;      break;
-							case 3: glMode = GL_LINE_STRIP;     break;
+							// Loops, strips and fans were expanded to lists by Assimp (see the mapping above).
+							case 2: glMode = GL_LINES;          break; // LINE_LOOP
+							case 3: glMode = GL_LINES;          break; // LINE_STRIP
 							case 4: glMode = GL_TRIANGLES;      break;
-							case 5: glMode = GL_TRIANGLE_STRIP; break;
-							case 6: glMode = GL_TRIANGLE_FAN;   break;
+							case 5: glMode = GL_TRIANGLES;      break; // TRIANGLE_STRIP
+							case 6: glMode = GL_TRIANGLES;      break; // TRIANGLE_FAN
 							default: glMode = GL_TRIANGLES;     break;
 							}
 

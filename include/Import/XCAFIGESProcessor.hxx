@@ -7,6 +7,7 @@ class XCAFIGESProcessor : public XCAFDocProcessor
     Q_OBJECT
 
 public:
+    explicit XCAFIGESProcessor(BRepToAssimpConverter& converter) : XCAFDocProcessor(converter) {}
     aiScene* processFile(const std::string& path) override;
 
 private:

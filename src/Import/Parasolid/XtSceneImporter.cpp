@@ -586,6 +586,9 @@ SceneImportResult importScene(const QString& path, const SceneImportOptions& opt
             options.progress(message, done, total);
     };
     auto cancelledNow = [&] { return options.cancelled && options.cancelled(); };
+    // the caller's converter (it reads the edge and face tables back), or one of this import's own
+    BRepToAssimpConverter ownConverter;
+    BRepToAssimpConverter& converter = options.converter ? *options.converter : ownConverter;
 
     QStringList tried, triedSchema;
     const QString layoutPath = findBaseLayoutFile(&tried);
@@ -870,9 +873,9 @@ SceneImportResult importScene(const QString& path, const SceneImportOptions& opt
     if (tuples.empty())
         throw std::runtime_error("Parasolid import failed: no body could be meshed.");
     // Solids have no open boundary: hairline gaps between the tessellations of neighbouring faces are closed on the mesh.
-    BRepToAssimpConverter::setFillMeshGaps(qEnvironmentVariableIsEmpty("MODELVIEWER_XT_NO_GAP_FILL"));
-    result.scene.reset(BRepToAssimpConverter::convert(tuples, /*copyTriangulation=*/true, &opacities, 98, 100)); // meshing reported up to 98 %
-    BRepToAssimpConverter::setFillMeshGaps(false);
+    converter.setFillMeshGaps(qEnvironmentVariableIsEmpty("MODELVIEWER_XT_NO_GAP_FILL"));
+    result.scene.reset(converter.convert(tuples, /*copyTriangulation=*/true, &opacities, 98, 100)); // meshing reported up to 98 %
+    converter.setFillMeshGaps(false);
     if (!result.scene || result.scene->mNumMeshes == 0)
         throw std::runtime_error("Parasolid import failed: the shapes could not be converted to meshes.");
     regroupByAssembly(result.scene.get(), r.build.instances);
@@ -968,7 +971,7 @@ TopoDS_Shape withoutFacesRepeatedBySolids(const TopoDS_Shape& shape, size_t& rem
 
 } // namespace
 
-std::vector<std::unique_ptr<aiMesh>> meshesFromShape(const TopoDS_Shape& originalShape, const std::function<bool()>& cancelled)
+std::vector<std::unique_ptr<aiMesh>> meshesFromShape(const TopoDS_Shape& originalShape, BRepToAssimpConverter& converter, const std::function<bool()>& cancelled)
 {
     if (originalShape.IsNull())
         throw std::runtime_error("the shape is empty");
@@ -996,10 +999,10 @@ std::vector<std::unique_ptr<aiMesh>> meshesFromShape(const TopoDS_Shape& origina
     if (tuples.empty())
         tuples.emplace_back(shape, std::string(), TopLoc_Location(), grey);
     // A solid has no open boundary: hairline gaps between the tessellations of neighbouring faces are closed on the mesh.
-    BRepToAssimpConverter::setFillMeshGaps(qEnvironmentVariableIsEmpty("MODELVIEWER_XT_NO_GAP_FILL"));
+    converter.setFillMeshGaps(qEnvironmentVariableIsEmpty("MODELVIEWER_XT_NO_GAP_FILL"));
     // The JT read owns the progress bar: converting one part must not set it back to the start of the reading band.
-    std::unique_ptr<aiScene> scene(BRepToAssimpConverter::convert(tuples, false, nullptr, 0, 100, /*reportProgress=*/false));
-    BRepToAssimpConverter::setFillMeshGaps(false);
+    std::unique_ptr<aiScene> scene(converter.convert(tuples, false, nullptr, 0, 100, /*reportProgress=*/false));
+    converter.setFillMeshGaps(false);
     if (!scene || scene->mNumMeshes == 0)
         throw std::runtime_error("the shape could not be converted to meshes");
 
@@ -1018,7 +1021,7 @@ std::vector<std::unique_ptr<aiMesh>> meshesFromShape(const TopoDS_Shape& origina
     // A part is one mesh: a solid and a sheet body (or several solids) of the same part would otherwise be separate meshes, and surfaces
     // of separate meshes that lie on each other fight over the depth. The B-Rep edge and face tables are merged with the meshes.
     if (meshes.size() > 1) {
-        if (std::unique_ptr<aiMesh> merged = BRepToAssimpConverter::mergeConvertedMeshes(meshes)) {
+        if (std::unique_ptr<aiMesh> merged = converter.mergeConvertedMeshes(meshes)) {
             meshes.clear();
             meshes.push_back(std::move(merged));
         }

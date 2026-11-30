@@ -2,6 +2,8 @@
 
 #include <QMatrix4x4>
 
+#include "PickingHelper.h"
+
 #include <cmath>
 
 CornerAxisPosition ViewportInteractionController::normalizeCornerAxisPosition(
@@ -37,7 +39,7 @@ bool ViewportInteractionController::convertPixelToRay(
 
     const QVector4D nearNdc(ndcX, ndcY, -1.0f, 1.0f);
     const QVector4D farNdc (ndcX, ndcY,  1.0f, 1.0f);
-    const QMatrix4x4 inv = (projection * view).inverted();
+    const QMatrix4x4 inv = PickingHelper::invertedDouble(projection * view);
 
     QVector4D nearWorld = inv * nearNdc;
     QVector4D farWorld  = inv * farNdc;
@@ -56,8 +58,8 @@ bool ViewportInteractionController::convertPixelToRay(
     farWorld  /= farWorld.w();
     orig = nearWorld.toVector3D();
     const QVector3D rawDir = farWorld.toVector3D() - orig;
-    dir = rawDir.isNull() ? QVector3D(0, 0, 0) : rawDir.normalized();
-    return !dir.isNull();
+    dir = PickingHelper::normalizedExact(rawDir);
+    return dir != QVector3D(0.0f, 0.0f, 0.0f);
 }
 
 bool ViewportInteractionController::intersectRayPlane(

@@ -1221,6 +1221,9 @@ private:
 
 	QUndoStack* _undoStack;
 	bool _simulationLoadInFlight = false;
+	// Simulation results being read in all open documents: the status-bar progress bar is application-wide, so it is shown by the first
+	// load and hidden by the last one to finish. Only the GUI thread touches it.
+	static int _simulationLoadsInFlight;
 	// True when this document was just created (File > Open) only to show one result file: if reading it fails,
 	// the still-empty document is closed again instead of being left blank, and a successful open leaves the
 	// document unmodified and without an undo step (like importing any other format).

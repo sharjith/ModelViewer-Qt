@@ -876,7 +876,9 @@ void ModelViewer::syncLightPositionUiToScene()
 
 	float range = _viewportWidget->getBoundingSphere().getRadius() * 4.0f;
 	float offset = _viewportWidget->getFloorSize() * 1.25f;
+	_viewportWidget->logLightState("syncLightPositionUiToScene: before");
 	visualizationEnvironmentPanel->updateLightPositionRanges(range, offset);
+	_viewportWidget->logLightState("syncLightPositionUiToScene: after");
 }
 
 void ModelViewer::updateTransformationValues()
@@ -6232,6 +6234,8 @@ void ModelViewer::importFiles(QStringList& fileNames)
 
 
 #include "AssImpMeshExporter.h"
+#include "ExportFormatRegistry.h"
+#include "IModelWriter.h"
 #include "SceneMesh.h"
 #include "SceneUtils.h"
 #include "SceneGraphExporter.h"
@@ -6248,6 +6252,9 @@ void ModelViewer::importFiles(QStringList& fileNames)
 #include "SceneToU3d.h"
 #include "U3dWriter.h"
 #include <assimp/material.h>
+#include <QComboBox>
+#include <QGridLayout>
+#include "ExportFileDialog.h"
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -6266,15 +6273,21 @@ void ModelViewer::exportModelDialog()
 	Assimp::Exporter assimpExporter;
 	QStringList filters;
 	QMap<QString, QString> filterToExtension;
+	QMap<QString, QString> filterToFormatId; // Assimp format id: several formats share an extension (OBJ with / without MTL, ASCII / binary STL, PLY)
 
 	for (unsigned int i = 0; i < assimpExporter.GetExportFormatCount(); ++i)
 	{
 		const aiExportFormatDesc* desc = assimpExporter.GetExportFormatDescription(i);
+		const QString formatId = QString::fromUtf8(desc->id);
+		// glTF 1.0 is obsolete (our importer and every current viewer read glTF 2.0): only the v2 entries are offered.
+		if (formatId == QLatin1String("gltf") || formatId == QLatin1String("glb"))
+			continue;
 		QString ext  = QString::fromUtf8(desc->fileExtension);
 		QString descStr = QString::fromUtf8(desc->description);
 		QString filter  = QString("%1 (*.%2)").arg(descStr).arg(ext);
 		filters.append(filter);
 		filterToExtension[filter] = ext;
+		filterToFormatId[filter] = formatId;
 	}
 	// No combined "all formats" entry: a name does not tell the exporter the format, so one format is always selected and its
 	// extension is added to the name (the name is offered without one).
@@ -6303,12 +6316,93 @@ void ModelViewer::exportModelDialog()
 		defaultName = QFileInfo(_sceneGraph->root()->children.first()->name).completeBaseName();
 	if (defaultName.isEmpty())
 		defaultName = QStringLiteral("model");
-	QString fileName = QFileDialog::getSaveFileName(
-		this, tr("Export Model"), QDir(_lastOpenedDir).filePath(defaultName),
-		filters.join(";;"), &selectedFilter, QFileDialog::DontConfirmOverwrite);
+
+	// Formats the unit and up-axis choices apply to: glTF fixes both (metres, Y up); OBJ, STL, PLY and 3MF take the choices in the dialog.
+	const auto isGltfFormat = [](const QString& id) { return id == QLatin1String("glb2") || id == QLatin1String("gltf2"); };
+	const auto isConvertibleFormat = [](const QString& id) {
+		return id == QLatin1String("obj") || id == QLatin1String("objnomtl") || id == QLatin1String("stl") || id == QLatin1String("stlb")
+			|| id == QLatin1String("ply") || id == QLatin1String("plyb") || id == QLatin1String("3mf");
+	};
+	// The up axis each format is normally read with (the viewer's own importer assumes the same): Y for glTF and OBJ, Z for STL, PLY and 3MF.
+	const auto formatIsYUp = [](const QString& id) {
+		return id == QLatin1String("glb2") || id == QLatin1String("gltf2") || id == QLatin1String("obj") || id == QLatin1String("objnomtl");
+	};
+
+	struct UnitChoice { QString key; QString label; double metres; };
+	const QList<UnitChoice> unitChoices = {
+		{ QStringLiteral("scene"), tr("As in the scene"), 0.0 },
+		{ QStringLiteral("mm"), tr("Millimetres"), 0.001 },
+		{ QStringLiteral("cm"), tr("Centimetres"), 0.01 },
+		{ QStringLiteral("m"), tr("Metres"), 1.0 },
+		{ QStringLiteral("in"), tr("Inches"), 0.0254 },
+		{ QStringLiteral("ft"), tr("Feet"), 0.3048 } };
+
+	// The system's save dialog on Windows (Qt's own elsewhere) with the unit and up-axis choices in it.
+	QSettings exportOptionSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+	ExportFileDialog::Request dialogRequest;
+	dialogRequest.title = tr("Export Model");
+	dialogRequest.directory = _lastOpenedDir;
+	dialogRequest.fileName = defaultName;
+	for (const QString& filter : filters)
+		dialogRequest.formats.append({ filter, filterToExtension.value(filter), filterToFormatId.value(filter) });
+	dialogRequest.formatIndex = std::max(0, static_cast<int>(filters.indexOf(selectedFilter)));
+	for (const UnitChoice& choice : unitChoices)
+		dialogRequest.units.append({ choice.key, choice.label });
+	dialogRequest.unitKey = exportOptionSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
+	dialogRequest.upAxes = { { QStringLiteral("default"), tr("Format default") },
+		{ QStringLiteral("scene"), tr("As in the scene") }, { QStringLiteral("y"), tr("Y up") }, { QStringLiteral("z"), tr("Z up") } };
+	dialogRequest.upKey = exportOptionSettings.value(QStringLiteral("Export/upAxisChoice"), QStringLiteral("default")).toString();
+	dialogRequest.stateFor = [&](int formatIndex) {
+		ExportFileDialog::State state;
+		const QString id = (formatIndex >= 0 && formatIndex < dialogRequest.formats.size()) ? dialogRequest.formats[formatIndex].id : QString();
+		state.optionsEnabled = isConvertibleFormat(id);
+		// One short line: the hint sits in the Windows dialog and must not wrap. It names the axis "Format default" stands for.
+		if (isGltfFormat(id))
+			state.hint = tr("glTF: metres, Y up");
+		else if (id == QLatin1String("3mf"))
+			state.hint = tr("3MF declares its unit. Default: Z up");
+		else if (state.optionsEnabled)
+			state.hint = tr("No unit stored. Default: %1").arg(formatIsYUp(id) ? tr("Y up") : tr("Z up"));
+		else
+			state.hint = tr("No conversion");
+		return state;
+	};
+
+	const ExportFileDialog::Result dialogResult = ExportFileDialog::run(this, dialogRequest);
+	if (!dialogResult.accepted || dialogResult.path.isEmpty())
+		return;
+	QString fileName = dialogResult.path;
+	selectedFilter = dialogRequest.formats.value(dialogResult.formatIndex).label;
+	const QString exportUnitKey = dialogResult.unitKey;
+	const QString exportUpKey = dialogResult.upKey;
+	exportOptionSettings.setValue(QStringLiteral("Export/unitChoice"), exportUnitKey);
+	exportOptionSettings.setValue(QStringLiteral("Export/upAxisChoice"), exportUpKey);
 
 	if (fileName.isEmpty())
 		return;
+
+	// A name typed with a known extension chooses the format: "part.stl" exports STL whatever "Save as type" shows. Where one extension has
+	// several entries (OBJ with / without MTL, ASCII / binary STL and PLY) the entry that is selected stays when it has that extension
+	// already; otherwise the usual one is taken (glTF binary, glTF, OBJ with MTL, binary STL, binary PLY).
+	{
+		const QString typedExt = QFileInfo(fileName).suffix().toLower();
+		if (!typedExt.isEmpty() && typedExt != filterToExtension.value(selectedFilter).toLower())
+		{
+			QString match;
+			for (const QString& preferredId : { QStringLiteral("glb2"), QStringLiteral("gltf2"), QStringLiteral("obj"), QStringLiteral("stlb"), QStringLiteral("plyb") })
+				for (auto it = filterToFormatId.constBegin(); it != filterToFormatId.constEnd() && match.isEmpty(); ++it)
+					if (it.value() == preferredId && filterToExtension.value(it.key()).toLower() == typedExt)
+						match = it.key();
+			for (auto it = filterToExtension.constBegin(); it != filterToExtension.constEnd() && match.isEmpty(); ++it)
+				if (it.value().toLower() == typedExt)
+					match = it.key();
+			if (!match.isEmpty())
+			{
+				qDebug().noquote() << QStringLiteral("[Export] the file name ends in .%1: format changed from \"%2\" to \"%3\"").arg(typedExt, selectedFilter, match);
+				selectedFilter = match;
+			}
+		}
+	}
 
 	exportFilterSettings.setValue(QStringLiteral("Export/lastFilter"), selectedFilter);
 	const QString extToAppend = filterToExtension.value(selectedFilter);
@@ -6377,6 +6471,40 @@ void ModelViewer::exportModelDialog()
 	}
 	// ------------------------------------------------------------------------------
 
+	// --- Unit and up axis of the file, from the choices in the file dialog ------------------------------------------
+	// targetMetresPerUnit: 0 keeps the scene's own unit; otherwise every exported file is converted to this many metres per unit.
+	// exportUpRotation: turns the document's up axis (what the viewer shows as upright) into the one the format is read with.
+	double targetMetresPerUnit = 0.0;
+	aiMatrix4x4 exportUpRotation;
+	{
+		const QString finalFormatId = filterToFormatId.value(selectedFilter);
+		int targetUp = 0; // 0: not turned, 1: Y up, 2: Z up
+		if (isGltfFormat(finalFormatId))
+			targetUp = 1;
+		else if (isConvertibleFormat(finalFormatId))
+		{
+			for (const UnitChoice& choice : unitChoices)
+				if (choice.key == exportUnitKey)
+					targetMetresPerUnit = choice.metres;
+			if (exportUpKey == QLatin1String("y"))
+				targetUp = 1;
+			else if (exportUpKey == QLatin1String("z"))
+				targetUp = 2;
+			else if (exportUpKey == QLatin1String("default"))
+				targetUp = formatIsYUp(finalFormatId) ? 1 : 2;
+		}
+		const bool documentIsZUp = _viewportWidget->isCameraUpAxisZUp();
+		constexpr float kQuarterTurn = 1.57079632679f;
+		if (targetUp == 1 && documentIsZUp)
+			aiMatrix4x4::RotationX(-kQuarterTurn, exportUpRotation); // Z -> Y
+		else if (targetUp == 2 && !documentIsZUp)
+			aiMatrix4x4::RotationX(kQuarterTurn, exportUpRotation);  // Y -> Z
+		if (!exportUpRotation.IsIdentity())
+			qDebug().noquote() << QStringLiteral("[Export] the scene is turned from %1 up to %2 up for the file")
+				.arg(documentIsZUp ? QStringLiteral("Z") : QStringLiteral("Y"), targetUp == 1 ? QStringLiteral("Y") : QStringLiteral("Z"));
+	}
+	// ------------------------------------------------------------------------------
+
 	// --- Build export scene and mesh list ----------------------------------------
 	QStringList allowedSourceFiles;
 	if (!selectedSourceFile.isEmpty())
@@ -6422,14 +6550,53 @@ void ModelViewer::exportModelDialog()
 	// Colours the viewer draws as an overlay (Plot3D, Simulation results) are not in the vertices; bake them for the file.
 	QHash<QUuid, std::vector<float>> bakedColors = simulationBakedColors();
 	bakedColors.insert(plot3DBakedColors());
+	QElapsedTimer exportProfileTimer;
+	exportProfileTimer.start();
+	std::vector<LengthUnit> exportFileUnits;
 	aiScene* copyScene = SceneGraphExporter::buildExportScene(
 		_sceneGraph, resolver, flattenTransforms, allowedSourceFiles, &animMatRemap, &bakedColors, nullptr,
-		selectedTopLevelNode ? QList<const SceneNode*>{ selectedTopLevelNode } : QList<const SceneNode*>());
+		selectedTopLevelNode ? QList<const SceneNode*>{ selectedTopLevelNode } : QList<const SceneNode*>(), &exportFileUnits);
+	qDebug().noquote() << QStringLiteral("[ExportProfile] buildExportScene (%1 meshes): %2 ms")
+		.arg(copyScene ? copyScene->mNumMeshes : 0).arg(exportProfileTimer.elapsed());
 
 	if (!copyScene)
 	{
 		QMessageBox::critical(this, tr("Error"), tr("Failed to build export scene."));
 		return;
+	}
+
+	// Metres per scene unit for each exported file: its own unit when declared or set by the user, else the document default when the user
+	// chose one; a file with neither stays unknown (0) and is written unchanged.
+	std::vector<double> exportUnitMetres;
+	for (const LengthUnit fileUnit : exportFileUnits)
+	{
+		const LengthUnit known = fileUnit != LengthUnit::Unknown ? fileUnit : _defaultImportUnit;
+		exportUnitMetres.push_back(known != LengthUnit::Unknown ? lengthUnitToMillimeters(known) * 0.001 : 0.0);
+	}
+	if (targetMetresPerUnit > 0.0 && copyScene->mRootNode)
+	{
+		// The unit the user chose: each exported file is scaled by (its metres per unit) / (the chosen metres per unit), which the writers
+		// apply through the node matrices; the files whose unit is not known stay as they are.
+		std::size_t unknownUnitFiles = 0;
+		for (unsigned int i = 0; i < copyScene->mRootNode->mNumChildren && i < exportUnitMetres.size(); ++i)
+		{
+			if (!(exportUnitMetres[i] > 0.0))
+			{
+				++unknownUnitFiles;
+				continue;
+			}
+			const double factor = exportUnitMetres[i] / targetMetresPerUnit;
+			if (std::fabs(factor - 1.0) > 1e-12)
+			{
+				aiMatrix4x4 scaling;
+				aiMatrix4x4::Scaling(aiVector3D(float(factor), float(factor), float(factor)), scaling);
+				aiNode* child = copyScene->mRootNode->mChildren[i];
+				child->mTransformation = scaling * child->mTransformation;
+			}
+			exportUnitMetres[i] = targetMetresPerUnit;
+		}
+		if (unknownUnitFiles > 0)
+			qWarning().noquote() << QStringLiteral("[Export] %1 file(s) have no known unit and were written without conversion").arg(unknownUnitFiles);
 	}
 
 	if (exportSelectedOnly && copyScene->mNumMeshes == 0)
@@ -6514,8 +6681,11 @@ void ModelViewer::exportModelDialog()
 		}
 	}
 
-	const bool formatSupportsTextures = (exportExt != "ply" && exportExt != "stl");
+	const QString exportFormatId = filterToFormatId.value(selectedFilter);
+	// "OBJ without material file" writes no .mtl, so no textures are copied either.
+	const bool formatSupportsTextures = (exportExt != "ply" && exportExt != "stl" && exportFormatId != QLatin1String("objnomtl"));
 	AssImpMeshExporter::ExportSettings expSettings;
+	expSettings.formatId = exportFormatId;
 	expSettings.outputDirectory  = QFileInfo(fileName).absolutePath();
 	expSettings.copyTextures     = formatSupportsTextures;
 	expSettings.useRelativePaths = true;
@@ -6561,8 +6731,7 @@ void ModelViewer::exportModelDialog()
 	// Collect glTF animation data for Pointer-channel injection (KHR_animation_pointer).
 	// Pointer channels (material texture-transform, node visibility) are stored in
 	// GltfAnimationData but cannot be expressed as Assimp aiAnimation channels.
-	// We pass them to GltfPostProcessor via ExportSettings so they are re-injected
-	// into the output glTF/GLB after Assimp writes the file.
+	// We pass them to GltfWriter via ExportSettings.
 	{
 		const QStringList animFiles = _sceneGraph->filesWithAnimations();
 		for (const QString& file : animFiles)
@@ -6618,15 +6787,39 @@ void ModelViewer::exportModelDialog()
 	// hierarchy-aware path — copyScene/triMeshes were already built above with the
 	// selection filter (if any) applied via the resolver, preserving node transforms
 	// and tree structure for both modes.
-	AssImpMeshExporter meshExporter(this);
-	aiReturn res = meshExporter.exportScene(copyScene, triMeshes, fileName.toStdString(), expSettings);
+	exportProfileTimer.restart();
+	aiReturn res = aiReturn_FAILURE;
+	QString ownWriterError;
+	if (const IModelWriter* ownWriter = ExportFormatRegistry::ownWriterFor(exportFormatId))
+	{
+		// A format we write ourselves (glTF and GLB).
+		ExportRequest request;
+		request.scene = copyScene;
+		request.meshes = &triMeshes;
+		request.settings = &expSettings;
+		request.outputPath = fileName;
+		request.formatId = exportFormatId;
+		request.metresPerSceneUnit = exportUnitMetres;
+		request.worldTransform = exportUpRotation;
+		const ExportResult own = ownWriter->write(request);
+		res = own.success ? aiReturn_SUCCESS : aiReturn_FAILURE;
+		ownWriterError = own.message;
+	}
+	else
+	{
+		AssImpMeshExporter meshExporter(this);
+		res = meshExporter.exportScene(copyScene, triMeshes, fileName.toStdString(), expSettings);
+	}
 	qDebug() << "Exporting scene result:" << res;
+	qDebug().noquote() << QStringLiteral("[ExportProfile] exportScene total: %1 ms").arg(exportProfileTimer.elapsed());
+	exportProfileTimer.restart();
 	delete copyScene;
+	qDebug().noquote() << QStringLiteral("[ExportProfile] delete export scene: %1 ms").arg(exportProfileTimer.elapsed());
 
 	if (res == aiReturn_SUCCESS)
 		QMessageBox::information(this, tr("Information"), tr("Exported %1").arg(QFileInfo(fileName).fileName()));
 	else
-		QMessageBox::critical(this, tr("Error"), tr("Export failed!"));
+		QMessageBox::critical(this, tr("Error"), ownWriterError.isEmpty() ? tr("Export failed!") : tr("Export failed: %1").arg(ownWriterError));
 }
 
 

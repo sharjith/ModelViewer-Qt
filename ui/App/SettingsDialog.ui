@@ -2331,6 +2331,24 @@ axis</string>
                 </property>
                </widget>
               </item>
+              <item row="8" column="0">
+               <widget class="QCheckBox" name="assimpAutoScaleCheckBox">
+                <property name="toolTip">
+                 <string>Scale up a model whose smallest dimension is below 0.01 units (and down one larger than 100000)
+so that selection, fit and zoom stay numerically reliable. A scaled file is marked
+with a warning icon in the scene tree, with the factor.
+Turn it off to keep the file's own numbers: very small models can then show
+selection, fit and zoom errors from floating-point round-off.
+Applies to files imported afterwards.</string>
+                </property>
+                <property name="text">
+                 <string>Auto Scale Models</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
              </layout>
             </widget>
            </item>

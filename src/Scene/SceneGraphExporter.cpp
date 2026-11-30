@@ -348,7 +348,7 @@ namespace
         // Legacy Phong slots for OBJ/FBX/COLLADA exporters.
         // These exporters only read the classic aiTextureType_DIFFUSE (map_Kd),
         // aiTextureType_HEIGHT (OBJ map_bump, preferred over NORMALS), etc.
-        // glTF/GLB ignores these; the GltfPostProcessor overwrites from Material anyway.
+        // glTF/GLB ignores these; GltfWriter writes them from the Material anyway.
         add(Material::TextureType::Albedo, aiTextureType_DIFFUSE, 0);  // OBJ map_Kd / FBX DiffuseColor / DAE diffuse
         add(Material::TextureType::Normal, aiTextureType_HEIGHT,  0);  // OBJ map_bump (HEIGHT checked before NORMALS)
 
@@ -586,10 +586,14 @@ aiScene* SceneGraphExporter::buildExportScene(
     QMap<QString, unsigned int>* outAnimMatRemap,
     const QHash<QUuid, std::vector<float>>* colorOverrides,
     QHash<QUuid, QString>* outMeshNodeNameByUuid,
-    const QList<const SceneNode*>& allowedTopLevelNodes)
+    const QList<const SceneNode*>& allowedTopLevelNodes,
+    std::vector<LengthUnit>* outFileUnits)
 {
     if (!sceneGraph)
         return nullptr;
+
+    if (outFileUnits)
+        outFileUnits->clear();
 
     struct ColorOverrideScope
     {
@@ -685,6 +689,19 @@ aiScene* SceneGraphExporter::buildExportScene(
             exportRoot->mChildren[i] = dstChild;
             if (dstChild)
                 dstChild->mParent = exportRoot;
+            if (outFileUnits)
+            {
+                // glTF fixes its unit: "the units for all linear distances are meters" (glTF 2.0 specification, section 3.4), so a
+                // glTF / GLB file that has no unit of its own (set by the user) is in metres, not unknown.
+                LengthUnit unit = fileNode->importUnit;
+                if (unit == LengthUnit::Unknown)
+                {
+                    const QString suffix = QFileInfo(fileNode->sourceFile).suffix().toLower();
+                    if (suffix == QLatin1String("gltf") || suffix == QLatin1String("glb"))
+                        unit = LengthUnit::Meter;
+                }
+                outFileUnits->push_back(unit);
+            }
 
             // Restore the Assimp root's original localTransform.
             if (assimpRoot && !fileNode->importCorrection.IsIdentity())
@@ -752,7 +769,7 @@ aiScene* SceneGraphExporter::buildExportScene(
                 if (gpuLight.range > 0.0f)
                 {
                     // Set range as a custom property (KHR extension)
-                    // This will be handled by GltfPostProcessor when writing KHR_lights_punctual
+                    // GltfWriter writes the light (KHR_lights_punctual) from the export settings
                 }
                 break;
             case LightType::Spot:
@@ -835,7 +852,7 @@ aiScene* SceneGraphExporter::buildExportScene(
     // Scope: Translation, Rotation, and Scale node-transform channels are exported
     // faithfully.  Morph-weight (Weights) and pointer-target channels (material
     // properties, node visibility) require glTF-specific JSON surgery and are
-    // intentionally skipped here; they can be added via GltfPostProcessor later.
+    // intentionally skipped here; GltfWriter writes them from the loaded animation data.
     //
     // Coordinate space: keyframe values are in the original model space (same space
     // as the exported node hierarchy after importCorrection is factored out), so no
@@ -908,7 +925,7 @@ aiScene* SceneGraphExporter::buildExportScene(
                     const bool isWeights = (ch.targetPath == GltfAnimationTargetPath::Weights);
 
                     if (!isTRS && !isWeights)
-                        continue; // Pointer channels handled by GltfPostProcessor
+                        continue; // Pointer channels are written by GltfWriter
 
                     if (isWeights)
                     {
@@ -1247,7 +1264,7 @@ aiNode* SceneGraphExporter::buildNodeRecursive(
     // Important for STEP/XCAF-derived scenes:
     // exporting several source meshes directly on one aiNode encourages Assimp's
     // glTF writer to collapse them into a single JSON mesh with multiple
-    // primitives. That later forces GltfPostProcessor to recover primitive ->
+    // primitives. That later forced the former glTF post-processor to recover primitive ->
     // source-mesh identity heuristically, which is where color/material
     // remapping starts to drift for CAD imports.
     //
@@ -1603,6 +1620,31 @@ aiMesh* SceneGraphExporter::buildMeshFromSceneMesh(const SceneMesh* mesh, unsign
             v.Normal.x,
             v.Normal.y,
             v.Normal.z);
+    }
+
+    // --- Tangents and bitangents: only when the mesh really has them (the file's own or the ones the viewer computed). A writer
+    // that wants a tangent space (glTF's TANGENT for a clearcoat normal texture or anisotropy) reads them from here; a mesh without
+    // them keeps the null pointers, as before.
+    {
+        bool anyTangent = false;
+        for (const Vertex& v : verts)
+        {
+            if (v.Tangent.x != 0.0f || v.Tangent.y != 0.0f || v.Tangent.z != 0.0f)
+            {
+                anyTangent = true;
+                break;
+            }
+        }
+        if (anyTangent)
+        {
+            out->mTangents = new aiVector3D[out->mNumVertices];
+            out->mBitangents = new aiVector3D[out->mNumVertices];
+            for (unsigned int i = 0; i < out->mNumVertices; ++i)
+            {
+                out->mTangents[i] = aiVector3D(verts[i].Tangent.x, verts[i].Tangent.y, verts[i].Tangent.z);
+                out->mBitangents[i] = aiVector3D(verts[i].Bitangent.x, verts[i].Bitangent.y, verts[i].Bitangent.z);
+            }
+        }
     }
 
     // --- UV channels (material-driven + vertex-driven, up to 4) ---

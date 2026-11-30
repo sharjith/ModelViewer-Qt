@@ -14,10 +14,14 @@
 struct aiMesh;
 struct aiScene;
 class TopoDS_Shape;
+class BRepToAssimpConverter;
 
 namespace Xt {
 
 struct SceneImportOptions {
+    // The converter that keeps the edge and face tables of the meshes made (the loader's own, so it can read them back). When null the
+    // import uses one of its own and the tables go with it.
+    BRepToAssimpConverter* converter = nullptr;
     std::function<bool()> cancelled;
     std::function<void(const QString&, int, int)> progress; // message, done, total
 };
@@ -40,8 +44,8 @@ SceneImportResult importScene(const QString& path, const SceneImportOptions& opt
 // The meshes of one exact shape (for example the Parasolid B-Rep inside a JT file), made the way an X_T body is: tessellated at
 // the configured deflection (and again at another one while faces get no triangles), then converted through the shared B-Rep
 // path, so the meshes have smooth normals and carry their B-Rep edge and face tables (keyed by mesh address, see
-// BRepToAssimpConverter::getPrecomputedEdges). The meshes have no vertex colours: the caller's material decides. Throws
+// BRepToAssimpConverter::getPrecomputedEdges of `converter`). The meshes have no vertex colours: the caller's material decides. Throws
 // std::runtime_error when the shape cannot be meshed. `cancelled` is polled while meshing.
-std::vector<std::unique_ptr<aiMesh>> meshesFromShape(const TopoDS_Shape& shape, const std::function<bool()>& cancelled);
+std::vector<std::unique_ptr<aiMesh>> meshesFromShape(const TopoDS_Shape& shape, BRepToAssimpConverter& converter, const std::function<bool()>& cancelled);
 
 } // namespace Xt

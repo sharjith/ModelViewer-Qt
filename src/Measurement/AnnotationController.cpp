@@ -1,3 +1,4 @@
+#include "PickingHelper.h"
 #include "AnnotationController.h"
 #include "InPlaneText.h"
 #include "OverlayLineWeights.h"
@@ -168,7 +169,7 @@ QVector3D AnnotationController::defaultLeaderDirection(const QVector3D& referenc
 
 float AnnotationController::defaultLeaderOffsetMagnitude(Camera* camera) const
 {
-    const float markerSize = camera ? std::max(camera->getViewRange(), 0.0001f) * 0.01f : 0.01f;
+    const float markerSize = camera ? std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.01f : 0.01f;
     return markerSize * 6.0f;
 }
 
@@ -218,7 +219,7 @@ AnnotationController::InPlaneNote AnnotationController::layoutInPlaneNote(const 
         const LabelPlane::Basis reading = LabelPlane::readable(plane, towardViewer, camera->getRightVector());
         note.x = reading.x;
         note.y = reading.y;
-        note.capHeight = std::max(camera->getViewRange(), 0.0001f) * 0.01f * LabelPlane::InPlaneCapScale * textScale;
+        note.capHeight = std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.01f * LabelPlane::InPlaneCapScale * textScale;
     }
     else
     {
@@ -326,7 +327,7 @@ QVector<QVector3D> AnnotationController::frameWorldCorners(const QVector3D& labe
     const QVector3D labelProjected = labelPos.project(camera->getViewMatrix(), camera->getProjectionMatrix(), viewportRect);
     auto worldAtScreen = [&](float qtX, float qtY) -> QVector3D {
         const float glY = static_cast<float>(viewportSize.height()) - qtY;
-        return QVector3D(qtX, glY, labelProjected.z()).unproject(camera->getViewMatrix(), camera->getProjectionMatrix(), viewportRect);
+        return PickingHelper::unproject(QVector3D(qtX, glY, labelProjected.z()), camera->getViewMatrix(), camera->getProjectionMatrix(), viewportRect);
     };
 
     QVector<QVector3D> corners;
@@ -582,8 +583,8 @@ void AnnotationController::updateAnnotationLeaderDrag(const QPoint& pixel, Camer
     // parallel plane (see beginAnnotationLeaderDrag()'s doc comment).
     const int glX = pixel.x();
     const int glY = viewportSize.height() - pixel.y() - 1;  // Qt top-down -> GL bottom-up
-    const QVector3D rayOrigin = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f).unproject(viewMatrix, projMatrix, viewport);
-    QVector3D rayDir = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f).unproject(viewMatrix, projMatrix, viewport) - rayOrigin;
+    const QVector3D rayOrigin = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f), viewMatrix, projMatrix, viewport);
+    QVector3D rayDir = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f), viewMatrix, projMatrix, viewport) - rayOrigin;
     if (rayDir.lengthSquared() < 1.0e-12f)
         return;
     rayDir.normalize();
@@ -699,7 +700,7 @@ void AnnotationController::drawAnnotationOverlay(Camera* camera, const QSize& vi
 
     // Marker cross size scales with the camera's current view range - same
     // technique as MeasurementController::drawMeasurementOverlay().
-    const float markerSize = std::max(camera->getViewRange(), 0.0001f) * 0.01f;
+    const float markerSize = std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.01f;
     auto addMarker = [&](const QVector3D& p, const QVector3D& color, float sizeMultiplier = 1.0f) {
         const float s = markerSize * sizeMultiplier;
         addSegment(p - QVector3D(s, 0, 0), p + QVector3D(s, 0, 0), color);

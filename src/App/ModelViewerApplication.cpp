@@ -12,18 +12,15 @@
 #include <assimp/Importer.hpp>
 #include <config.h>
 
-namespace AppContext
-{
-	QString& SessionId()
-	{
-		static QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-		return id;
-	}
-}
-
 QStringList ModelViewerApplication::_supportedExtensions;
 int ModelViewerApplication::_supportedMSAASamples = 4; // Default MSAA samples
 int ModelViewerApplication::_supportedAnisotropicFilteringLevel = 16; // Default anisotropic filtering level
+
+const QString& ModelViewerApplication::sessionId()
+{
+	static const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+	return id;
+}
 
 void ModelViewerApplication::configureOpenGLAttributes()
 {

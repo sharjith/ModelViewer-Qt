@@ -67,8 +67,8 @@ struct GltfCameraEntry
 
     // Set for synthetic entries captured live from the viewport ("Capture
     // View" in the Cameras tab; see ViewportWidget::captureCurrentCameraEntry()),
-    // which have no authored glTF node to reference. Tells GltfPostProcessor::
-    // writeGltfCameras() to create a brand-new root-level node from
+    // which have no authored glTF node to reference. Tells GltfWriter
+    // to create a brand-new root-level node from
     // worldPosition/worldDirection/worldUp instead of name-matching against
     // an existing exported node. Never set for entries parsed from an
     // actual glTF file - existing name-matching behavior is unchanged.

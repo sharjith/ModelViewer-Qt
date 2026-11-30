@@ -1,4 +1,6 @@
 #include "MeasurementController.h"
+#include "MeasurementFormat.h"
+#include "PickingHelper.h"
 
 #include "Camera.h"
 #include "InPlaneText.h"
@@ -301,7 +303,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 			return tr("Recorded angle: %1 %2").arg(m.recordedValue, 0, 'f', m.recordedPrecision).arg(m.recordedUnit);
 		const QVector3D p = resolveMeasurementAnchor(m.anchors[0]);
 		return tr("Point: (%1, %2, %3)")
-			.arg(p.x(), 0, 'f', 3).arg(p.y(), 0, 'f', 3).arg(p.z(), 0, 'f', 3);
+			.arg(MeasurementFormat::number(p.x())).arg(MeasurementFormat::number(p.y())).arg(MeasurementFormat::number(p.z()));
 	}
 	case MeasurementType::Distance:
 	{
@@ -322,7 +324,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 				return tr("Recorded radius: R%1").arg(authored);
 			return tr("Recorded distance: %1").arg(authored);
 		}
-		return tr("Distance: %1").arg(a.distanceToPoint(b), 0, 'f', 3);
+		return tr("Distance: %1").arg(MeasurementFormat::number(a.distanceToPoint(b)));
 	}
 	case MeasurementType::ArcRadius3Point:
 	{
@@ -335,7 +337,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		float radius = 0.0f;
 		if (!MeasurementGeometry::circumcircle3Point(p0, p1, p2, center, normal, radius))
 			return tr("3-Point Arc Radius: (degenerate - points are collinear)");
-		return tr("3-Point Arc Radius: %1").arg(radius, 0, 'f', 3);
+		return tr("3-Point Arc Radius: %1").arg(MeasurementFormat::number(radius));
 	}
 	case MeasurementType::ArcRadiusCenterPoint:
 	{
@@ -348,7 +350,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		float radius = 0.0f;
 		if (!MeasurementGeometry::circleFromCenterAndTwoPoints(center, p1, p2, normal, radius))
 			return tr("Center + 2-Point Arc Radius: (degenerate - points are collinear)");
-		return tr("Center + 2-Point Arc Radius: %1").arg(radius, 0, 'f', 3);
+		return tr("Center + 2-Point Arc Radius: %1").arg(MeasurementFormat::number(radius));
 	}
 	case MeasurementType::EdgeRadius:
 	{
@@ -358,7 +360,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		float radius = 0.0f;
 		if (!resolveMeasurementEdgeCircle(m.anchors[0], center, axis, radius))
 			return tr("Edge Radius: (edge no longer available)");
-		return tr("Edge Radius: %1").arg(radius, 0, 'f', 3);
+		return tr("Edge Radius: %1").arg(MeasurementFormat::number(radius));
 	}
 	case MeasurementType::FaceToFace:
 	{
@@ -369,7 +371,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 			return tr("Face to Face: (face no longer available)");
 		const MeasurementGeometry::FaceToFaceResult result = MeasurementGeometry::compareFaces(p1, n1, p2, n2);
 		return result.isParallel
-			? tr("Face to Face: %1").arg(result.distance, 0, 'f', 3)
+			? tr("Face to Face: %1").arg(MeasurementFormat::number(result.distance))
 			: tr("Face to Face: %1°").arg(result.angleDegrees, 0, 'f', 2);
 	}
 	case MeasurementType::PointToFace:
@@ -380,7 +382,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		QVector3D facePos, faceNormal;
 		if (!resolveMeasurementAnchorPlane(m.anchors[1], facePos, faceNormal))
 			return tr("Point to Face: (face no longer available)");
-		return tr("Point to Face: %1").arg(MeasurementGeometry::pointToPlaneDistance(point, facePos, faceNormal), 0, 'f', 3);
+		return tr("Point to Face: %1").arg(MeasurementFormat::number(MeasurementGeometry::pointToPlaneDistance(point, facePos, faceNormal)));
 	}
 	case MeasurementType::EdgeLength:
 	{
@@ -390,7 +392,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		float length = 0.0f;
 		if (!resolveMeasurementEdgeGeometry(m.anchors[0], start, end, length))
 			return tr("Edge Length: (edge no longer available)");
-		return tr("Edge Length: %1").arg(length, 0, 'f', 3);
+		return tr("Edge Length: %1").arg(MeasurementFormat::number(length));
 	}
 	case MeasurementType::EdgeToVertex:
 	{
@@ -401,8 +403,8 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		if (!resolveMeasurementEdgeGeometry(m.anchors[0], edgeStart, edgeEnd, edgeLength))
 			return tr("Edge to Vertex: (edge no longer available)");
 		const QVector3D point = resolveMeasurementAnchor(m.anchors[1]);
-		return tr("Edge to Vertex: %1").arg(
-			MeasurementGeometry::pointToLineDistance(point, edgeStart, edgeEnd - edgeStart), 0, 'f', 3);
+		return tr("Edge to Vertex: %1").arg(MeasurementFormat::number(
+			MeasurementGeometry::pointToLineDistance(point, edgeStart, edgeEnd - edgeStart)));
 	}
 	case MeasurementType::EdgeToEdge:
 	{
@@ -416,7 +418,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		const MeasurementGeometry::EdgeToEdgeResult result =
 			MeasurementGeometry::compareLines(start1, end1 - start1, start2, end2 - start2);
 		return result.isParallel
-			? tr("Edge to Edge: %1").arg(result.distance, 0, 'f', 3)
+			? tr("Edge to Edge: %1").arg(MeasurementFormat::number(result.distance))
 			: tr("Edge to Edge: %1°").arg(result.angleDegrees, 0, 'f', 2);
 	}
 	case MeasurementType::EdgeToFace:
@@ -433,7 +435,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		const MeasurementGeometry::EdgeToFaceResult result =
 			MeasurementGeometry::compareEdgeToFace(edgeStart, edgeEnd - edgeStart, facePos, faceNormal);
 		return result.isParallel
-			? tr("Edge to Face: %1").arg(result.distance, 0, 'f', 3)
+			? tr("Edge to Face: %1").arg(MeasurementFormat::number(result.distance))
 			: tr("Edge to Face: %1°").arg(result.angleDegrees, 0, 'f', 2);
 	}
 	case MeasurementType::PitchCircle:
@@ -469,7 +471,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		// drawMeasurementOverlay()'s label loop, which splits on '\n') and
 		// as the Measurement dialog's list row (Qt's default item drawing
 		// already honors an embedded '\n' as a line break).
-		const QString headline = tr("Pitch Circle: %1, %2 holes").arg(diameter, 0, 'f', 3).arg(n);
+		const QString headline = tr("Pitch Circle: %1, %2 holes").arg(MeasurementFormat::number(diameter)).arg(n);
 
 		if (maxGap - minGap <= kUniformToleranceDegrees)
 			return headline + "\n" + tr("@ %1° spacing").arg(360.0f / static_cast<float>(n), 0, 'f', 2);
@@ -498,7 +500,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 			return tr("Concentricity: (circle no longer available)");
 		const MeasurementGeometry::ConcentricityResult result =
 			MeasurementGeometry::compareCircles(center1, axis1, center2, axis2);
-		return tr("Concentricity: %1 offset, %2° axis").arg(result.centerOffset, 0, 'f', 3).arg(result.axisAngleDegrees, 0, 'f', 2);
+		return tr("Concentricity: %1 offset, %2° axis").arg(MeasurementFormat::number(result.centerOffset)).arg(result.axisAngleDegrees, 0, 'f', 2);
 	}
 	case MeasurementType::AngleThreePoint:
 	{
@@ -531,8 +533,8 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		if (resolvedCount == 0)
 			return tr("Chain Length: (no edges available)");
 		if (resolvedCount < m.anchors.size())
-			return tr("Chain Length: %1, %2 of %3 edges available").arg(total, 0, 'f', 3).arg(resolvedCount).arg(m.anchors.size());
-		return tr("Chain Length: %1, %2 edges").arg(total, 0, 'f', 3).arg(resolvedCount);
+			return tr("Chain Length: %1, %2 of %3 edges available").arg(MeasurementFormat::number(total)).arg(resolvedCount).arg(m.anchors.size());
+		return tr("Chain Length: %1, %2 edges").arg(MeasurementFormat::number(total)).arg(resolvedCount);
 	}
 	case MeasurementType::FaceArea:
 	{
@@ -543,7 +545,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		QVector3D centroid;
 		if (!resolveMeasurementFaceArea(m.anchors[0], triangles, area, centroid))
 			return tr("Face Area: (face no longer available)");
-		return tr("Face Area: %1, %2 triangles").arg(area, 0, 'f', 3).arg(triangles.size());
+		return tr("Face Area: %1, %2 triangles").arg(MeasurementFormat::number(area)).arg(triangles.size());
 	}
 	case MeasurementType::MinDistance:
 	{
@@ -551,7 +553,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		float distance = 0.0f;
 		if (!resolveMeasurementMinDistance(m, pointA, pointB, distance))
 			return tr("Minimum Distance: (face no longer available)");
-		return tr("Minimum Distance: %1").arg(distance, 0, 'f', 3);
+		return tr("Minimum Distance: %1").arg(MeasurementFormat::number(distance));
 	}
 	case MeasurementType::CylindricalDiameter:
 	{
@@ -563,8 +565,8 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		if (!resolveMeasurementCylindricalDiameter(m.anchors[0], diameter, axisOrigin, axisDir, pickedPoint, isCone))
 			return tr("Diameter: (face no longer available)");
 		return isCone
-			? tr("Diameter (at picked point): ⌀ %1").arg(diameter, 0, 'f', 3)
-			: tr("Diameter: ⌀ %1").arg(diameter, 0, 'f', 3);
+			? tr("Diameter (at picked point): ⌀ %1").arg(MeasurementFormat::number(diameter))
+			: tr("Diameter: ⌀ %1").arg(MeasurementFormat::number(diameter));
 	}
 	case MeasurementType::GeodesicDistance:
 	{
@@ -572,7 +574,7 @@ QString MeasurementController::measurementSummaryText(const Measurement& m) cons
 		QVector<QVector3D> pathPoints;
 		if (!resolveMeasurementGeodesicDistance(m, distance, pathPoints))
 			return tr("Geodesic Distance: (no path found on this surface)");
-		return tr("Geodesic Distance: %1").arg(distance, 0, 'f', 3);
+		return tr("Geodesic Distance: %1").arg(MeasurementFormat::number(distance));
 	}
 	}
 	return QString();
@@ -625,7 +627,7 @@ bool MeasurementController::resolveMeasurementEdgeCircle(const MeasurementAnchor
 			return false;
 
 		outCenter = fit.center;
-		outAxis = fit.normal.normalized();
+		outAxis = PickingHelper::normalizedExact(fit.normal);
 		outRadius = fit.radius;
 		return true;
 	}
@@ -646,18 +648,18 @@ bool MeasurementController::resolveMeasurementEdgeCircle(const MeasurementAnchor
 	// scaling the local radius by a scalar - exact for the common uniform-
 	// scale case, and degrades gracefully (an "effective" radius) under a
 	// non-uniform scale, where a true circle wouldn't stay a circle anyway.
-	const QVector3D axisNormalizedLocal = axisLocal.normalized();
+	const QVector3D axisNormalizedLocal = PickingHelper::normalizedExact(axisLocal);
 	const QVector3D reference = (std::abs(QVector3D::dotProduct(axisNormalizedLocal, QVector3D(0.0f, 1.0f, 0.0f))) < 0.9f)
 		? QVector3D(0.0f, 1.0f, 0.0f)
 		: QVector3D(1.0f, 0.0f, 0.0f);
-	const QVector3D u = QVector3D::crossProduct(axisNormalizedLocal, reference).normalized();
+	const QVector3D u = PickingHelper::normalizedExact(QVector3D::crossProduct(axisNormalizedLocal, reference));
 	const QVector3D rimLocal = centerLocal + u * static_cast<float>(c.radius);
 
 	const QMatrix4x4 combined = mesh->combinedRenderTransform();
 	outCenter = combined.map(centerLocal);
 	const QVector3D rimWorld = combined.map(rimLocal);
 	outRadius = outCenter.distanceToPoint(rimWorld);
-	outAxis = combined.mapVector(axisLocal).normalized();
+	outAxis = PickingHelper::normalizedExact(combined.mapVector(axisLocal));
 	return true;
 }
 
@@ -894,11 +896,11 @@ bool MeasurementController::resolveMeasurementAnchorPlane(const MeasurementAncho
 	const QVector3D p2 = vertexPos(static_cast<int>(indices[base + 2]));
 
 	const QVector3D normal = QVector3D::crossProduct(p1 - p0, p2 - p0);
-	if (normal.lengthSquared() < 1.0e-12f)
+	if (normal.lengthSquared() <= 0.0f)
 		return false;  // degenerate (near-zero-area) triangle
 
 	outPosition = resolveMeasurementAnchor(ref);  // respects vertex snap, same as every other tool
-	outNormal = normal.normalized();
+	outNormal = PickingHelper::normalizedExact(normal);
 	return true;
 }
 
@@ -937,9 +939,9 @@ bool MeasurementController::resolveMeasurementFaceArea(const MeasurementAnchorRe
 	};
 
 	const QVector3D seedNormalRaw = triangleNormal(ref.triangleIndex);
-	if (seedNormalRaw.lengthSquared() < 1.0e-12f)
+	if (seedNormalRaw.lengthSquared() <= 0.0f)
 		return false;  // degenerate (near-zero-area) seed triangle
-	const QVector3D seedNormal = seedNormalRaw.normalized();
+	const QVector3D seedNormal = PickingHelper::normalizedExact(seedNormalRaw);
 
 	// Tight on purpose (see this function's doc comment in ViewportWidget.h) -
 	// a genuinely flat CAD face's triangles agree to a small fraction of a
@@ -983,16 +985,16 @@ bool MeasurementController::resolveMeasurementFaceArea(const MeasurementAnchorRe
 			if (neighbor < 0 || visited[static_cast<size_t>(neighbor)])
 				continue;
 			const QVector3D n = triangleNormal(neighbor);
-			if (n.lengthSquared() < 1.0e-12f)
+			if (n.lengthSquared() <= 0.0f)
 				continue;  // skip a degenerate triangle rather than letting it break the chain
-			if (QVector3D::dotProduct(n.normalized(), seedNormal) < cosThreshold)
+			if (QVector3D::dotProduct(PickingHelper::normalizedExact(n), seedNormal) < cosThreshold)
 				continue;  // not coplanar enough - a real face boundary
 			visited[static_cast<size_t>(neighbor)] = true;
 			queue.append(neighbor);
 		}
 	}
 
-	outCentroid = (outArea > 1.0e-9f)
+	outCentroid = (outArea > 0.0f)
 		? areaWeightedCentroidSum / outArea
 		: vertexPos(indices[static_cast<size_t>(ref.triangleIndex) * 3]);
 	return true;
@@ -1031,7 +1033,7 @@ bool MeasurementController::resolveMeasurementFaceRegion(const MeasurementAnchor
 	};
 
 	const QVector3D seedNormalRaw = triangleNormal(ref.triangleIndex);
-	if (seedNormalRaw.lengthSquared() < 1.0e-12f)
+	if (seedNormalRaw.lengthSquared() <= 0.0f)
 		return false;  // degenerate (near-zero-area) seed triangle
 
 	// LOOSE on purpose (see this function's doc comment in ViewportWidget.h) -
@@ -1057,7 +1059,7 @@ bool MeasurementController::resolveMeasurementFaceRegion(const MeasurementAnchor
 	visited[static_cast<size_t>(ref.triangleIndex)] = true;
 
 	std::vector<QVector3D> normalCache(triCount);
-	normalCache[static_cast<size_t>(ref.triangleIndex)] = seedNormalRaw.normalized();
+	normalCache[static_cast<size_t>(ref.triangleIndex)] = PickingHelper::normalizedExact(seedNormalRaw);
 
 	for (int qi = 0; qi < queue.size(); ++qi)
 	{
@@ -1070,9 +1072,9 @@ bool MeasurementController::resolveMeasurementFaceRegion(const MeasurementAnchor
 			if (neighbor < 0 || visited[static_cast<size_t>(neighbor)])
 				continue;
 			const QVector3D n = triangleNormal(neighbor);
-			if (n.lengthSquared() < 1.0e-12f)
+			if (n.lengthSquared() <= 0.0f)
 				continue;  // skip a degenerate triangle rather than letting it break the chain
-			const QVector3D nNorm = n.normalized();
+			const QVector3D nNorm = PickingHelper::normalizedExact(n);
 			if (QVector3D::dotProduct(nNorm, tNormal) < cosThreshold)
 				continue;  // a real feature/dihedral edge - the face boundary
 			visited[static_cast<size_t>(neighbor)] = true;
@@ -1229,7 +1231,7 @@ bool MeasurementController::resolveMeasurementCylindricalDiameter(const Measurem
 	outPickedPoint = resolveMeasurementAnchor(ref);
 	const QMatrix4x4 combined = mesh->combinedRenderTransform();
 	outAxisOrigin = combined.map(QVector3D(static_cast<float>(axis.originX), static_cast<float>(axis.originY), static_cast<float>(axis.originZ)));
-	outAxisDir = combined.mapVector(QVector3D(static_cast<float>(axis.axisX), static_cast<float>(axis.axisY), static_cast<float>(axis.axisZ))).normalized();
+	outAxisDir = PickingHelper::normalizedExact(combined.mapVector(QVector3D(static_cast<float>(axis.axisX), static_cast<float>(axis.axisY), static_cast<float>(axis.axisZ))));
 	outIsCone = axis.isCone;
 
 	// The diameter AT the picked point: twice its perpendicular distance
@@ -1438,7 +1440,7 @@ bool MeasurementController::resolveMeasurementCylindricalDiameterViaRegionGrowin
 		const QVector3D faceNormal = triangleFaceNormal(t);
 		if (faceNormal.lengthSquared() < 1.0e-12f)
 			continue;
-		const QVector3D faceNormalUnit = faceNormal.normalized();
+		const QVector3D faceNormalUnit = PickingHelper::normalizedExact(faceNormal);
 		const unsigned int vIdx[3] = { indices[base], indices[base + 1], indices[base + 2] };
 		for (int c = 0; c < 3; ++c)
 		{
@@ -1766,7 +1768,7 @@ bool MeasurementController::resolveMeasurementCylindricalDiameterFromMeshFitUnca
 			const QVector3D nT = triangleNormal(t);
 			if (nT.lengthSquared() < 1.0e-12f)
 				continue;
-			const QVector3D nTNorm = nT.normalized();
+			const QVector3D nTNorm = PickingHelper::normalizedExact(nT);
 
 			for (int neighbor : adjacency[static_cast<size_t>(t)])
 			{
@@ -1779,7 +1781,7 @@ bool MeasurementController::resolveMeasurementCylindricalDiameterFromMeshFitUnca
 				// not a fixed seed - same "follow continuous curvature"
 				// reasoning as resolveMeasurementFaceRegion(), just with a
 				// looser threshold tuned for coarse non-CAD tessellation.
-				if (QVector3D::dotProduct(nN.normalized(), nTNorm) < cosThreshold)
+				if (QVector3D::dotProduct(PickingHelper::normalizedExact(nN), nTNorm) < cosThreshold)
 					continue;
 				visited[static_cast<size_t>(neighbor)] = true;
 				nextFrontier.append(neighbor);
@@ -2641,7 +2643,7 @@ bool MeasurementController::resolveMeasurementDimensionSegment(const Measurement
 		if (!result.isParallel)
 			return false;  // angle case has legs+arc instead, not a straight dimension line to drag
 		outA = edgeStart;
-		outB = edgeStart - faceNormal.normalized() * QVector3D::dotProduct(edgeStart - facePos, faceNormal.normalized());
+		outB = edgeStart - PickingHelper::normalizedExact(faceNormal) * QVector3D::dotProduct(edgeStart - facePos, PickingHelper::normalizedExact(faceNormal));
 		return true;
 	}
 	case MeasurementType::MinDistance:
@@ -2665,7 +2667,7 @@ QVector3D MeasurementController::dimensionLinePerp(const QVector3D& a, const QVe
 	const QVector3D delta = b - a;
 	if (delta.lengthSquared() < 1.0e-12f || !camera)
 		return QVector3D(0.0f, 1.0f, 0.0f);
-	const QVector3D dirN = delta.normalized();
+	const QVector3D dirN = PickingHelper::normalizedExact(delta);
 
 	const bool haveReference = referenceDir.lengthSquared() > 1.0e-8f;
 	const QVector3D view = haveReference ? referenceDir : camera->getViewDir();
@@ -2685,7 +2687,7 @@ QVector3D MeasurementController::dimensionLinePerp(const QVector3D& a, const QVe
 			if (inPlane.lengthSquared() < 0.01f)
 				continue;  // the line runs along this axis, so it cannot define a plane with it
 			inPlane.normalize();
-			const float facing = std::abs(QVector3D::dotProduct(QVector3D::crossProduct(dirN, inPlane), view.normalized()));
+			const float facing = std::abs(QVector3D::dotProduct(QVector3D::crossProduct(dirN, inPlane), PickingHelper::normalizedExact(view)));
 			if (facing > bestFacing)
 			{
 				bestFacing = facing;
@@ -2710,12 +2712,12 @@ QVector3D MeasurementController::dimensionLinePerp(const QVector3D& a, const QVe
 		perp = QVector3D::crossProduct(dirN, camera->getUpVector());
 	if (perp.lengthSquared() < 1.0e-8f)
 		perp = QVector3D::crossProduct(dirN, QVector3D(0.0f, 1.0f, 0.0f));
-	return perp.normalized();
+	return PickingHelper::normalizedExact(perp);
 }
 
 float MeasurementController::defaultDimensionOffsetMagnitude(Camera* camera) const
 {
-	const float markerSize = camera ? std::max(camera->getViewRange(), 0.0001f) * 0.01f : 0.01f;
+	const float markerSize = camera ? std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.01f : 0.01f;
 	return markerSize * 6.0f;
 }
 
@@ -2735,7 +2737,7 @@ bool MeasurementController::resolveMeasurementAngleGeometry(const Measurement& m
 
 	// deg -> rad, same constant used throughout this file (kDegToRadLocal).
 	constexpr float kDegToRad = 0.017453292519943295f;
-	const float markerSize = camera ? std::max(camera->getViewRange(), 0.0001f) * 0.01f : 0.01f;
+	const float markerSize = camera ? std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.01f : 0.01f;
 
 	// outRadius is the ARC's radius specifically (what hit-testing/dragging
 	// treat as "the" draggable value) - the legs themselves extend a bit
@@ -2751,7 +2753,7 @@ bool MeasurementController::resolveMeasurementAngleGeometry(const Measurement& m
 		QVector3D v = secondDir - u * QVector3D::dotProduct(secondDir, u);
 		if (v.lengthSquared() < 1.0e-8f)
 			return false;  // degenerate - shouldn't happen given the parallel case was already ruled out
-		outV = v.normalized();
+		outV = PickingHelper::normalizedExact(v);
 		outAngleRad = angleDegrees * kDegToRad;
 		const float defaultRadius = std::max(defaultLegLength, markerSize * 4.0f) * 0.85f;
 		outRadius = (m.offsetDistance >= 0.0f) ? m.offsetDistance : defaultRadius;
@@ -2787,8 +2789,8 @@ bool MeasurementController::resolveMeasurementAngleGeometry(const Measurement& m
 			return false;  // parallel case has a straight dimension line instead - see resolveMeasurementDimensionSegment()
 
 		outVertex = ((start1 + end1) * 0.5f + (start2 + end2) * 0.5f) * 0.5f;
-		const QVector3D d1n = d1.normalized();
-		const QVector3D d2nRaw = d2.normalized();
+		const QVector3D d1n = PickingHelper::normalizedExact(d1);
+		const QVector3D d2nRaw = PickingHelper::normalizedExact(d2);
 		const QVector3D d2n = (QVector3D::dotProduct(d1n, d2nRaw) >= 0.0f) ? d2nRaw : -d2nRaw;
 		return finishBasis(d1n, d2n, result.angleDegrees, std::max(len1, len2) * 0.5f);
 	}
@@ -2811,8 +2813,8 @@ bool MeasurementController::resolveMeasurementAngleGeometry(const Measurement& m
 		// FaceToFace/EdgeToEdge's "floating midpoint") - one leg along the
 		// edge itself, the other along the edge's own projection onto the
 		// face's plane, sweeping the angle between them.
-		const QVector3D dN = edgeDir.normalized();
-		const QVector3D nN = faceNormal.normalized();
+		const QVector3D dN = PickingHelper::normalizedExact(edgeDir);
+		const QVector3D nN = PickingHelper::normalizedExact(faceNormal);
 		QVector3D projectedDir = dN - nN * QVector3D::dotProduct(dN, nN);
 		if (projectedDir.lengthSquared() < 1.0e-8f)
 		{
@@ -2830,7 +2832,7 @@ bool MeasurementController::resolveMeasurementAngleGeometry(const Measurement& m
 			const QVector3D reference = (std::abs(QVector3D::dotProduct(nN, QVector3D(0.0f, 1.0f, 0.0f))) < 0.9f)
 				? QVector3D(0.0f, 1.0f, 0.0f)
 				: QVector3D(1.0f, 0.0f, 0.0f);
-			projectedDir = QVector3D::crossProduct(nN, reference).normalized();
+			projectedDir = PickingHelper::normalizedExact(QVector3D::crossProduct(nN, reference));
 		}
 		else
 		{
@@ -2853,7 +2855,7 @@ bool MeasurementController::resolveMeasurementAngleGeometry(const Measurement& m
 			return false;  // a ray needs a real length - one of the picks landed on (or failed to resolve away from) the vertex itself
 
 		outVertex = vertex;
-		const QVector3D u = v1.normalized();
+		const QVector3D u = PickingHelper::normalizedExact(v1);
 		const float angleDeg = MeasurementGeometry::angleBetweenRays(vertex, p1, p2);
 		const float defaultLeg = std::max(v1.length(), v2.length()) * 0.5f;
 		// Two rays on one line (0 or 180 degrees) span no plane of their own. Write the angle in the plane that faces the view
@@ -3841,7 +3843,7 @@ void MeasurementController::beginDimensionLineDrag(const QUuid& measurementId, D
 		// The dimension line's own direction - the NORMAL of the plane the
 		// drag freely repositions the offset within (see
 		// updateDimensionLineDrag()'s ray/plane intersection).
-		_dimensionDragAxis = (b - a).normalized();
+		_dimensionDragAxis = PickingHelper::normalizedExact((b - a));
 		_dimensionDragStartOffsetVector = resolveDimensionOffsetVector(a, b, m, camera);
 	}
 	else if (kind == DimensionDragKind::Label)
@@ -3854,7 +3856,7 @@ void MeasurementController::beginDimensionLineDrag(const QUuid& measurementId, D
 		}
 		// The label moves in the plane it is written in, through its attach point; the plane's normal is what the drag intersects.
 		_dimensionDragPivot = handle->attach;
-		_dimensionDragAxis = handle->planeNormal.normalized();
+		_dimensionDragAxis = PickingHelper::normalizedExact(handle->planeNormal);
 		_dimensionDragStartOffsetVector = handle->shownOffset;
 		_dimensionDragGrabSet = false;
 	}
@@ -3872,7 +3874,7 @@ void MeasurementController::beginDimensionLineDrag(const QUuid& measurementId, D
 		// Bisector of the two legs - the 1D direction the radius drag
 		// measures magnitude along.
 		const QVector3D bisector = (u * std::cos(angleRad * 0.5f) + v * std::sin(angleRad * 0.5f));
-		_dimensionDragAxis = bisector.lengthSquared() > 1.0e-8f ? bisector.normalized() : u;
+		_dimensionDragAxis = bisector.lengthSquared() > 1.0e-8f ? PickingHelper::normalizedExact(bisector) : u;
 		_dimensionDragStartOffsetScalar = radius;
 		_dimensionDragStartReflex = m.reflexAngle;
 		_dimensionDragGrabSet = false;
@@ -3906,8 +3908,8 @@ void MeasurementController::updateDimensionLineDrag(const QPoint& pixel, Camera*
 		// drag which can only ever change magnitude along one fixed axis.
 		const int glX = pixel.x();
 		const int glY = viewportSize.height() - pixel.y() - 1;  // Qt top-down -> GL bottom-up, same convention used elsewhere for unproject()
-		const QVector3D rayOrigin = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f).unproject(viewMatrix, projMatrix, viewport);
-		QVector3D rayDir = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f).unproject(viewMatrix, projMatrix, viewport) - rayOrigin;
+		const QVector3D rayOrigin = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f), viewMatrix, projMatrix, viewport);
+		QVector3D rayDir = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f), viewMatrix, projMatrix, viewport) - rayOrigin;
 		if (rayDir.lengthSquared() < 1.0e-12f)
 			return;
 		rayDir.normalize();
@@ -3933,7 +3935,7 @@ void MeasurementController::updateDimensionLineDrag(const QPoint& pixel, Camera*
 		// measured line but never tilts out of the plane of the frame.
 		if (_dimensionDragStartOffsetVector.lengthSquared() > 1.0e-10f)
 		{
-			const QVector3D slide = _dimensionDragStartOffsetVector.normalized();
+			const QVector3D slide = PickingHelper::normalizedExact(_dimensionDragStartOffsetVector);
 			newOffset = slide * QVector3D::dotProduct(newOffset, slide);
 		}
 
@@ -3945,7 +3947,7 @@ void MeasurementController::updateDimensionLineDrag(const QPoint& pixel, Camera*
 		if (mag < kMinOffsetMagnitude)
 			{
 			const QVector3D fallback = _dimensionDragStartOffsetVector.lengthSquared() > 1.0e-10f
-				? _dimensionDragStartOffsetVector.normalized() : _dimensionDragAxis;
+				? PickingHelper::normalizedExact(_dimensionDragStartOffsetVector) : _dimensionDragAxis;
 			newOffset = (mag > 1.0e-8f ? newOffset / mag : fallback) * kMinOffsetMagnitude;
 		}
 
@@ -3956,8 +3958,8 @@ void MeasurementController::updateDimensionLineDrag(const QPoint& pixel, Camera*
 		// The pointer's ray meets the label's plane; that point, relative to the attach point, is the label's offset.
 		const int glX = pixel.x();
 		const int glY = viewportSize.height() - pixel.y() - 1;
-		const QVector3D rayOrigin = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f).unproject(viewMatrix, projMatrix, viewport);
-		QVector3D rayDir = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f).unproject(viewMatrix, projMatrix, viewport) - rayOrigin;
+		const QVector3D rayOrigin = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f), viewMatrix, projMatrix, viewport);
+		QVector3D rayDir = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f), viewMatrix, projMatrix, viewport) - rayOrigin;
 		if (rayDir.lengthSquared() < 1.0e-12f)
 			return;
 		rayDir.normalize();
@@ -3998,11 +4000,11 @@ void MeasurementController::updateDimensionLineDrag(const QPoint& pixel, Camera*
 				v = -v;
 				angleRad = 6.283185307179586f - angleRad;  // back to the basis of the angle between the rays
 			}
-			const QVector3D normal = QVector3D::crossProduct(u, v).normalized();
+			const QVector3D normal = PickingHelper::normalizedExact(QVector3D::crossProduct(u, v));
 			const int glX = pixel.x();
 			const int glY = viewportSize.height() - pixel.y() - 1;
-			const QVector3D rayOrigin = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f).unproject(viewMatrix, projMatrix, viewport);
-			QVector3D rayDir = QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f).unproject(viewMatrix, projMatrix, viewport) - rayOrigin;
+			const QVector3D rayOrigin = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 0.0f), viewMatrix, projMatrix, viewport);
+			QVector3D rayDir = PickingHelper::unproject(QVector3D(static_cast<float>(glX), static_cast<float>(glY), 1.0f), viewMatrix, projMatrix, viewport) - rayOrigin;
 			if (rayDir.lengthSquared() < 1.0e-12f)
 				return;
 			rayDir.normalize();
@@ -4197,7 +4199,12 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 	// stays a sensible on-screen size whether the user is zoomed in on a
 	// small detail or looking at the whole model. sizeMultiplier gives
 	// hover/selection extra visual weight beyond just a color change.
-	const float markerSize = std::max(camera->getViewRange(), 0.0001f) * 0.01f;
+	const float markerSize = std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.01f;
+	// The guards below reject vectors that are "too short" with limits meant for a scene of about unit size (1e-6 long, 1e-12
+	// squared). A very small model has dimension lines and leaders that short, so every arrowhead, line and label of it was
+	// dropped: the limits follow the scene's size when it is below 1.
+	const float geomLen = std::min(1.0f, std::max(camera->getSceneRadius(), 1.0e-9f));
+	const float geomLen2 = geomLen * geomLen;
 	// The Overlay Text Scale setting, applied to the labels drawn as geometry (in plane and facing the screen).
 	const float labelScale = axisTextRenderer ? axisTextRenderer->globalScale() : 1.0f;
 
@@ -4215,7 +4222,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		if (camera->getProjectionType() == Camera::ProjectionType::ORTHOGRAPHIC)
 			return markerSize;
 		const float distance = (camera->getRenderPosition() - worldPos).length();
-		return std::max(distance * 0.01f, 0.0001f);
+		return std::max(distance * 0.01f, camera->viewRangeFloor());
 	};
 
 	auto addMarker = [&](const QVector3D& p, const QVector3D& color, float sizeMultiplier = 1.0f) {
@@ -4238,12 +4245,12 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 	// drawn in a separate pass/buffer below (see the GL_TRIANGLES block near
 	// the end of this function).
 	auto addCone = [&](const QVector3D& apex, const QVector3D& direction, float radius, float height, const QVector3D& color) {
-		const QVector3D dir = direction.normalized();
+		const QVector3D dir = PickingHelper::normalizedExact(direction);
 		const QVector3D reference = (std::abs(QVector3D::dotProduct(dir, QVector3D(0.0f, 1.0f, 0.0f))) < 0.9f)
 			? QVector3D(0.0f, 1.0f, 0.0f)
 			: QVector3D(1.0f, 0.0f, 0.0f);
-		const QVector3D u = QVector3D::crossProduct(dir, reference).normalized();
-		const QVector3D v = QVector3D::crossProduct(dir, u).normalized();
+		const QVector3D u = PickingHelper::normalizedExact(QVector3D::crossProduct(dir, reference));
+		const QVector3D v = PickingHelper::normalizedExact(QVector3D::crossProduct(dir, u));
 		const QVector3D base = apex - dir * height;
 
 		constexpr int coneSegments = 10;
@@ -4274,7 +4281,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		addSegment(a, b, color);
 		const QVector3D delta = b - a;
 		const float len = delta.length();
-		if (len < 1.0e-6f)
+		if (len < 1.0e-6f * geomLen)
 			return;
 		const QVector3D dirN = delta / len;
 		// One shared scale for both cones (evaluated at the line's own
@@ -4308,14 +4315,14 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		const QVector3D* explicitEnd = nullptr) -> QVector3D {
 		const QVector3D toRim = rim - center;
 		const float length = toRim.length();
-		if (length < 1.0e-6f)
+		if (length < 1.0e-6f * geomLen)
 		{
 			addMarker(center, color);
 			return center;
 		}
 		const QVector3D outward = toRim / length;
-		const bool inPlane = planeNormal.lengthSquared() > 1.0e-8f;
-		const QVector3D n = inPlane ? planeNormal.normalized() : QVector3D();
+		const bool inPlane = planeNormal.lengthSquared() > 1.0e-8f * geomLen2;
+		const QVector3D n = inPlane ? PickingHelper::normalizedExact(planeNormal) : QVector3D();
 		if (textInside)
 		{
 			addSegment(center, rim, color);
@@ -4340,20 +4347,20 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		else if (draggable)
 		{
 			end += draggable->offsetVector;
-			_labelHandles.insert(draggable->id, LabelHandle{ defaultEnd, inPlane ? n : camera->getViewDir().normalized(), draggable->offsetVector });
+			_labelHandles.insert(draggable->id, LabelHandle{ defaultEnd, inPlane ? n : PickingHelper::normalizedExact(camera->getViewDir()), draggable->offsetVector });
 		}
 		// The inner line and the outer leader stay on one line: the rim point the arrowhead touches follows the dragged end around
 		// the circle, so the leader always runs centre -> rim -> end straight.
 		QVector3D rimUsed = rim;
-		if (explicitEnd || (draggable && draggable->offsetVector.lengthSquared() > 1.0e-10f))
+		if (explicitEnd || (draggable && draggable->offsetVector.lengthSquared() > 1.0e-10f * geomLen2))
 		{
 			QVector3D toEnd = end - center;
 			if (inPlane)
 				toEnd -= n * QVector3D::dotProduct(toEnd, n);
-			if (toEnd.lengthSquared() > 1.0e-12f)
-				rimUsed = center + toEnd.normalized() * length;
+			if (toEnd.lengthSquared() > 1.0e-12f * geomLen2)
+				rimUsed = center + PickingHelper::normalizedExact(toEnd) * length;
 		}
-		const QVector3D leaderDir = (end - rimUsed).lengthSquared() > 1.0e-12f ? (end - rimUsed).normalized() : outward;
+		const QVector3D leaderDir = (end - rimUsed).lengthSquared() > 1.0e-12f * geomLen2 ? PickingHelper::normalizedExact((end - rimUsed)) : outward;
 		addSegment(center, rimUsed, color);
 		addSegment(rimUsed, end, color);
 		const float coneRadius = coneScaleAt(rimUsed) * 0.6f;
@@ -4376,7 +4383,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 				QVector3D projected = e - n * QVector3D::dotProduct(e, n);
 				if (projected.lengthSquared() < 0.01f)
 					continue;
-				projected.normalize();
+				projected = PickingHelper::normalizedExact(projected);
 				const float alignment = std::abs(QVector3D::dotProduct(projected, camera->getRightVector()));
 				if (alignment > bestAlign)
 				{
@@ -4431,7 +4438,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 	auto addOffsetDimension = [&](const QVector3D& a, const QVector3D& b, const QVector3D& color, const Measurement& mm) -> QVector3D {
 		const QVector3D delta = b - a;
 		const float len = delta.length();
-		if (len < 1.0e-6f)
+		if (len < 1.0e-6f * geomLen)
 		{
 			addMarker(a, color);
 			return a;
@@ -4456,21 +4463,21 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 	// readable, as CAD viewers do. Returns false, leaving the caller to use the screen-space label, when the plane is degenerate.
 	auto addInPlaneLabel = [&](const QVector3D& labelPos, const QVector3D& lineDir, const QVector3D& offset,
 		const QString& text, const QVector3D& color, float align) -> bool {
-		if (lineDir.lengthSquared() < 1.0e-12f)
+		if (lineDir.lengthSquared() < 1.0e-12f * geomLen2)
 			return false;
-		const QVector3D along = lineDir.normalized();
+		const QVector3D along = PickingHelper::normalizedExact(lineDir);
 		QVector3D side = offset - along * QVector3D::dotProduct(offset, along);
-		if (side.lengthSquared() < 1.0e-12f)
+		if (side.lengthSquared() < 1.0e-12f * geomLen2)
 			return false;
-		side.normalize();
+		side = PickingHelper::normalizedExact(side);
 		QVector3D normal = QVector3D::crossProduct(along, side);
 		const QVector3D eye = camera->getRenderPosition();
 		if (QVector3D::dotProduct(normal, eye - labelPos) < 0.0f)
 			normal = -normal;
-		const QVector3D right = QVector3D::crossProduct(camera->getViewDir(), camera->getUpVector()).normalized();
+		const QVector3D right = PickingHelper::normalizedExact(QVector3D::crossProduct(camera->getViewDir(), camera->getUpVector()));
 		const bool reversed = QVector3D::dotProduct(along, right) < 0.0f;
 		const QVector3D xDir = reversed ? -along : along;
-		const QVector3D yDir = QVector3D::crossProduct(normal, xDir).normalized();
+		const QVector3D yDir = PickingHelper::normalizedExact(QVector3D::crossProduct(normal, xDir));
 		const float capHeight = markerSize * LabelPlane::InPlaneCapScale * labelScale;
 		const QStringList lines = text.split(QChar('\n'));
 		for (int i = 0; i < lines.size(); ++i)
@@ -4510,7 +4517,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 	// A report with no direction of its own (area, chain length, pitch circle, concentricity): its text lies in the principal plane
 	// that faces the view the measurement was made from, running along the in-plane axis nearest the screen's right.
 	auto setReportPlane = [&](const Measurement& mm) {
-		const QVector3D view = mm.offsetReferenceDir.lengthSquared() > 1.0e-8f ? mm.offsetReferenceDir : camera->getViewDir();
+		const QVector3D view = mm.offsetReferenceDir.lengthSquared() > 1.0e-8f * geomLen2 ? mm.offsetReferenceDir : camera->getViewDir();
 		if (mm.orientation == LabelOrientation::ViewPlane)
 		{
 			const LabelPlane::Basis basis = LabelPlane::viewPlane(view);
@@ -4527,7 +4534,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		for (int k = 1; k < 3; ++k)
 			if (std::abs(view[k]) > std::abs(view[normalAxis]))
 				normalAxis = k;
-		const QVector3D right = QVector3D::crossProduct(camera->getViewDir(), camera->getUpVector()).normalized();
+		const QVector3D right = PickingHelper::normalizedExact(QVector3D::crossProduct(camera->getViewDir(), camera->getUpVector()));
 		int textAxis = -1;
 		for (int k = 0; k < 3; ++k)
 			if (k != normalAxis && (textAxis < 0 || std::abs(right[k]) > std::abs(right[textAxis])))
@@ -4548,33 +4555,33 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 	auto appendReportLabel = [&](const Measurement& mm, const QVector3D& attach, const QString& text, const QVector3D& color) {
 		QVector3D normal = (mm.orientation != LabelOrientation::FaceCamera && dimPlaneValid)
 			? QVector3D::crossProduct(dimLineDir, dimOffsetDir) : QVector3D();
-		if (normal.lengthSquared() < 1.0e-12f)
+		if (normal.lengthSquared() < 1.0e-12f * geomLen2)
 			normal = camera->getViewDir();
 		// Until the user moves it the label stands off its attach point by a default distance, on the side its plane's "up" points to,
 		// so the leader and shoulder show from the start.
 		QVector3D shown = mm.offsetVector;
-		if (shown.lengthSquared() < 1.0e-10f)
+		if (shown.lengthSquared() < 1.0e-10f * geomLen2)
 		{
 			QVector3D up = (dimPlaneValid && mm.orientation != LabelOrientation::FaceCamera) ? dimOffsetDir : camera->getUpVector();
-			if (up.lengthSquared() < 1.0e-12f)
+			if (up.lengthSquared() < 1.0e-12f * geomLen2)
 				up = camera->getUpVector();
 			// Up and to the right at 45 degrees, so the shoulder meets the leader at an obtuse angle, as on the radius leaders.
-			QVector3D across = (dimPlaneValid && mm.orientation != LabelOrientation::FaceCamera && dimLineDir.lengthSquared() > 1.0e-12f)
-				? dimLineDir.normalized() : camera->getRightVector();
+			QVector3D across = (dimPlaneValid && mm.orientation != LabelOrientation::FaceCamera && dimLineDir.lengthSquared() > 1.0e-12f * geomLen2)
+				? PickingHelper::normalizedExact(dimLineDir) : camera->getRightVector();
 			if (QVector3D::dotProduct(across, camera->getRightVector()) < 0.0f)
 				across = -across;
 			// "Up" is the text's own up, which turns the text face to the eye (see addInPlaneLabel), not the plane's fixed up: a plane
 			// seen from its back would otherwise put the label below its anchor and the leader would swing as the view orbits.
 			QVector3D facing = QVector3D::crossProduct(across, up);
-			if (facing.lengthSquared() > 1.0e-12f)
+			if (facing.lengthSquared() > 1.0e-12f * geomLen2)
 			{
 				if (QVector3D::dotProduct(facing, camera->getRenderPosition() - attach) < 0.0f)
 					facing = -facing;
 				up = QVector3D::crossProduct(facing, across);
 			}
-			shown = (up.normalized() + across).normalized() * defaultDimensionOffsetMagnitude(camera);
+			shown = PickingHelper::normalizedExact((PickingHelper::normalizedExact(up) + across)) * defaultDimensionOffsetMagnitude(camera);
 		}
-		_labelHandles.insert(mm.id, LabelHandle{ attach, normal.normalized(), shown });
+		_labelHandles.insert(mm.id, LabelHandle{ attach, PickingHelper::normalizedExact(normal), shown });
 
 		const QVector3D leaderEnd = attach + shown;
 		addSegment(attach, leaderEnd, color);
@@ -4583,11 +4590,11 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		addCone(attach, -shown, arrowRadius, std::min(arrowRadius * 3.0f, shown.length() * 0.4f), color);
 		// Shoulder, as on the radius leaders: the leader bends into a short landing that runs away from it, and the text starts
 		// where the landing ends and continues in the same direction.
-		const bool inPlane = mm.orientation != LabelOrientation::FaceCamera && dimPlaneValid && dimLineDir.lengthSquared() > 1.0e-12f;
+		const bool inPlane = mm.orientation != LabelOrientation::FaceCamera && dimPlaneValid && dimLineDir.lengthSquared() > 1.0e-12f * geomLen2;
 		QVector3D shoulderDir = camera->getRightVector();
 		if (inPlane)
 		{
-			shoulderDir = dimLineDir.normalized();
+			shoulderDir = PickingHelper::normalizedExact(dimLineDir);
 			if (QVector3D::dotProduct(shoulderDir, camera->getRightVector()) < 0.0f)
 				shoulderDir = -shoulderDir;
 			dimLineDir = shoulderDir;
@@ -4626,15 +4633,15 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		if (polyline.size() < 2)
 			return polyline.isEmpty() ? QVector3D() : polyline.first();
 
-		const QVector3D n = axis.normalized();
+		const QVector3D n = PickingHelper::normalizedExact(axis);
 		const float defaultMag = defaultDimensionOffsetMagnitude(camera);
 		float offsetMag = defaultMag;
 		QVector3D midRadial;
 		{
 			const QVector3D toMid = polyline[polyline.size() / 2] - center;
 			midRadial = toMid - n * QVector3D::dotProduct(toMid, n);
-			if (midRadial.lengthSquared() > 1.0e-12f)
-				midRadial.normalize();
+			if (midRadial.lengthSquared() > 1.0e-12f * geomLen2)
+				midRadial = PickingHelper::normalizedExact(midRadial);
 		}
 		if (draggable && midRadial.lengthSquared() > 0.5f)
 			offsetMag = std::max(defaultMag * 0.1f, defaultMag + QVector3D::dotProduct(draggable->offsetVector, midRadial));
@@ -4644,7 +4651,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 			const QVector3D alongAxis = n * QVector3D::dotProduct(toP, n);
 			const QVector3D inPlane = toP - alongAxis;
 			const float r = inPlane.length();
-			return (r < 1.0e-6f) ? p : center + alongAxis + inPlane * ((r + offsetMag) / r);
+			return (r < 1.0e-6f * geomLen) ? p : center + alongAxis + inPlane * ((r + offsetMag) / r);
 		};
 
 		QVector<QVector3D> offsetPts;
@@ -4665,16 +4672,16 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 		// diverge a lot).
 		const float coneRadius = coneScaleAt((offsetPts.first() + offsetPts.last()) * 0.5f) * 0.6f;
 		const QVector3D dirStart = offsetPts[1] - offsetPts[0];
-		if (dirStart.lengthSquared() > 1.0e-10f)
+		if (dirStart.lengthSquared() > 1.0e-10f * geomLen2)
 		{
-			const QVector3D dirN = dirStart.normalized();
+			const QVector3D dirN = PickingHelper::normalizedExact(dirStart);
 			const float coneHeight = std::min(coneRadius * 3.0f, dirStart.length() * 0.4f);
 			addCone(offsetPts.first(), -dirN, coneRadius, coneHeight, color);
 		}
 		const QVector3D dirEnd = offsetPts[offsetPts.size() - 1] - offsetPts[offsetPts.size() - 2];
-		if (dirEnd.lengthSquared() > 1.0e-10f)
+		if (dirEnd.lengthSquared() > 1.0e-10f * geomLen2)
 		{
-			const QVector3D dirN = dirEnd.normalized();
+			const QVector3D dirN = PickingHelper::normalizedExact(dirEnd);
 			const float coneHeight = std::min(coneRadius * 3.0f, dirEnd.length() * 0.4f);
 			addCone(offsetPts.last(), dirN, coneRadius, coneHeight, color);
 		}
@@ -4886,11 +4893,11 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 				addCircleOutline(center, axis, radius, color);
 				// The circle has no rim point of its own: lead out in the plane, across the view direction captured when the
 				// measurement was made (so it does not swim as the camera orbits), or any in-plane direction without one.
-				const QVector3D axisN = axis.normalized();
+				const QVector3D axisN = PickingHelper::normalizedExact(axis);
 				QVector3D lead = QVector3D::crossProduct(axisN, m.offsetReferenceDir);
-				if (lead.lengthSquared() < 1.0e-8f)
+				if (lead.lengthSquared() < 1.0e-8f * geomLen2)
 					lead = QVector3D::crossProduct(axisN, std::abs(axisN.x()) < 0.9f ? QVector3D(1.0f, 0.0f, 0.0f) : QVector3D(0.0f, 1.0f, 0.0f));
-				const QVector3D labelPos = addRadiusLeader(center, center + lead.normalized() * radius, dimensionColor, false, m.orientation == LabelOrientation::FaceCamera ? QVector3D() : axisN, &m);
+				const QVector3D labelPos = addRadiusLeader(center, center + PickingHelper::normalizedExact(lead) * radius, dimensionColor, false, m.orientation == LabelOrientation::FaceCamera ? QVector3D() : axisN, &m);
 				appendDimLabel(labelPos, summary, dimensionColor);
 			}
 		}
@@ -5104,7 +5111,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 					addMarker(edgeStart, color, sizeMultiplier);
 					addMarker(edgeEnd, color, sizeMultiplier);
 					addMarker(facePos, color, sizeMultiplier);
-					addSegment(facePos, facePos + faceNormal.normalized() * normalLen, color);
+					addSegment(facePos, facePos + PickingHelper::normalizedExact(faceNormal) * normalLen, color);
 
 					const QVector3D edgeDir = edgeEnd - edgeStart;
 					const MeasurementGeometry::EdgeToFaceResult result =
@@ -5115,7 +5122,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 						// Dimension line from the edge straight down to its
 						// projection onto the face's plane, offset +
 						// extension lines + arrowheads via addOffsetDimension().
-						const QVector3D nN = faceNormal.normalized();
+						const QVector3D nN = PickingHelper::normalizedExact(faceNormal);
 						const QVector3D projected = edgeStart - nN * QVector3D::dotProduct(edgeStart - facePos, nN);
 						const QVector3D labelPos = addOffsetDimension(edgeStart, projected, dimensionColor, m);
 						appendDimLabel(labelPos, summary, dimensionColor);
@@ -5159,15 +5166,15 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 				addCircleOutline(result.center, result.normal, result.radius, color);
 				setReportPlane(m);
 				// The diameter is written in the circle's own plane, running along the in-plane direction nearest the screen's right.
-				const QVector3D circleNormal = result.normal.normalized();
+				const QVector3D circleNormal = PickingHelper::normalizedExact(result.normal);
 				const QVector3D screenRight = QVector3D::crossProduct(camera->getViewDir(), camera->getUpVector());
 				QVector3D textDir = screenRight - circleNormal * QVector3D::dotProduct(screenRight, circleNormal);
-				if (textDir.lengthSquared() < 1.0e-8f)
+				if (textDir.lengthSquared() < 1.0e-8f * geomLen2)
 					textDir = QVector3D::crossProduct(circleNormal, camera->getUpVector());
-				if (textDir.lengthSquared() > 1.0e-8f)
+				if (textDir.lengthSquared() > 1.0e-8f * geomLen2)
 				{
-					dimLineDir = textDir.normalized();
-					dimOffsetDir = QVector3D::crossProduct(circleNormal, dimLineDir).normalized();
+					dimLineDir = PickingHelper::normalizedExact(textDir);
+					dimOffsetDir = PickingHelper::normalizedExact(QVector3D::crossProduct(circleNormal, dimLineDir));
 					dimAlign = 0.0f;
 					dimPlaneValid = true;
 				}
@@ -5385,7 +5392,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 				for (int i = 0; i < circle.size(); ++i)
 					addSegment(circle[i], circle[(i + 1) % circle.size()], color);
 
-				const QVector3D axisN = axisDir.normalized();
+				const QVector3D axisN = PickingHelper::normalizedExact(axisDir);
 
 				// The value only slides along the diameter line; dragging it in any other direction turns the line about the circle's
 				// axis, so the line always runs through the centre and the value.
@@ -5395,7 +5402,7 @@ void MeasurementController::drawMeasurementOverlay(Camera* camera, const QSize& 
 					lineDir = offsetInPlane;
 				else
 					offsetInPlane = QVector3D();
-				lineDir.normalize();
+				lineDir = PickingHelper::normalizedExact(lineDir);
 				const QVector3D rimA = center + lineDir * radius;
 				const QVector3D rimB = center - lineDir * radius;
 				_labelHandles.insert(m.id, LabelHandle{ center, axisN, offsetInPlane });

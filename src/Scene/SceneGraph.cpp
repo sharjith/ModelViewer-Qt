@@ -1,5 +1,6 @@
 #include "SceneGraph.h"
 
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -27,6 +28,39 @@ void writeMatrix(QDataStream& out, const aiMatrix4x4& m)
         << m.b1 << m.b2 << m.b3 << m.b4
         << m.c1 << m.c2 << m.c3 << m.c4
         << m.d1 << m.d2 << m.d3 << m.d4;
+}
+
+// A file whose import was auto-scaled (a model with tiny parts is scaled up so selection, fit and zoom stay numerically reliable)
+// shows lengths in the viewer that are not the file's own numbers. The file node carries a warning that says so, with the factor, and
+// the scene tree shows it as the warning badge and tooltip that every import issue already uses.
+const QString& autoScaleNoticeMarker()
+{
+    static const QString marker = QStringLiteral("Auto-scaled");
+    return marker;
+}
+
+void addAutoScaleNotice(SceneNode* fileNode)
+{
+    if (!fileNode || !fileNode->autoScaleApplied || fileNode->importIssue.severity == ImportIssue::Severity::Error)
+        return;
+    if (fileNode->importIssue.message.contains(autoScaleNoticeMarker()))
+        return; // restored together with the node
+
+    const aiMatrix4x4& m = fileNode->importCorrection;
+    const double factor = std::sqrt(static_cast<double>(m.a1) * m.a1 + static_cast<double>(m.b1) * m.b1 + static_cast<double>(m.c1) * m.c1);
+    if (!std::isfinite(factor) || factor <= 0.0)
+        return;
+
+    const QString notice = QCoreApplication::translate("SceneGraph",
+        "Auto-scaled by a factor of %1 on import, to keep selection, fit and zoom numerically reliable. "
+        "Lengths shown in the viewer (measurements, bounding-box labels) are %1 times the numbers in the file. "
+        "Turn off \"Auto Scale Models\" in Settings > Import / Export to import at the file's own scale; "
+        "very small models can then show selection, fit and zoom errors from floating-point round-off.")
+        .arg(QString::number(factor, 'g', 4));
+
+    fileNode->importIssue.message = fileNode->importIssue.message.isEmpty()
+        ? notice : fileNode->importIssue.message + QLatin1Char('\n') + notice;
+    fileNode->importIssue.severity = ImportIssue::Severity::Warning;
 }
 
 bool readMatrix(QDataStream& in, aiMatrix4x4& m)
@@ -96,6 +130,7 @@ void SceneGraph::appendFromScene(const aiScene*                   scene,
     fileNode->importCorrection   = importCorrection;
     fileNode->autoOrientApplied  = autoOrientApplied;
     fileNode->autoScaleApplied   = autoScaleApplied;
+    addAutoScaleNotice(fileNode);
     // localTransform stays default-constructed (identity).
     fileNode->parent           = _root;
     _root->children.append(fileNode);
@@ -284,6 +319,7 @@ void SceneGraph::rebuildFromMvf(const QJsonArray& documentNodes,
             readJsonMatrix(corrMat, node->importCorrection);
         node->autoOrientApplied = obj[QStringLiteral("autoOrientApplied")].toBool(false);
         node->autoScaleApplied  = obj[QStringLiteral("autoScaleApplied")].toBool(false);
+        addAutoScaleNotice(node);
 
         // Older MVF files simply lack these keys, correctly yielding
         // Unknown/false (the same fallback resolveEffectiveImportUnit() already
@@ -483,6 +519,7 @@ bool SceneGraph::deserialize(QDataStream& in)
                 severityInt <= static_cast<int>(ImportIssue::Severity::Error))
                 node->importIssue.severity = static_cast<ImportIssue::Severity>(severityInt);
         }
+        addAutoScaleNotice(node);
 
         in >> meshCount;
         for (quint32 i = 0; i < meshCount; ++i)

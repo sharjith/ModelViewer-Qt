@@ -78,7 +78,7 @@ void Camera::setViewRange(float range)
 
 void Camera::setSceneRadius(float radius)
 {
-	_sceneRadius = std::max(radius, 0.0001f);
+	_sceneRadius = std::max(radius, 1.0e-9f);
 	updateProjectionMatrix();
 }
 
@@ -203,8 +203,9 @@ void Camera::updateProjectionMatrix(void)
 	if (h == 0.0f) h = 1.0f;
 	float aspect = w / h;
 
-	// Clamp view range to avoid problems with tiny scenes
-	float viewRange = std::max(_viewRange, 0.0001f); // <- adjust threshold if needed
+	// Clamp the view range to avoid problems with tiny scenes. The limit follows the scene radius (see viewRangeFloor()):
+	// an absolute 1e-4 made a model smaller than that impossible to frame.
+	float viewRange = std::max(_viewRange, viewRangeFloor());
 	float halfRange = viewRange * 0.5f;
 
 	if (_projectionType == ProjectionType::ORTHOGRAPHIC)
@@ -280,7 +281,7 @@ void Camera::updateProjectionMatrix(void)
 		float aspect = w / h;
 		// Near plane: 0.1% of viewRange keeps close-up views from clipping into
 		// geometry, floored at an absolute minimum so it never reaches zero.
-		float nearPlane = std::max(_viewRange * 0.001f, 0.0001f);
+		float nearPlane = std::max(_viewRange * 0.001f, viewRangeFloor());
 		// Far plane: 1000× viewRange gives a 1:1 000 000 near:far ratio, comfortable
 		// for a 24-bit depth buffer.  Floor at 200× sceneRadius so the full model
 		// is never clipped when zoomed deep into a small sub-mesh (where viewRange

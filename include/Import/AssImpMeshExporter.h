@@ -61,6 +61,10 @@ public:
     struct ExportSettings
     {
         QString outputDirectory;              ///< Base directory for output
+        // Assimp format id chosen in the export dialog (obj, objnomtl, stl, stlb, ply, plyb, gltf2, glb2, 3mf, ...). Several formats share
+        // an extension (OBJ with / without MTL, ASCII / binary STL and PLY), so the extension alone cannot say which one was meant.
+        // Empty: pick the first exporter registered for the file's extension (the former behaviour).
+        QString formatId;
         bool copyTextures = true;             ///< Copy texture files to output
         bool useRelativePaths = true;         ///< Use relative paths in glTF
         bool deduplicateTextures = true;      ///< Remove duplicate textures
@@ -309,31 +313,6 @@ private:
     void updateSceneMaterialPaths(aiScene* scene, const TexturePackage& pkg);
 
     /**
-     * @brief Append PBR-extension lines to an Assimp-generated MTL file.
-     *
-     * Assimp's OBJ exporter writes only classic Phong MTL keywords.  This
-     * method re-opens the written .mtl, locates each material block by name,
-     * matches it to the source Material, and appends the de-facto PBR MTL
-     * extension lines that Blender, Substance Painter, Maya, and other
-     * PBR-aware OBJ importers recognise:
-     *   Pm  <metallicFactor>       map_Pm  <metallicTexture>
-     *   Pr  <roughnessFactor>      map_Pr  <roughnessTexture>
-     *                              map_Ke  <emissiveTexture>
-     *                              norm    <normalTexture>   (tangent-space)
-     *
-     * Paths are expressed relative to the MTL file location using the mapping
-     * built by packageTextures().
-     *
-     * @param mtlPath  Absolute path of the .mtl file to patch
-     * @param meshes   Source meshes (provides material names and Material data)
-     * @param pkg      Texture package (provides original → relative path mapping)
-     */
-    void patchMtlWithPbrExtensions(
-        const QString& mtlPath,
-        const std::vector<SceneMesh*>& meshes,
-        const TexturePackage& pkg);
-
-    /**
      * Load image file and create embedded aiTexture
      *
      * Reads image from disk, converts to RGBA format,
@@ -397,11 +376,13 @@ private:
      *
      * @param filePath Output file path to determine format
      * @param exporter Assimp exporter instance to query
+     * @param formatId Assimp format id; when not empty it decides (the extension is not looked at)
      * @return Pointer to aiExportFormatDesc, or nullptr if unsupported
      */
     const aiExportFormatDesc* findExportFormat(
         const std::string& filePath,
-        Assimp::Exporter& exporter);
+        Assimp::Exporter& exporter,
+        const QString& formatId = QString());
 
     /*
     *
@@ -455,6 +436,4 @@ private:
     QMap<QString, int> _lastEmbeddedIndexMapping;
     QMap<QString, QString> _packedTextureCache;  // key: "metallic_path|roughness_path" -> packed_file_path
 
-    // Built during exportMeshes when variantNames is non-empty; passed to GltfPostProcessor.
-    QVector<MeshVariantExportEntry> _lastVariantEntries;
 };

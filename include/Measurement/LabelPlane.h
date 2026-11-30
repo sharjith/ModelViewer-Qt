@@ -1,5 +1,7 @@
 #pragma once
 
+#include "PickingHelper.h"
+
 #include <QMatrix4x4>
 #include <QRect>
 #include <QVector3D>
@@ -30,10 +32,25 @@ constexpr float InPlaneCapScale = 1.25f;
 // The world length of one screen pixel at `position`, for any projection.
 inline float worldPerPixel(const QVector3D& position, const QMatrix4x4& view, const QMatrix4x4& projection, const QRect& viewport)
 {
-	const QVector3D here = position.project(view, projection, viewport);
-	const QVector3D next = QVector3D(here.x() + 1.0f, here.y(), here.z()).unproject(view, projection, viewport);
-	const float length = (next - position).length();
-	return length > 1.0e-9f ? length : 1.0e-6f;
+	// Not QVector3D::project() / unproject(): they invert the matrix with QMatrix4x4::inverted(), which returns the identity for a
+	// determinant below 1e-5 (a perspective projection's determinant is about its near-plane distance), so for a very small scene the
+	// result was garbage and the label's size with it. The inverse is taken in double precision instead.
+	const QMatrix4x4 viewProjection = projection * view;
+	const QVector4D clip = viewProjection * QVector4D(position, 1.0f);
+	if (clip.w() != 0.0f && viewport.width() > 0)
+	{
+		const QVector3D ndc = clip.toVector3D() / clip.w();
+		const QMatrix4x4 inverse = PickingHelper::invertedDouble(viewProjection);
+		QVector4D next = inverse * QVector4D(ndc.x() + 2.0f / static_cast<float>(viewport.width()), ndc.y(), ndc.z(), 1.0f);
+		if (next.w() != 0.0f)
+		{
+			next /= next.w();
+			const float length = (next.toVector3D() - position).length();
+			if (length > 0.0f && std::isfinite(length))
+				return length;
+		}
+	}
+	return 1.0e-6f;
 }
 
 // A right-handed frame in a label's plane: unit vectors, x cross y = normal.

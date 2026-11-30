@@ -19,15 +19,21 @@
 #include <XCAFApp_Application.hxx>
 #include <QObject>
 
+class BRepToAssimpConverter;
+
 class XCAFDocProcessor : public QObject, public IXCAFDocProcessor
 {
     Q_OBJECT
 
 public:
-    XCAFDocProcessor() = default;
+    // The converter belongs to the loader that reads the file: the colour maps and edge / face tables of the load live in it and outlive
+    // this processor, so the loader can read the tables back from the scene it gets.
+    explicit XCAFDocProcessor(BRepToAssimpConverter& converter) : myConverter(converter) {}
     ~XCAFDocProcessor() override { releaseConvertedParts(); }
 
 protected:
+    BRepToAssimpConverter& myConverter;
+
     using ShapeWithNameAndTrsf = std::tuple<TopoDS_Shape, std::string, TopLoc_Location, Quantity_Color>;
 
     void initializeDocumentProcessing();

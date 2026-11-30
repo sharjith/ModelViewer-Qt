@@ -5,17 +5,15 @@
 #include <QStringList>
 #include <QUuid>
 
-namespace AppContext
-{
-    QString& SessionId();
-}
-
 class ModelViewerApplication : public QApplication {
 public:
     ModelViewerApplication(int& argc, char** argv);
 
     // Must be called before QApplication is constructed (Wayland / platform attribute requirement)
     static void configureOpenGLAttributes();
+
+    // Identifies this run of the program (a UUID made on first use); names the per-run folder of the texture cache in the temp directory.
+    static const QString& sessionId();
 
     // Static utility method for supported extensions
     static QStringList supportedImportExtensions();

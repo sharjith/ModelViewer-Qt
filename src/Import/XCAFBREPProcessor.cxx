@@ -119,7 +119,7 @@ aiScene* XCAFBREPProcessor::processBREPFile(const std::string& path)
 		// Convert to Assimp scene
 		MainWindow::showStatusMessage(tr("Converting shape to mesh..."));
 		ImportDiagnostics::checkpoint("brep.convert-begin");
-		aiScene* scene = BRepToAssimpConverter::convert(shapeTuples);
+		aiScene* scene = myConverter.convert(shapeTuples);
 		ImportDiagnostics::checkpoint("brep.convert-end", -1, scene ? scene->mNumMeshes : 0, 0);
 
 #ifdef __DEBUG__
