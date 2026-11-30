@@ -73,7 +73,7 @@ ExportResult StlWriter::write(const ExportRequest& request) const
 
     ExportSession session(QStringLiteral("stl"));
     std::vector<Instance> instances;
-    collectInstances(request.scene, request.scene->mRootNode, aiMatrix4x4(), instances);
+    collectInstances(request.scene, request.scene->mRootNode, request.worldTransform, instances);
 
     // The triangles that will be written: a face of n >= 3 corners gives n - 2.
     std::uint64_t triangles = 0;

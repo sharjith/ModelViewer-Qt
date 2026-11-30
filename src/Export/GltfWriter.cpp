@@ -150,6 +150,9 @@ public:
     {
     }
 
+    // The rotation that turns the scene's up axis into glTF's Y: written as one node above all the roots (nodes, lights, cameras).
+    void setWorldTransform(const aiMatrix4x4& transform) { _worldTransform = transform; }
+
     // Creates every node / mesh / accessor / material; afterwards the JSON object and the binary buffer are ready.
     void build();
 
@@ -183,6 +186,7 @@ private:
     bool variantMaterialsFor(unsigned int meshIndex, int* materialIndex, unsigned int* uvMask, bool* needsTangents, QJsonArray* mappings);
     void addLights();
     void addCameras();
+    void wrapRootsInWorldTransform();
     double unitScaleForExtras() const;
     void collectNodeNames(const aiNode* node);
     // Animation data (an accessor without a buffer view target: it is not vertex data).
@@ -226,6 +230,7 @@ private:
     std::vector<QJsonObject> _meshes;
     std::vector<QJsonObject> _nodes;
     std::vector<int> _sceneRoots;
+    aiMatrix4x4 _worldTransform;
     std::unordered_map<unsigned int, CachedPrimitive> _primitiveCache;
     std::map<std::vector<unsigned int>, int> _meshCache;
     std::vector<float> _scratch;
@@ -1611,6 +1616,26 @@ void GltfBuilder::build()
     addPointerAnimations();
     addLights();
     addCameras();
+    wrapRootsInWorldTransform();
+}
+
+void GltfBuilder::wrapRootsInWorldTransform()
+{
+    if (_worldTransform.IsIdentity() || _sceneRoots.empty())
+        return;
+    aiVector3D scaling, position;
+    aiQuaternion rotation;
+    _worldTransform.Decompose(scaling, rotation, position);
+    QJsonObject node;
+    node.insert(QStringLiteral("name"), QStringLiteral("up_axis_conversion"));
+    node.insert(QStringLiteral("rotation"), QJsonArray{ static_cast<double>(rotation.x), static_cast<double>(rotation.y),
+                                                          static_cast<double>(rotation.z), static_cast<double>(rotation.w) });
+    QJsonArray children;
+    for (const int root : _sceneRoots)
+        children.append(root);
+    node.insert(QStringLiteral("children"), children);
+    _nodes.push_back(node);
+    _sceneRoots.assign(1, static_cast<int>(_nodes.size()) - 1);
 }
 
 QJsonObject GltfBuilder::json(const QString& binaryUri) const
@@ -1719,6 +1744,7 @@ ExportResult GltfWriter::write(const ExportRequest& request) const
     ExportSession session(glb ? QStringLiteral("glb") : QStringLiteral("gltf"));
 
     GltfBuilder builder(request.scene, request.meshes, &request.metresPerSceneUnit, request.settings, session);
+    builder.setWorldTransform(request.worldTransform);
     builder.build();
     session.phase("1 nodes, meshes, accessors, materials");
 

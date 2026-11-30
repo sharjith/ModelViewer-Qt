@@ -6253,6 +6253,7 @@ void ModelViewer::importFiles(QStringList& fileNames)
 #include "U3dWriter.h"
 #include <assimp/material.h>
 #include <QComboBox>
+#include <QGridLayout>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -6314,9 +6315,98 @@ void ModelViewer::exportModelDialog()
 		defaultName = QFileInfo(_sceneGraph->root()->children.first()->name).completeBaseName();
 	if (defaultName.isEmpty())
 		defaultName = QStringLiteral("model");
-	QString fileName = QFileDialog::getSaveFileName(
-		this, tr("Export Model"), QDir(_lastOpenedDir).filePath(defaultName),
-		filters.join(";;"), &selectedFilter, QFileDialog::DontConfirmOverwrite);
+
+	// Formats the unit and up-axis choices apply to: glTF fixes both (metres, Y up); OBJ, STL, PLY and 3MF take the choices below.
+	const auto isGltfFormat = [](const QString& id) { return id == QLatin1String("glb2") || id == QLatin1String("gltf2"); };
+	const auto isConvertibleFormat = [](const QString& id) {
+		return id == QLatin1String("obj") || id == QLatin1String("objnomtl") || id == QLatin1String("stl") || id == QLatin1String("stlb")
+			|| id == QLatin1String("ply") || id == QLatin1String("plyb") || id == QLatin1String("3mf");
+	};
+	// The up axis each format is normally read with (the viewer's own importer assumes the same): Y for glTF and OBJ, Z for STL, PLY and 3MF.
+	const auto formatIsYUp = [](const QString& id) {
+		return id == QLatin1String("glb2") || id == QLatin1String("gltf2") || id == QLatin1String("obj") || id == QLatin1String("objnomtl");
+	};
+
+	// Not the native dialog: the unit and up-axis choices sit in the dialog itself, above the buttons.
+	QSettings exportOptionSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+	QFileDialog exportDialog(this, tr("Export Model"), _lastOpenedDir);
+	exportDialog.setAcceptMode(QFileDialog::AcceptSave);
+	exportDialog.setFileMode(QFileDialog::AnyFile);
+	exportDialog.setOption(QFileDialog::DontConfirmOverwrite, true);
+	exportDialog.setOption(QFileDialog::DontUseNativeDialog, true);
+	exportDialog.setNameFilters(filters);
+	exportDialog.selectNameFilter(selectedFilter);
+	exportDialog.selectFile(defaultName);
+	exportDialog.restoreGeometry(exportOptionSettings.value(QStringLiteral("Export/fileDialogGeometry")).toByteArray());
+
+	struct UnitChoice { QString key; QString label; double metres; };
+	const QList<UnitChoice> unitChoices = {
+		{ QStringLiteral("scene"), tr("As in the scene"), 0.0 },
+		{ QStringLiteral("mm"), tr("Millimetres"), 0.001 },
+		{ QStringLiteral("cm"), tr("Centimetres"), 0.01 },
+		{ QStringLiteral("m"), tr("Metres"), 1.0 },
+		{ QStringLiteral("in"), tr("Inches"), 0.0254 },
+		{ QStringLiteral("ft"), tr("Feet"), 0.3048 } };
+
+	QWidget* optionsRow = new QWidget(&exportDialog);
+	QGridLayout* optionsLayout = new QGridLayout(optionsRow);
+	optionsLayout->setContentsMargins(0, 0, 0, 0);
+	QComboBox* unitCombo = new QComboBox(optionsRow);
+	const QString lastUnitKey = exportOptionSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
+	for (const UnitChoice& choice : unitChoices)
+	{
+		unitCombo->addItem(choice.label, choice.key);
+		if (choice.key == lastUnitKey)
+			unitCombo->setCurrentIndex(unitCombo->count() - 1);
+	}
+	QComboBox* upCombo = new QComboBox(optionsRow);
+	upCombo->addItem(QString(), QStringLiteral("default")); // its text names the format's usual axis, see refreshExportOptions
+	upCombo->addItem(tr("As in the scene"), QStringLiteral("scene"));
+	upCombo->addItem(tr("Y up"), QStringLiteral("y"));
+	upCombo->addItem(tr("Z up"), QStringLiteral("z"));
+	const int lastUpIndex = upCombo->findData(exportOptionSettings.value(QStringLiteral("Export/upAxisChoice"), QStringLiteral("default")).toString());
+	upCombo->setCurrentIndex(lastUpIndex >= 0 ? lastUpIndex : 0);
+	QLabel* optionsHint = new QLabel(optionsRow);
+	optionsHint->setWordWrap(true);
+	optionsLayout->addWidget(new QLabel(tr("Unit:"), optionsRow), 0, 0);
+	optionsLayout->addWidget(unitCombo, 0, 1);
+	optionsLayout->addWidget(new QLabel(tr("Up axis:"), optionsRow), 0, 2);
+	optionsLayout->addWidget(upCombo, 0, 3);
+	optionsLayout->setColumnStretch(4, 1);
+	optionsLayout->addWidget(optionsHint, 1, 0, 1, 5);
+
+	const auto refreshExportOptions = [&]() {
+		const QString id = filterToFormatId.value(exportDialog.selectedNameFilter());
+		const bool convertible = isConvertibleFormat(id);
+		unitCombo->setEnabled(convertible);
+		upCombo->setEnabled(convertible);
+		upCombo->setItemText(0, tr("Format default (%1)").arg(formatIsYUp(id) ? tr("Y up") : tr("Z up")));
+		if (isGltfFormat(id))
+			optionsHint->setText(tr("glTF is always written in metres and with Y up."));
+		else if (id == QLatin1String("3mf"))
+			optionsHint->setText(tr("3MF declares the unit; it is normally Z up."));
+		else if (convertible)
+			optionsHint->setText(tr("This format stores no unit: tell the program that reads the file the unit chosen here. OBJ is normally Y up, STL and PLY Z up."));
+		else
+			optionsHint->setText(tr("No unit or up-axis conversion for this format."));
+	};
+	connect(&exportDialog, &QFileDialog::filterSelected, &exportDialog, [refreshExportOptions](const QString&) { refreshExportOptions(); });
+	refreshExportOptions();
+
+	// A row of its own at the bottom of the dialog's grid (the buttons sit beside the file name and file type rows, so no row can be shared).
+	if (QGridLayout* dialogGrid = qobject_cast<QGridLayout*>(exportDialog.layout()))
+		dialogGrid->addWidget(optionsRow, dialogGrid->rowCount(), 0, 1, std::max(1, dialogGrid->columnCount()));
+
+	const int exportDialogResult = exportDialog.exec();
+	exportOptionSettings.setValue(QStringLiteral("Export/fileDialogGeometry"), exportDialog.saveGeometry());
+	if (exportDialogResult != QDialog::Accepted || exportDialog.selectedFiles().isEmpty())
+		return;
+	QString fileName = exportDialog.selectedFiles().first();
+	selectedFilter = exportDialog.selectedNameFilter();
+	const QString exportUnitKey = unitCombo->currentData().toString();
+	const QString exportUpKey = upCombo->currentData().toString();
+	exportOptionSettings.setValue(QStringLiteral("Export/unitChoice"), exportUnitKey);
+	exportOptionSettings.setValue(QStringLiteral("Export/upAxisChoice"), exportUpKey);
 
 	if (fileName.isEmpty())
 		return;
@@ -6411,60 +6501,37 @@ void ModelViewer::exportModelDialog()
 	}
 	// ------------------------------------------------------------------------------
 
-	// --- Unit of the file: OBJ, STL and PLY store none, 3MF declares one -----------
-	// 0 keeps the scene's own unit (nothing is converted); otherwise every exported file is converted to this many metres per unit.
+	// --- Unit and up axis of the file, from the choices in the file dialog ------------------------------------------
+	// targetMetresPerUnit: 0 keeps the scene's own unit; otherwise every exported file is converted to this many metres per unit.
+	// exportUpRotation: turns the document's up axis (what the viewer shows as upright) into the one the format is read with.
 	double targetMetresPerUnit = 0.0;
+	aiMatrix4x4 exportUpRotation;
 	{
-		const QString unitFormatId = filterToFormatId.value(selectedFilter);
-		if (QStringList{ QStringLiteral("obj"), QStringLiteral("objnomtl"), QStringLiteral("stl"), QStringLiteral("stlb"),
-				QStringLiteral("ply"), QStringLiteral("plyb"), QStringLiteral("3mf") }.contains(unitFormatId))
+		const QString finalFormatId = filterToFormatId.value(selectedFilter);
+		int targetUp = 0; // 0: not turned, 1: Y up, 2: Z up
+		if (isGltfFormat(finalFormatId))
+			targetUp = 1;
+		else if (isConvertibleFormat(finalFormatId))
 		{
-			struct UnitChoice { QString key; QString label; double metres; };
-			const QList<UnitChoice> choices = {
-				{ QStringLiteral("scene"), tr("As in the scene (no conversion)"), 0.0 },
-				{ QStringLiteral("mm"), tr("Millimetres"), 0.001 },
-				{ QStringLiteral("cm"), tr("Centimetres"), 0.01 },
-				{ QStringLiteral("m"), tr("Metres"), 1.0 },
-				{ QStringLiteral("in"), tr("Inches"), 0.0254 },
-				{ QStringLiteral("ft"), tr("Feet"), 0.3048 } };
-
-			QSettings unitSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-			QDialog unitDlg(this);
-			unitDlg.setWindowTitle(tr("Export Unit"));
-			unitDlg.setMinimumWidth(420);
-			unitDlg.restoreGeometry(unitSettings.value(QStringLiteral("Export/unitDialogGeometry")).toByteArray());
-			QVBoxLayout* unitLayout = new QVBoxLayout(&unitDlg);
-			QLabel* unitText = new QLabel(
-				unitFormatId == QLatin1String("3mf")
-					? tr("Choose the unit the 3MF file is written in. A file the scene knows the unit of is converted to it.")
-					: tr("This format stores no unit. Choose the unit the coordinates are written in; a file the scene knows the unit of is converted to it, "
-						"and the importing program has to be told the same unit."), &unitDlg);
-			unitText->setWordWrap(true);
-			unitLayout->addWidget(unitText);
-			QComboBox* unitCombo = new QComboBox(&unitDlg);
-			const QString lastKey = unitSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
-			for (const UnitChoice& choice : choices)
-			{
-				unitCombo->addItem(choice.label, choice.key);
-				if (choice.key == lastKey)
-					unitCombo->setCurrentIndex(unitCombo->count() - 1);
-			}
-			unitLayout->addWidget(unitCombo);
-			QDialogButtonBox* unitButtons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &unitDlg);
-			connect(unitButtons, &QDialogButtonBox::accepted, &unitDlg, &QDialog::accept);
-			connect(unitButtons, &QDialogButtonBox::rejected, &unitDlg, &QDialog::reject);
-			unitLayout->addWidget(unitButtons);
-
-			const int unitResult = unitDlg.exec();
-			unitSettings.setValue(QStringLiteral("Export/unitDialogGeometry"), unitDlg.saveGeometry());
-			if (unitResult != QDialog::Accepted)
-				return;
-			const QString key = unitCombo->currentData().toString();
-			unitSettings.setValue(QStringLiteral("Export/unitChoice"), key);
-			for (const UnitChoice& choice : choices)
-				if (choice.key == key)
+			for (const UnitChoice& choice : unitChoices)
+				if (choice.key == exportUnitKey)
 					targetMetresPerUnit = choice.metres;
+			if (exportUpKey == QLatin1String("y"))
+				targetUp = 1;
+			else if (exportUpKey == QLatin1String("z"))
+				targetUp = 2;
+			else if (exportUpKey == QLatin1String("default"))
+				targetUp = formatIsYUp(finalFormatId) ? 1 : 2;
 		}
+		const bool documentIsZUp = _viewportWidget->isCameraUpAxisZUp();
+		constexpr float kQuarterTurn = 1.57079632679f;
+		if (targetUp == 1 && documentIsZUp)
+			aiMatrix4x4::RotationX(-kQuarterTurn, exportUpRotation); // Z -> Y
+		else if (targetUp == 2 && !documentIsZUp)
+			aiMatrix4x4::RotationX(kQuarterTurn, exportUpRotation);  // Y -> Z
+		if (!exportUpRotation.IsIdentity())
+			qDebug().noquote() << QStringLiteral("[Export] the scene is turned from %1 up to %2 up for the file")
+				.arg(documentIsZUp ? QStringLiteral("Z") : QStringLiteral("Y"), targetUp == 1 ? QStringLiteral("Y") : QStringLiteral("Z"));
 	}
 	// ------------------------------------------------------------------------------
 
@@ -6763,6 +6830,7 @@ void ModelViewer::exportModelDialog()
 		request.outputPath = fileName;
 		request.formatId = exportFormatId;
 		request.metresPerSceneUnit = exportUnitMetres;
+		request.worldTransform = exportUpRotation;
 		const ExportResult own = ownWriter->write(request);
 		res = own.success ? aiReturn_SUCCESS : aiReturn_FAILURE;
 		ownWriterError = own.message;

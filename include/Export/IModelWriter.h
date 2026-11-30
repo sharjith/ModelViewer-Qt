@@ -1,5 +1,7 @@
 #pragma once
 
+#include <assimp/matrix4x4.h>
+
 #include <QString>
 #include <QStringList>
 
@@ -23,6 +25,9 @@ struct ExportRequest
     // user set; 0 where that unit is not known. A writer for a format with a fixed unit (glTF: metres) scales a file by its entry
     // and writes an unknown one unchanged. Empty: nothing is known, nothing is scaled.
     std::vector<double> metresPerSceneUnit;
+    // Applied above the whole scene: the rotation that turns the scene's up axis into the one the format expects (glTF: Y, 3MF / STL / PLY: Z;
+    // identity when nothing is to be turned). A writer puts it in front of the node matrices (or, for glTF, on a node above all roots).
+    aiMatrix4x4 worldTransform;
 };
 
 struct ExportResult

@@ -54,7 +54,7 @@ ExportResult PlyWriter::write(const ExportRequest& request) const
 
     ExportSession session(QStringLiteral("ply"));
     std::vector<Instance> instances;
-    collectInstances(request.scene, request.scene->mRootNode, aiMatrix4x4(), instances);
+    collectInstances(request.scene, request.scene->mRootNode, request.worldTransform, instances);
 
     // What the file carries, and how many vertices and faces it holds.
     bool anyNormals = false, anyUv = false, anyColour = false;

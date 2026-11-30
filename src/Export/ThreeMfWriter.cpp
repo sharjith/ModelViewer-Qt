@@ -356,7 +356,7 @@ unsigned int ThreeMfRun::writeObject(const Instance& instance, bool bakeWorld)
 ExportResult ThreeMfRun::execute()
 {
     std::vector<Instance> instances;
-    collectInstances(_scene, _scene->mRootNode, aiMatrix4x4(), instances);
+    collectInstances(_scene, _scene->mRootNode, _request.worldTransform, instances);
     for (const Instance& instance : instances)
         for (unsigned int f = 0; f < instance.mesh->mNumFaces; ++f)
         {

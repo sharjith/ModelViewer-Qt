@@ -581,7 +581,7 @@ ExportResult ObjRun::execute()
     _chunk.append('\n');
 
     std::vector<Instance> instances;
-    collect(_scene->mRootNode, aiMatrix4x4(), instances);
+    collect(_scene->mRootNode, _request.worldTransform, instances);
     for (const Instance& instance : instances)
         writeInstance(instance);
     flush(true);
