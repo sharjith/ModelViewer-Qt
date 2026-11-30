@@ -619,6 +619,9 @@ public:
 	// belongs to the document, not to the shared Environment panel: the panel is rebound on every tab switch and must not carry it over.
 	// Centre of the visible scene (bounding box centre); unlike boundingSphere().getCenter() it does not follow camera fits.
 	QVector3D sceneCenter() const;
+	// A lower limit for view ranges and fit distances that follows the scene size: `legacyFloor` (an absolute value, 1e-4 unless
+	// given) for any scene of radius 0.1 or more, 1e-3 of the scene radius below that, so very small models can be framed.
+	float viewRangeFloor(float legacyFloor = 0.0001f) const;
 	bool isLightOffsetDefault() const { return _lightOffsetIsDefault; }
 	void setLightOffsetIsDefault(bool isDefault) { _lightOffsetIsDefault = isDefault; }
 

@@ -1231,7 +1231,8 @@ void SelectionManager::convertClickToRay(const QPoint& pixel, const QRect& viewp
     QVector4D nearNDC(ndcX, ndcY, -1.0f, 1.0f); // Near plane
     QVector4D farNDC(ndcX, ndcY, 1.0f, 1.0f);   // Far plane
 
-    QMatrix4x4 inv = (projection * view).inverted();
+    // Not QMatrix4x4::inverted(): it returns the identity for a determinant below 1e-5, i.e. for a very small scene.
+    QMatrix4x4 inv = PickingHelper::invertedDouble(projection * view);
 
     QVector4D nearWorld = inv * nearNDC;
     QVector4D farWorld = inv * farNDC;
@@ -1242,7 +1243,7 @@ void SelectionManager::convertClickToRay(const QPoint& pixel, const QRect& viewp
 
     orig = nearWorld.toVector3D();
     QVector3D rawDir = farWorld.toVector3D() - orig;
-    dir = rawDir.isNull() ? QVector3D(0, 0, 0) : rawDir.normalized();
+    dir = PickingHelper::normalizedExact(rawDir);
 }
 
 // ============================================================================

@@ -265,7 +265,7 @@ void SimulationTensorGlyphController::drawOverlay(Camera* camera, const MeshReso
 		if (!(diameter > 1.0e-6f))
 			continue;
 		const float reference = camera->getProjectionType() == Camera::ProjectionType::ORTHOGRAPHIC
-			? std::max(camera->getViewRange(), 0.0001f) / diameter
+			? std::max(camera->getViewRange(), camera->viewRangeFloor()) / diameter
 			: (camera->getRenderPosition() - _cachedExtents[i].centre).length() / (diameter * kReferenceDistanceFactor);
 		if (std::isfinite(reference) && reference > 0.0f)
 			setScale[i] = reference;

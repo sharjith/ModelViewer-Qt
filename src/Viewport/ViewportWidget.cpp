@@ -29,6 +29,7 @@
 #include "Plot3DSection.h"
 #include "IconCursor.h"
 #include "PickingHelper.h"
+#include "MeasurementFormat.h"
 #include "RtSceneBuilder.h"
 #include <QtMath>
 #include "SelectionManager.h"
@@ -2881,10 +2882,10 @@ void ViewportWidget::fitAll()
 
 			desiredDist = std::max(desiredDist, req);
 		}
-		desiredDist = std::max(desiredDist * margin, 0.001f);
+		desiredDist = std::max(desiredDist * margin, viewRangeFloor(0.001f));
 
 		const float shiftFactor = std::min(1.05f / std::sin(halfFovY), 1.25f);
-		_viewCtrl.setViewBoundingSphereDia(std::max(desiredDist / std::max(shiftFactor, 0.001f), 0.0001f));
+		_viewCtrl.setViewBoundingSphereDia(std::max(desiredDist / std::max(shiftFactor, 0.001f), viewRangeFloor()));
 		_viewCtrl.setViewRange(_viewCtrl.viewBoundingSphereDia());
 		_viewCtrl.setBoundingSphereCenter(projCenter);
 		_primaryCamera->setViewRange(_viewCtrl.viewRange());
@@ -3053,10 +3054,10 @@ void ViewportWidget::performWindowZoom()
 	QRect clientRect = PickingHelper::clientRectForPoint(zoomWinCen, width(), height(), _viewCtrl.multiViewActive());
 	QPoint clientWinCen = clientRect.center();
 	QVector3D o(clientWinCen.x(), height() - clientWinCen.y(), depthZ);
-	QVector3D O = o.unproject(mvMatrix, _viewCtrl.projectionMatrix(), viewport);
+	QVector3D O = PickingHelper::unproject(o, mvMatrix, _viewCtrl.projectionMatrix(), viewport);
 
 	QVector3D p(zoomWinCen.x(), height() - zoomWinCen.y(), depthZ);
-	QVector3D P = p.unproject(mvMatrix, _viewCtrl.projectionMatrix(), viewport);
+	QVector3D P = PickingHelper::unproject(p, mvMatrix, _viewCtrl.projectionMatrix(), viewport);
 
 	// Pixel-space zoom ratio (fixed: was integer division before).
 	double widthRatio  = static_cast<double>(clientRect.width())  / zoomRect.width();
@@ -4804,7 +4805,7 @@ void ViewportWidget::updatePlaneGizmoDrag(const QPoint& pixel)
 	// mode" and "you can't tell what you did without the spin box".
 	const QString axisLetter = _activePlaneGizmoDrag->axis() == PlaneGizmo::Axis::X ? QStringLiteral("X")
 		: _activePlaneGizmoDrag->axis() == PlaneGizmo::Axis::Y ? QStringLiteral("Y") : QStringLiteral("Z");
-	_planeGizmoDragLabelText = QStringLiteral("%1: %2").arg(axisLetter).arg(newPosition, 0, 'f', 3);
+	_planeGizmoDragLabelText = QStringLiteral("%1: %2").arg(axisLetter).arg(MeasurementFormat::number(newPosition));
 	_planeGizmoDragLabelPixel = pixel;
 
 	update();
@@ -7564,6 +7565,11 @@ void ViewportWidget::updateMainLightPosition(float halfObjectSize)
 	}
 }
 
+float ViewportWidget::viewRangeFloor(float legacyFloor) const
+{
+	return std::min(legacyFloor, 0.001f * std::max(_viewCtrl.boundingSphere().getRadius(), 1.0e-9f));
+}
+
 QVector3D ViewportWidget::sceneCenter() const
 {
 	// The centre of the visible scene's bounding box. The bounding sphere's centre cannot serve as the scene centre: every camera fit
@@ -8753,7 +8759,7 @@ void ViewportWidget::drawGrid()
 		return;
 
 	QMatrix4x4 viewProjection = _viewCtrl.projectionMatrix() * _viewCtrl.viewMatrix();
-	QMatrix4x4 inverseViewProjection = viewProjection.inverted();
+	QMatrix4x4 inverseViewProjection = PickingHelper::invertedDouble(viewProjection);
 	_renderCtrl.gridShader()->bind();
 	_renderCtrl.gridShader()->setUniformValue("inverseViewProjectionMatrix", inverseViewProjection);
 	_renderCtrl.gridShader()->setUniformValue("viewProjectionMatrix", viewProjection);
@@ -10420,7 +10426,7 @@ float ViewportWidget::minimumViewRange()
 	if (_viewCtrl.projection() == ViewProjection::PERSPECTIVE)
 	{
 		updateZoomInLimit();
-		return std::max(_viewCtrl.zoomInLimit() * 0.5f, 0.0001f);
+		return std::max(_viewCtrl.zoomInLimit() * 0.5f, viewRangeFloor());
 	}
 
 	// Orthographic has no eye distance to keep, so the only real limit is numeric: the view range must stay above what the
@@ -10815,7 +10821,7 @@ void ViewportWidget::setCommonUniforms(QOpenGLShaderProgram* prog, Camera* camer
 	prog->setUniformValue("normalMatrix", _viewCtrl.modelViewMatrix().normalMatrix());
 	const QMatrix4x4 projMatrix = camera->getProjectionMatrix();
 	prog->setUniformValue("projectionMatrix", projMatrix);
-	prog->setUniformValue("inverseProjectionMatrix", projMatrix.inverted());
+	prog->setUniformValue("inverseProjectionMatrix", PickingHelper::invertedDouble(projMatrix));
 	prog->setUniformValue("viewportMatrix", _viewCtrl.viewportMatrix());
 
 	const QVector3D worldUp = CoordinateSystemHelper::currentWorldUpVector(_viewCtrl.cameraUpAxisZUp());
@@ -11606,9 +11612,9 @@ void ViewportWidget::drawBoundingBoxOverlay()
     {
         struct AxisLabel { QVector3D worldPos; QString text; };
         const AxisLabel axisLabels[3] = {
-            { (corners[0] + corners[4]) * 0.5f, QString::number(bounds.getXSize(), 'f', 3) },
-            { (corners[0] + corners[2]) * 0.5f, QString::number(bounds.getYSize(), 'f', 3) },
-            { (corners[0] + corners[1]) * 0.5f, QString::number(bounds.getZSize(), 'f', 3) },
+            { (corners[0] + corners[4]) * 0.5f, MeasurementFormat::number(bounds.getXSize()) },
+            { (corners[0] + corners[2]) * 0.5f, MeasurementFormat::number(bounds.getYSize()) },
+            { (corners[0] + corners[1]) * 0.5f, MeasurementFormat::number(bounds.getZSize()) },
         };
 
         const QRect viewportRect(0, 0, width(), height());
@@ -12243,7 +12249,7 @@ void ViewportWidget::drawAxis(Camera* camera, const QMatrix4x4* overrideViewMatr
 	const QMatrix4x4& viewMat = overrideViewMatrix ? *overrideViewMatrix : _viewCtrl.viewMatrix();
 	const QMatrix4x4& modelViewMat = overrideViewMatrix ? *overrideViewMatrix : _viewCtrl.modelViewMatrix();
 
-	const float axisViewRange = std::max(camera->getViewRange(), 0.0001f);
+	const float axisViewRange = std::max(camera->getViewRange(), viewRangeFloor());
 	float size = 15;
 	// Labels
 	QVector3D xAxis(axisViewRange / size, 0, 0);
@@ -13689,8 +13695,8 @@ bool ViewportWidget::pickViewCubeRegionAtPixel(const QPoint& pixel, QVector3D& o
 	const int glY = height() - pixel.y() - 1;
 	const QVector3D nearPoint(glX, glY, 0.0f);
 	const QVector3D farPoint(glX, glY, 1.0f);
-	const QVector3D rayOrigin = nearPoint.unproject(viewMatrix, projectionMatrix, viewportRect);
-	const QVector3D rayFar = farPoint.unproject(viewMatrix, projectionMatrix, viewportRect);
+	const QVector3D rayOrigin = PickingHelper::unproject(nearPoint, viewMatrix, projectionMatrix, viewportRect);
+	const QVector3D rayFar = PickingHelper::unproject(farPoint, viewMatrix, projectionMatrix, viewportRect);
 	QVector3D rayDir = rayFar - rayOrigin;
 	if (rayDir.lengthSquared() <= 1.0e-8f)
 		return false;
@@ -15938,7 +15944,7 @@ GltfCameraEntry ViewportWidget::captureCurrentCameraEntry(const QString& name) c
 		// applyGltfCameraEntryTransform() actually uses to restore this
 		// exact pose in either projection - see GltfCameraData.h.
 		const float viewRange = _primaryCamera->getViewRange();
-		entry.xMag = std::max(viewRange * 0.5f, 0.0001f);
+		entry.xMag = std::max(viewRange * 0.5f, viewRangeFloor());
 		entry.yMag = entry.xMag;
 		entry.capturedViewRange = viewRange;
 
@@ -16553,7 +16559,7 @@ void ViewportWidget::applyGltfCameraEntryTransform(const GltfCameraEntry& cam)
 		const float orthoRange = (cam.capturedViewRange >= 0.0f)
 			? cam.capturedViewRange
 			: std::max(cam.xMag, cam.yMag) * 2.0f * modelScale;
-		_primaryCamera->setViewRange(std::max(orthoRange, 0.0001f));
+		_primaryCamera->setViewRange(std::max(orthoRange, viewRangeFloor()));
 		_viewCtrl.setProjection(ViewProjection::ORTHOGRAPHIC);
 		_viewCtrl.setPreviousProjection(Camera::ProjectionType::ORTHOGRAPHIC);
 	}
@@ -18802,7 +18808,7 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 	{
 		// The note follows the cursor at its own depth.
 		const QVector3D window(static_cast<float>(e->position().x()), static_cast<float>(height()) - static_cast<float>(e->position().y()), _plot3DNoteDragDepth);
-		_plot3DNotes[_plot3DNoteDrag].position = window.unproject(_viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), QRect(0, 0, width(), height()));
+		_plot3DNotes[_plot3DNoteDrag].position = PickingHelper::unproject(window, _viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), QRect(0, 0, width(), height()));
 		_plot3DNoteDragMoved = true;
 		update();
 		return;
@@ -20230,10 +20236,10 @@ QVector3D ViewportWidget::get3dTranslationVectorFromMousePoints(const QPoint& st
 	// Get view and projection matrices
 	QMatrix4x4 view = camera->getViewMatrix();
 	QMatrix4x4 projection = camera->getProjectionMatrix();
-	QMatrix4x4 inv = (projection * view).inverted();
+	QMatrix4x4 inv = PickingHelper::invertedDouble(projection * view);
 
 	if (camera->getProjectionType() == Camera::ProjectionType::ORTHOGRAPHIC) {
-		const float viewRange = std::max(camera->getViewRange(), 0.0001f);
+		const float viewRange = std::max(camera->getViewRange(), viewRangeFloor());
 		const float viewportWidth = static_cast<float>(std::max(viewport.width(), 1));
 		const float viewportHeight = static_cast<float>(std::max(viewport.height(), 1));
 
@@ -20355,8 +20361,8 @@ QVector3D ViewportWidget::get3dTranslationVectorFromMousePoints(const QPoint& st
 		QVector3D worldStart(clampedStart.x(), height() - clampedStart.y(), depthZ);
 		QVector3D worldEnd(clampedEnd.x(), height() - clampedEnd.y(), depthZ);
 
-		const QVector3D startWorld = worldStart.unproject(view, projection, viewport);
-		const QVector3D endWorld = worldEnd.unproject(view, projection, viewport);
+		const QVector3D startWorld = PickingHelper::unproject(worldStart, view, projection, viewport);
+		const QVector3D endWorld = PickingHelper::unproject(worldEnd, view, projection, viewport);
 		return endWorld - startWorld;
 	}
 }
@@ -20748,7 +20754,7 @@ float ViewportWidget::computeOrthographicFitViewRangeForViewport(
 	if (corners.empty())
 	{
 		if (outCenter) *outCenter = _viewCtrl.boundingSphere().getCenter();
-		return std::max(_viewCtrl.boundingSphere().getRadius() * 2.0f, 0.0001f);
+		return std::max(_viewCtrl.boundingSphere().getRadius() * 2.0f, viewRangeFloor());
 	}
 
 	float xMin_v = std::numeric_limits<float>::max();
@@ -20792,7 +20798,7 @@ float ViewportWidget::computeOrthographicFitViewRangeForViewport(
 	else
 		halfRange = std::max(halfX, halfY * aspect);
 
-	return std::max(halfRange * 2.0f * margin, 0.0001f);
+	return std::max(halfRange * 2.0f * margin, viewRangeFloor());
 }
 
 QVector3D ViewportWidget::computeVisibleWorldCenter(const std::vector<QVector3D>& corners) const
@@ -20834,7 +20840,7 @@ float ViewportWidget::computeSharedOrthographicMultiViewRange(
 	int viewportHeight,
 	const QVector3D& eyePos) const
 {
-	float sharedRange = 0.0001f;
+	float sharedRange = viewRangeFloor();
 	for (const ViewMode viewMode : { ViewMode::TOP, ViewMode::FRONT, ViewMode::LEFT })
 	{
 		QVector3D viewDir;
@@ -20995,7 +21001,7 @@ float ViewportWidget::computeFitViewRange(const std::vector<QVector3D>& corners,
 		viewRange = maxReq / shiftFactor * margin;
 	}
 
-	return std::max(viewRange, 0.0001f);
+	return std::max(viewRange, viewRangeFloor());
 }
 
 // Improved approach based on rubberband zoom technique
@@ -21063,11 +21069,11 @@ void ViewportWidget::fitBoxToScreen(const BoundingBox& box)
 	QVector3D viewportCenterWorld(viewportCenter.x(), height() - viewportCenter.y(), 0.5);
 
 	// Unproject both points to get world coordinates
-	QVector3D screenCenterPoint = screenCenterWorld.unproject(
+	QVector3D screenCenterPoint = PickingHelper::unproject(screenCenterWorld, 
 		_viewCtrl.viewMatrix() * _viewCtrl.modelMatrix(),
 		_viewCtrl.projectionMatrix(),
 		QRect(0, 0, width(), height()));
-	QVector3D viewportCenterPoint = viewportCenterWorld.unproject(
+	QVector3D viewportCenterPoint = PickingHelper::unproject(viewportCenterWorld, 
 		_viewCtrl.viewMatrix() * _viewCtrl.modelMatrix(),
 		_viewCtrl.projectionMatrix(),
 		QRect(0, 0, width(), height()));
@@ -21133,6 +21139,8 @@ void ViewportWidget::animateToRotation(const QQuaternion& targetRotation)
 
 	if (qFuzzyCompare(_viewCtrl.slerpStep(), 1.0f))
 	{
+		// Same as in setZoomAndPan(): end exactly on the target range instead of on the accumulated round-off.
+		_viewCtrl.setViewRange(_viewCtrl.viewBoundingSphereDia());
 		if (_primaryCamera->getMode() == Camera::CameraMode::Fly ||
 			_primaryCamera->getMode() == Camera::CameraMode::FirstPerson)
 		{
@@ -21198,6 +21206,11 @@ void ViewportWidget::setZoomAndPan(float zoom, QVector3D pan)
 
 	if (qFuzzyCompare(_viewCtrl.slerpStep(), 1.0f))
 	{
+		// The view range was reached by subtracting a step per tick from the starting range, which leaves a round-off error of
+		// about 1e-7 of the STARTING range (a few 1e-5 after a load, when the range starts out large): as big as the whole range
+		// of a very small model, which then did not fit. The animation ends exactly on its target.
+		_viewCtrl.setViewRange(zoom);
+
 		// Set all defaults
 		_viewCtrl.setCurrentTranslation(_primaryCamera->getPosition());
 		_viewCtrl.setCurrentViewRange(_viewCtrl.viewRange());

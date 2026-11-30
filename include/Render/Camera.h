@@ -40,6 +40,7 @@
 #include <QQuaternion>
 #include <QVector2D>
 
+#include <algorithm>
 #include <iostream>
 
 
@@ -101,6 +102,9 @@ public:
 	float getViewRange() const;
 
 	void setSceneRadius(float radius);
+	// The smallest view range (and perspective near plane) the camera accepts: 1e-4 for any scene of radius 0.1 or more (the
+	// former absolute limit), and 1e-3 of the scene radius below that, so a very small model can still be framed and zoomed.
+	float viewRangeFloor() const { return std::min(0.0001f, 0.001f * _sceneRadius); }
 	float getSceneRadius() const;
 
 	// Depth range fitted to the visible scene (distances from the eye along the view direction).

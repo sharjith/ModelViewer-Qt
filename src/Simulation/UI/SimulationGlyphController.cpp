@@ -107,7 +107,7 @@ void SimulationGlyphController::drawOverlay(Camera* camera, const MeshResolver& 
 	// ordinary simulation vector-field arrows grow distractingly while orbiting/zooming).
 	auto arrowScaleAt = [camera](const QVector3D& worldPos) -> float {
 		if (camera->getProjectionType() == Camera::ProjectionType::ORTHOGRAPHIC)
-			return std::max(camera->getViewRange(), 0.0001f) * 0.06f;
+			return std::max(camera->getViewRange(), camera->viewRangeFloor()) * 0.06f;
 		const float distance = (camera->getRenderPosition() - worldPos).length();
 		return std::max(distance * 0.06f, 0.0001f);
 		};
