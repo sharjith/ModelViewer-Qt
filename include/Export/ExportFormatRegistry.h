@@ -9,6 +9,6 @@ class IModelWriter;
 class ExportFormatRegistry
 {
 public:
-    // The own writer for a format id ("glb2" / "gltf2": GltfWriter, "obj" / "objnomtl": ObjWriter, "stl" / "stlb": StlWriter, "ply" / "plyb": PlyWriter), or nullptr when Assimp writes that format.
+    // The own writer for a format id ("glb2" / "gltf2": GltfWriter, "obj" / "objnomtl": ObjWriter, "stl" / "stlb": StlWriter, "ply" / "plyb": PlyWriter, "3mf": ThreeMfWriter), or nullptr when Assimp writes that format.
     static const IModelWriter* ownWriterFor(const QString& formatId);
 };

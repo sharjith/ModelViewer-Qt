@@ -690,7 +690,18 @@ aiScene* SceneGraphExporter::buildExportScene(
             if (dstChild)
                 dstChild->mParent = exportRoot;
             if (outFileUnits)
-                outFileUnits->push_back(fileNode->importUnit);
+            {
+                // glTF fixes its unit: "the units for all linear distances are meters" (glTF 2.0 specification, section 3.4), so a
+                // glTF / GLB file that has no unit of its own (set by the user) is in metres, not unknown.
+                LengthUnit unit = fileNode->importUnit;
+                if (unit == LengthUnit::Unknown)
+                {
+                    const QString suffix = QFileInfo(fileNode->sourceFile).suffix().toLower();
+                    if (suffix == QLatin1String("gltf") || suffix == QLatin1String("glb"))
+                        unit = LengthUnit::Meter;
+                }
+                outFileUnits->push_back(unit);
+            }
 
             // Restore the Assimp root's original localTransform.
             if (assimpRoot && !fileNode->importCorrection.IsIdentity())

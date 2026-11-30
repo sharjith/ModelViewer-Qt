@@ -2520,6 +2520,17 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 			mesh->mNumVertices, mesh->mNumFaces);
 	}
 
+	// A colour set read from three-component data (glTF COLOR_0 as VEC3, for example) can reach us with alpha 0 in every vertex. A mesh whose
+	// vertices are all fully transparent is not what the file means, so alpha 1 is used there (it would otherwise be written to OBJ, PLY and
+	// 3MF as invisible).
+	bool colourAlphaMissing = false;
+	if (mesh->HasVertexColors(0))
+	{
+		colourAlphaMissing = true;
+		for (unsigned int c = 0; c < nbVertices && colourAlphaMissing; ++c)
+			colourAlphaMissing = mesh->mColors[0][c].a == 0.0f;
+	}
+
 	bool hasNegativeScale = false;
 	aiMatrix3x3 normalMatrix = aiMatrix3x3(transform);
 	normalMatrix = normalMatrix.Inverse().Transpose();
@@ -2611,7 +2622,7 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 		if (mesh->HasVertexColors(0))
 		{
 			aiColor4D color = mesh->mColors[0][i];
-			vertex.Color = glm::vec4(color.r, color.g, color.b, color.a);
+			vertex.Color = glm::vec4(color.r, color.g, color.b, colourAlphaMissing ? 1.0f : color.a);
 		}
 		else
 		{
