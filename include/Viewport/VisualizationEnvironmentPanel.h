@@ -271,10 +271,9 @@ private:
 	LightAxisSliderMapping _lightPosXMapping;
 	LightAxisSliderMapping _lightPosYMapping;
 	LightAxisSliderMapping _lightPosZMapping;
-	// True while the light is at its default position (the slider midpoints, as Reset Lights sets them): a range refresh for a new model
-	// then re-centres the sliders and moves the light with them. Cleared once the user moves a slider or a saved offset is restored, so
-	// a range refresh never moves a light the user placed.
-	bool _lightOffsetIsDefault = true;
+	// Whether the light is still at its default position (the slider midpoints, as Reset Lights sets them) is kept per document in
+	// ViewportWidget::isLightOffsetDefault(): a range refresh for a new model re-centres the sliders and moves a default light with them,
+	// and never moves a light the user placed or a saved offset restored.
 
 	QTreeWidgetItem* _pressedLightItem = nullptr;       // the tree row under the last mouse press (compared only, never dereferenced)
 	bool _pressedLightWasSelected = false;

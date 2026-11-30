@@ -410,10 +410,10 @@ void VisualizationEnvironmentPanel::syncFromViewport()
 		}
 		{
 			// The light position sliders show the viewport's light offset (the viewport value itself is not touched here).
+			// The slider ranges belong to the model: the shared panel still holds the ones of the previously active document, so
+			// rebuild them from this viewport first (a placed light keeps its exact offset; only a default light follows the range).
+			updateLightPositionRanges(_viewportWidget->getBoundingSphere().getRadius() * 4.0f, _viewportWidget->getFloorSize() * 1.25f);
 			const QVector3D offset = _viewportWidget->getLightOffset();
-			// A document whose light is still at offset zero (never placed or restored) has the default light; any other offset
-			// was placed by the user, so range refreshes must leave it alone.
-			_lightOffsetIsDefault = offset.isNull();
 			QSignalBlocker blockX(ui->sliderLightPosX), blockY(ui->sliderLightPosY), blockZ(ui->sliderLightPosZ);
 			ui->sliderLightPosX->setValue(offsetToSliderTick(_lightPosXMapping, offset.x()));
 			ui->sliderLightPosY->setValue(offsetToSliderTick(_lightPosYMapping, offset.y()));
@@ -679,6 +679,7 @@ void VisualizationEnvironmentPanel::onDefaultLightsClicked()
 	if (!_viewportWidget || !ui)
 		return;
 
+	_viewportWidget->logLightState("Reset Lights: before");
 	_viewportWidget->setDefaultLightColor(QVector4D(1.0f, 1.0f, 1.0f, 1.0f));
 
 	// Set light position sliders - block signals to prevent cascading during set
@@ -705,7 +706,7 @@ void VisualizationEnvironmentPanel::onDefaultLightsClicked()
 	updateLightPositionValueLabels();
 
 	// Manually update light offset
-	_lightOffsetIsDefault = true;   // Reset Lights puts the light back at the slider midpoints
+	_viewportWidget->setLightOffsetIsDefault(true);   // Reset Lights puts the light back at the slider midpoints
 	_viewportWidget->setLightOffset(QVector3D(
 		sliderTickToOffset(_lightPosXMapping, ui->sliderLightPosX->value()),
 		sliderTickToOffset(_lightPosYMapping, ui->sliderLightPosY->value()),
@@ -733,6 +734,7 @@ void VisualizationEnvironmentPanel::onDefaultLightsClicked()
 
 	updateButtonStyles();
 	_viewportWidget->updateView();
+	_viewportWidget->logLightState("Reset Lights: after");
 }
 
 // ==================== LIGHT POSITION SLIDERS ====================
@@ -741,7 +743,7 @@ void VisualizationEnvironmentPanel::onLightPosXChanged(int value)
 {
 	if (!_viewportWidget || !ui)
 		return;
-	_lightOffsetIsDefault = false;
+	_viewportWidget->setLightOffsetIsDefault(false);
 
 	_viewportWidget->setLightOffset(QVector3D(
 		sliderTickToOffset(_lightPosXMapping, ui->sliderLightPosX->value()),
@@ -755,7 +757,7 @@ void VisualizationEnvironmentPanel::onLightPosYChanged(int value)
 {
 	if (!_viewportWidget || !ui)
 		return;
-	_lightOffsetIsDefault = false;
+	_viewportWidget->setLightOffsetIsDefault(false);
 
 	_viewportWidget->setLightOffset(QVector3D(
 		sliderTickToOffset(_lightPosXMapping, ui->sliderLightPosX->value()),
@@ -769,7 +771,7 @@ void VisualizationEnvironmentPanel::onLightPosZChanged(int value)
 {
 	if (!_viewportWidget || !ui)
 		return;
-	_lightOffsetIsDefault = false;
+	_viewportWidget->setLightOffsetIsDefault(false);
 
 	_viewportWidget->setLightOffset(QVector3D(
 		sliderTickToOffset(_lightPosXMapping, ui->sliderLightPosX->value()),
@@ -2149,7 +2151,7 @@ void VisualizationEnvironmentPanel::updateLightPositionRanges(float range, float
 	// so a new model needs the sliders re-centred and the light moved with
 	// them - otherwise the light sat at offset zero and the sliders showed
 	// that off-centre until Reset Lights was pressed.
-	if (_lightOffsetIsDefault && _viewportWidget)
+	if (_viewportWidget && _viewportWidget->isLightOffsetDefault())
 	{
 		const int mid = kLightSliderSteps / 2;
 		{
@@ -2198,7 +2200,7 @@ void VisualizationEnvironmentPanel::restoreDefaultLightOffset(const QVector3D& o
 	if (!ui || !_viewportWidget)
 		return;
 
-	_lightOffsetIsDefault = false;   // a saved light position: range refreshes must not move it
+	_viewportWidget->setLightOffsetIsDefault(false);   // a saved light position: range refreshes must not move it
 
 	// offsetToSliderTick() already clamps to [0, kLightSliderSteps] - covers
 	// the same "stale saved value after the range was re-scaled" case the

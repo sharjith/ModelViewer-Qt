@@ -876,7 +876,9 @@ void ModelViewer::syncLightPositionUiToScene()
 
 	float range = _viewportWidget->getBoundingSphere().getRadius() * 4.0f;
 	float offset = _viewportWidget->getFloorSize() * 1.25f;
+	_viewportWidget->logLightState("syncLightPositionUiToScene: before");
 	visualizationEnvironmentPanel->updateLightPositionRanges(range, offset);
+	_viewportWidget->logLightState("syncLightPositionUiToScene: after");
 }
 
 void ModelViewer::updateTransformationValues()

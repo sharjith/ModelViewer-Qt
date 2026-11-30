@@ -607,9 +607,9 @@ _floorPlane(nullptr),
 
 	_modelNum = 6;
 
-	_ambientLight = { 0.12f, 0.12f, 0.12f, 1.0f };
-	_diffuseLight = _renderCtrl.defaultLightColor();
-	_specularLight = _renderCtrl.defaultLightColor();
+	_ambientLight  = _renderCtrl.defaultLightColor() * _ambientIntensity;
+	_diffuseLight  = _renderCtrl.defaultLightColor() * _diffuseIntensity;
+	_specularLight = _renderCtrl.defaultLightColor() * _specularIntensity;
 
 	_lightPosition = { 25.0f, 25.0f, 50.0f };
 
@@ -2471,21 +2471,51 @@ QVector3D ViewportWidget::getLightPosition() const
 
 void ViewportWidget::syncDefaultLightColorUniforms()
 {
-	// Keep a small internal ambient term for ADS while exposing a single editable light color.
-	static constexpr float kDefaultLightAmbientFactor = 0.12f;
-
+	// One editable light colour, scaled by the intensity factors that the Settings sliders own.
 	const QVector4D& dlc = _renderCtrl.defaultLightColor();
-	_ambientLight = QVector4D(
-		dlc.x() * kDefaultLightAmbientFactor,
-		dlc.y() * kDefaultLightAmbientFactor,
-		dlc.z() * kDefaultLightAmbientFactor,
-		dlc.w());
-	_diffuseLight = dlc;
-	_specularLight = dlc;
+	_ambientLight  = dlc * _ambientIntensity;
+	_diffuseLight  = dlc * _diffuseIntensity;
+	_specularLight = dlc * _specularIntensity;
 
 	_renderCtrl.fgShader()->setUniformValue("lightSource.ambient", _ambientLight.toVector3D());
 	_renderCtrl.fgShader()->setUniformValue("lightSource.diffuse", _diffuseLight.toVector3D());
 	_renderCtrl.fgShader()->setUniformValue("lightSource.specular", _specularLight.toVector3D());
+}
+
+bool ViewportWidget::lightDiagnosticsEnabled()
+{
+	static const bool enabled = qEnvironmentVariableIsSet("MODELVIEWER_LIGHT_DIAGNOSTICS");
+	return enabled;
+}
+
+QString ViewportWidget::lightStateString() const
+{
+	const auto v3 = [](const QVector3D& v) { return QStringLiteral("(%1, %2, %3)").arg(v.x(), 0, 'f', 4).arg(v.y(), 0, 'f', 4).arg(v.z(), 0, 'f', 4); };
+	const auto v4 = [](const QVector4D& v) { return QStringLiteral("(%1, %2, %3, %4)").arg(v.x(), 0, 'f', 3).arg(v.y(), 0, 'f', 3).arg(v.z(), 0, 'f', 3).arg(v.w(), 0, 'f', 3); };
+	const auto& sphere = _viewCtrl.boundingSphere();
+	return QStringLiteral("effectiveLight=%1 base=%2 offset=%3 upZ=%4 floorSize=%5 floorCenter=%6 sphereCenter=%7 sphereRadius=%8 "
+	                      "lightColor=%9 ambient=%10 diffuse=%11 defaultLights=%12 punctual=%13 ibl=%14 showLights=%15 shadows=%16 selfShadows=%17 "
+	                      "shadowFlag=%18 shadowInputLight=%19 shadowInputRadius=%20 visible=%21 meshes=%22")
+		.arg(v3(effectiveWorldLightPosition()), v3(_lightPosition), v3(_renderCtrl.lightOffset()))
+		.arg(_viewCtrl.cameraUpAxisZUp() ? 1 : 0)
+		.arg(static_cast<double>(_floorSize), 0, 'f', 4)
+		.arg(v3(_floorCenter), v3(sphere.getCenter()))
+		.arg(static_cast<double>(sphere.getRadius()), 0, 'f', 4)
+		.arg(v4(_renderCtrl.defaultLightColor()), v4(_ambientLight), v4(_diffuseLight))
+		.arg(_renderCtrl.useDefaultLights() ? 1 : 0).arg(_renderCtrl.usePunctualLights() ? 1 : 0).arg(_renderCtrl.useIBL() ? 1 : 0)
+		.arg(_renderCtrl.showLights() ? 1 : 0).arg(_renderCtrl.shadowsEnabled() ? 1 : 0).arg(_renderCtrl.selfShadowsEnabled() ? 1 : 0)
+		.arg(_renderCtrl.shadowMapNeedsInitialization() ? 1 : 0)
+		.arg(v3(_shadowInputLight))
+		.arg(static_cast<double>(_shadowInputRadius), 0, 'f', 4)
+		.arg(static_cast<qulonglong>(_sceneRuntime.currentVisibleObjectIds().size()))
+		.arg(static_cast<qulonglong>(_sceneRuntime.meshStore().size()));
+}
+
+void ViewportWidget::logLightState(const char* reason) const
+{
+	if (!lightDiagnosticsEnabled())
+		return;
+	qDebug().noquote() << QStringLiteral("[LightDiag] %1: %2").arg(QString::fromLatin1(reason), lightStateString());
 }
 
 void ViewportWidget::setLightOffset(const QVector3D& offset)
@@ -7488,6 +7518,7 @@ void ViewportWidget::updateMainLightPosition(float halfObjectSize)
 		CoordinateSystemHelper::setCoordinateAlongCurrentWorldUp(_viewCtrl.cameraUpAxisZUp(), _lightPosition,
 			highestUp + halfObjectSize * 5.0f + (_floorSize * _renderCtrl.floorOffsetPercent()));
 	}
+	logLightState("updateMainLightPosition");
 	// Opt-in local evidence for appearance comparisons. No source paths,
 	// images or geometry payloads are logged; ordinary launches stay quiet.
 	const QString diagnosticPath=qEnvironmentVariable("MODELVIEWER_APPEARANCE_DIAGNOSTICS");
@@ -7533,10 +7564,26 @@ void ViewportWidget::updateMainLightPosition(float halfObjectSize)
 	}
 }
 
+QVector3D ViewportWidget::sceneCenter() const
+{
+	// The centre of the visible scene's bounding box. The bounding sphere's centre cannot serve as the scene centre: every camera fit
+	// overwrites it with the view's projected centre (the orbit target), so anything anchored to it (the floor, the default light, the
+	// shadow map's aim) moved with the last fit, and two documents of one model could differ depending on when each had been fitted.
+	if (!_sceneRuntime.currentVisibleObjectIds().empty())
+	{
+		const BoundingBox& box = _viewCtrl.boundingBox();
+		return QVector3D(static_cast<float>((box.xMin() + box.xMax()) * 0.5),
+		                 static_cast<float>((box.yMin() + box.yMax()) * 0.5),
+		                 static_cast<float>((box.zMin() + box.zMax()) * 0.5));
+	}
+	return _viewCtrl.boundingSphere().getCenter();
+}
+
 float ViewportWidget::updateFloorGeometry()
 {
 	float halfObjectSize = _viewCtrl.boundingSphere().getRadius();
-	_floorCenter = _viewCtrl.boundingSphere().getCenter();
+	// The floor sits under the scene itself, not under the camera pivot: see sceneCenter().
+	_floorCenter = sceneCenter();
 
 	if (_viewCtrl.cameraUpAxisZUp())
 	{
@@ -10745,6 +10792,16 @@ void ViewportWidget::setCommonUniforms(QOpenGLShaderProgram* prog, Camera* camer
 	QVector3D camPos = camera->getRenderPosition();
 	QVector3D camDir = camera->getViewDir();
 	const QVector3D shaderLightPos = effectiveWorldLightPosition();
+	if (lightDiagnosticsEnabled() && camera == _primaryCamera)
+	{
+		// One line each time any lighting input of the primary view changes (not every frame).
+		const QString state = lightStateString();
+		if (state != _lastLightDiagState)
+		{
+			_lastLightDiagState = state;
+			qDebug().noquote() << QStringLiteral("[LightDiag] frame: ") + state;
+		}
+	}
 
 	// Deferred settings/UI updates can run outside this viewport's draw context.
 	// Reapply the stored intensities with the drawing program bound, just as we
@@ -14781,9 +14838,38 @@ void ViewportWidget::endFrameGpuTimer()
 
 void ViewportWidget::renderToShadowBuffer()
 {
+	// The shadow map is a snapshot of the scene seen from the light. Everything else (shading, the light gizmo) reads the live light
+	// position every frame, so a shadow map left over from an earlier light position or earlier scene bounds shows shadows that do
+	// not belong to the light the user sees. The position is floor-based and the floor update after a model load changes it without
+	// anyone setting the flag, so the inputs are compared here instead of relying on every caller to remember.
+	const QVector3D lightNow = effectiveWorldLightPosition();
+	const QVector3D centerNow = sceneCenter();
+	const float radiusNow = _viewCtrl.boundingSphere().getRadius();
+	const bool flaggedBeforeCheck = _renderCtrl.shadowMapNeedsInitialization();
+	if (!_renderCtrl.shadowMapNeedsInitialization())
+	{
+		const auto differs = [](const QVector3D& a, const QVector3D& b, float scale) {
+			return (a - b).length() > 1e-4f * std::max(1.0f, scale);
+		};
+		if (_shadowInputRadius < 0.0f
+			|| differs(lightNow, _shadowInputLight, lightNow.length())
+			|| differs(centerNow, _shadowInputCenter, radiusNow)
+			|| std::fabs(radiusNow - _shadowInputRadius) > 1e-4f * std::max(1.0f, radiusNow))
+			_renderCtrl.setShadowMapNeedsInitialization(true);
+	}
 	if (!_renderCtrl.shadowMapNeedsInitialization())
 		return;
 	_renderCtrl.setShadowMapNeedsInitialization(false);
+	if (lightDiagnosticsEnabled())
+		qDebug().noquote() << QStringLiteral("[LightDiag] shadow pass (%1): previous inputs light=(%2, %3, %4) radius=%5, now light=(%6, %7, %8) radius=%9")
+			.arg(flaggedBeforeCheck ? QStringLiteral("flag was set") : QStringLiteral("inputs changed"))
+			.arg(_shadowInputLight.x(), 0, 'f', 4).arg(_shadowInputLight.y(), 0, 'f', 4).arg(_shadowInputLight.z(), 0, 'f', 4)
+			.arg(static_cast<double>(_shadowInputRadius), 0, 'f', 4)
+			.arg(lightNow.x(), 0, 'f', 4).arg(lightNow.y(), 0, 'f', 4).arg(lightNow.z(), 0, 'f', 4)
+			.arg(static_cast<double>(radiusNow), 0, 'f', 4);
+	_shadowInputLight = lightNow;
+	_shadowInputCenter = centerNow;
+	_shadowInputRadius = radiusNow;
 
 	// Restore the caller's target, which can be an offscreen sheet.
 	GLint drawFramebuffer = 0;
@@ -14802,7 +14888,7 @@ void ViewportWidget::renderToShadowBuffer()
 	// 1. render depth of scene to texture (from light's perspective)
 	// --------------------------------------------------------------
 	QMatrix4x4 lightProjection, lightView;	
-	QVector3D center = _viewCtrl.boundingSphere().getCenter();
+	QVector3D center = sceneCenter();
 	float radius = _viewCtrl.boundingSphere().getRadius();
 	QVector3D lightPos = effectiveWorldLightPosition();
 
@@ -15340,13 +15426,10 @@ void ViewportWidget::loadRenderSettings()
 	const int ambientVal  = std::clamp(settings.value("ambientLightSlider",  20).toInt(), 0, 100);
 	const int diffuseVal  = std::clamp(settings.value("diffuseLightSlider",  80).toInt(), 0, 100);
 	const int specularVal = std::clamp(settings.value("specularLightSlider", 50).toInt(), 0, 100);
-	const QVector4D& dlc = _renderCtrl.defaultLightColor();
-	_ambientLight  = dlc * (ambientVal  / 100.0f);
-	_diffuseLight  = dlc * (diffuseVal  / 100.0f);
-	_specularLight = dlc * (specularVal / 100.0f);
-	_renderCtrl.fgShader()->setUniformValue("lightSource.ambient",  _ambientLight.toVector3D());
-	_renderCtrl.fgShader()->setUniformValue("lightSource.diffuse",  _diffuseLight.toVector3D());
-	_renderCtrl.fgShader()->setUniformValue("lightSource.specular", _specularLight.toVector3D());
+	_ambientIntensity  = ambientVal  / 100.0f;
+	_diffuseIntensity  = diffuseVal  / 100.0f;
+	_specularIntensity = specularVal / 100.0f;
+	syncDefaultLightColorUniforms();
 	_renderCtrl.fgShader()->release();
 
 	update();
@@ -20467,6 +20550,46 @@ std::vector<QVector3D> ViewportWidget::collectVisibleCorners() const
 			{
 				const int b = (nVerts - 1) * 3;
 				points.emplace_back(pts[b] + expOff.x(), pts[b + 1] + expOff.y(), pts[b + 2] + expOff.z());
+			}
+
+			// A strided sample depends on the order the vertices happen to be stored in (a re-imported or re-exported copy of the same
+			// model stores them differently), so on its own it frames the same geometry differently from file to file and can miss
+			// the outermost vertices altogether. For a mesh that was actually thinned out, also take the true extreme vertex along
+			// 13 fixed directions (the axes, the face diagonals and the cube diagonals; the opposite ends come from the minimum):
+			// those points do not depend on the vertex order, so the framing no longer does either.
+			if (stride > 1)
+			{
+				static const QVector3D kExtremeDirs[13] = {
+					{1, 0, 0}, {0, 1, 0}, {0, 0, 1},
+					{1, 1, 0}, {1, -1, 0}, {1, 0, 1}, {1, 0, -1}, {0, 1, 1}, {0, 1, -1},
+					{1, 1, 1}, {1, 1, -1}, {1, -1, 1}, {-1, 1, 1} };
+				float lo[13], hi[13];
+				int loIdx[13], hiIdx[13];
+				for (int k = 0; k < 13; ++k)
+				{
+					lo[k] = std::numeric_limits<float>::max();
+					hi[k] = -std::numeric_limits<float>::max();
+					loIdx[k] = hiIdx[k] = 0;
+				}
+				for (int j = 0; j < nVerts; ++j)
+				{
+					const int b = j * 3;
+					const float x = pts[b], y = pts[b + 1], z = pts[b + 2];
+					for (int k = 0; k < 13; ++k)
+					{
+						const float d = x * kExtremeDirs[k].x() + y * kExtremeDirs[k].y() + z * kExtremeDirs[k].z();
+						if (d < lo[k]) { lo[k] = d; loIdx[k] = j; }
+						if (d > hi[k]) { hi[k] = d; hiIdx[k] = j; }
+					}
+				}
+				for (int k = 0; k < 13; ++k)
+				{
+					for (const int j : { loIdx[k], hiIdx[k] })
+					{
+						const int b = j * 3;
+						points.emplace_back(pts[b] + expOff.x(), pts[b + 1] + expOff.y(), pts[b + 2] + expOff.z());
+					}
+				}
 			}
 		}
 		catch (const std::out_of_range&) {}
