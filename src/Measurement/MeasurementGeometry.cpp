@@ -1,3 +1,4 @@
+#include "PickingHelper.h"
 #include "MeasurementGeometry.h"
 
 #include <QVector2D>
@@ -22,12 +23,12 @@ constexpr float kRadToDeg = 57.29577951308232f; // 180 / pi
 // reference keeps the cross product well-conditioned.
 void orthonormalBasis(const QVector3D& normal, QVector3D& outU, QVector3D& outV)
 {
-    const QVector3D n = normal.normalized();
+    const QVector3D n = PickingHelper::normalizedExact(normal);
     const QVector3D reference = (std::abs(QVector3D::dotProduct(n, QVector3D(0.0f, 1.0f, 0.0f))) < 0.9f)
         ? QVector3D(0.0f, 1.0f, 0.0f)
         : QVector3D(1.0f, 0.0f, 0.0f);
-    outU = QVector3D::crossProduct(n, reference).normalized();
-    outV = QVector3D::crossProduct(n, outU).normalized();
+    outU = PickingHelper::normalizedExact(QVector3D::crossProduct(n, reference));
+    outV = PickingHelper::normalizedExact(QVector3D::crossProduct(n, outU));
 }
 
 // Solve the 3x3 linear system [row0;row1;row2]*x = b via Cramer's rule (same
@@ -44,8 +45,8 @@ bool solve3x3(const QVector3D& row0, const QVector3D& row1, const QVector3D& row
              + r0.z() * (r1.x() * r2.y() - r1.y() * r2.x());
     };
     const float det = det3(row0, row1, row2);
-    const float scale = std::max({ row0.length(), row1.length(), row2.length(), 1.0f });
-    if (std::abs(det) < 1.0e-9f * scale * scale * scale)
+    const float scale = std::max({ row0.length(), row1.length(), row2.length() });
+    if (!(scale > 0.0f) || std::abs(det) < 1.0e-9f * scale * scale * scale)
         return false;
 
     outX = QVector3D(det3(b, row1, row2), det3(row0, b, row2), det3(row0, row1, b)) / det;
@@ -69,8 +70,10 @@ bool solve3x3(const QVector3D& row0, const QVector3D& row1, const QVector3D& row
 QVector3D smallestEigenvectorSymmetric3x3(float mxx, float myy, float mzz, float mxy, float mxz, float myz)
 {
     const float offDiagSq = mxy * mxy + mxz * mxz + myz * myz;
+    // Relative to the matrix's own size: the entries are squared lengths, so an absolute limit made a small scene "diagonal".
+    const float traceSq = (mxx + myy + mzz) * (mxx + myy + mzz);
     float eig3;  // the smallest eigenvalue
-    if (offDiagSq < 1.0e-20f)
+    if (offDiagSq <= 1.0e-20f * traceSq)
     {
         // Already diagonal - no rotation needed, the smallest entry names
         // its own axis directly.
@@ -114,10 +117,12 @@ QVector3D smallestEigenvectorSymmetric3x3(float mxx, float myy, float mzz, float
     if (candidate.lengthSquared() > best.lengthSquared())
         best = candidate;
 
-    if (best.lengthSquared() < 1.0e-20f)
+    const double rowSize2 = std::max({ static_cast<double>(row0.lengthSquared()), static_cast<double>(row1.lengthSquared()),
+                                        static_cast<double>(row2.lengthSquared()) });
+    if (static_cast<double>(best.lengthSquared()) <= 1.0e-20 * rowSize2 * rowSize2)
         return QVector3D(0.0f, 0.0f, 1.0f);  // degenerate (coincident points) - arbitrary axis; the caller's Kasa singularity check rejects this input anyway
 
-    return best.normalized();
+    return PickingHelper::normalizedExact(best);
 }
 }
 
@@ -135,7 +140,9 @@ bool circumcircle3Point(const QVector3D& a, const QVector3D& b, const QVector3D&
 
     // Near-zero cross product means the 3 points are (nearly) collinear -
     // no unique circle.
-    if (abXacLenSq < 1.0e-9f)
+    // Relative to the edges' lengths (a sine, unit-free): an absolute 1e-9 on the squared area called every triangle of a small
+    // scene collinear.
+    if (static_cast<double>(abXacLenSq) <= 1.0e-9 * static_cast<double>(ab.lengthSquared()) * static_cast<double>(ac.lengthSquared()))
         return false;
 
     const QVector3D t =
@@ -145,7 +152,7 @@ bool circumcircle3Point(const QVector3D& a, const QVector3D& b, const QVector3D&
 
     outCenter = a + t;
     outRadius = t.length();
-    outNormal = abXac.normalized();
+    outNormal = PickingHelper::normalizedExact(abXac);
     return true;
 }
 
@@ -155,10 +162,10 @@ bool circleFromCenterAndTwoPoints(const QVector3D& center, const QVector3D& p1, 
     const QVector3D v1 = p1 - center;
     const QVector3D v2 = p2 - center;
     const QVector3D cross = QVector3D::crossProduct(v1, v2);
-    if (cross.lengthSquared() < 1.0e-9f)
-        return false;  // center/p1/p2 collinear - no well-defined plane
+    if (static_cast<double>(cross.lengthSquared()) <= 1.0e-9 * static_cast<double>(v1.lengthSquared()) * static_cast<double>(v2.lengthSquared()))
+        return false;  // center/p1/p2 collinear - no well-defined plane (a sine, so unit-free)
 
-    outNormal = cross.normalized();
+    outNormal = PickingHelper::normalizedExact(cross);
     outRadius = (v1.length() + v2.length()) * 0.5f;
     return true;
 }
@@ -186,8 +193,8 @@ FaceToFaceResult compareFaces(const QVector3D& p1, const QVector3D& n1,
 {
     FaceToFaceResult result;
 
-    const QVector3D n1n = n1.normalized();
-    const QVector3D n2n = n2.normalized();
+    const QVector3D n1n = PickingHelper::normalizedExact(n1);
+    const QVector3D n2n = PickingHelper::normalizedExact(n2);
     // abs() before acos: two planes are equally "parallel" whether their
     // picked normals point the same way or opposite ways - only the planes'
     // relative orientation matters, not which side each triangle winds to.
@@ -209,12 +216,12 @@ FaceToFaceResult compareFaces(const QVector3D& p1, const QVector3D& n1,
 
 float pointToPlaneDistance(const QVector3D& point, const QVector3D& planePoint, const QVector3D& planeNormal)
 {
-    return std::abs(QVector3D::dotProduct(point - planePoint, planeNormal.normalized()));
+    return std::abs(QVector3D::dotProduct(point - planePoint, PickingHelper::normalizedExact(planeNormal)));
 }
 
 QVector3D closestPointOnLine(const QVector3D& point, const QVector3D& linePoint, const QVector3D& lineDir)
 {
-    const QVector3D dirN = lineDir.normalized();
+    const QVector3D dirN = PickingHelper::normalizedExact(lineDir);
     return linePoint + dirN * QVector3D::dotProduct(point - linePoint, dirN);
 }
 
@@ -228,8 +235,8 @@ EdgeToEdgeResult compareLines(const QVector3D& p1, const QVector3D& d1,
 {
     EdgeToEdgeResult result;
 
-    const QVector3D d1n = d1.normalized();
-    const QVector3D d2n = d2.normalized();
+    const QVector3D d1n = PickingHelper::normalizedExact(d1);
+    const QVector3D d2n = PickingHelper::normalizedExact(d2);
     // abs() before acos: two edges are equally "parallel" whether their
     // picked directions point the same way or opposite ways - only the
     // lines' relative orientation matters, same reasoning as compareFaces().
@@ -254,8 +261,8 @@ EdgeToFaceResult compareEdgeToFace(const QVector3D& edgePoint, const QVector3D& 
 {
     EdgeToFaceResult result;
 
-    const QVector3D dN = edgeDir.normalized();
-    const QVector3D nN = faceNormal.normalized();
+    const QVector3D dN = PickingHelper::normalizedExact(edgeDir);
+    const QVector3D nN = PickingHelper::normalizedExact(faceNormal);
     // dot = cos(angle between the edge direction and the face NORMAL).
     // The angle between the edge and the face PLANE is the complement of
     // that: 90 - acos(dot) degrees, which is the same as asin(dot) degrees
@@ -429,8 +436,8 @@ ConcentricityResult compareCircles(const QVector3D& center1, const QVector3D& ax
     ConcentricityResult result;
     result.centerOffset = (center2 - center1).length();
 
-    const QVector3D a1 = axis1.normalized();
-    const QVector3D a2 = axis2.normalized();
+    const QVector3D a1 = PickingHelper::normalizedExact(axis1);
+    const QVector3D a2 = PickingHelper::normalizedExact(axis2);
     // abs() before acos: an axis direction is arbitrary in sign (nothing
     // about a circular edge picks which way its axis "points"), same
     // reasoning as compareFaces()/compareLines() treating a flipped
@@ -498,8 +505,8 @@ QVector3D closestPointOnTriangle(const QVector3D& point,
 
 float angleBetweenRays(const QVector3D& vertex, const QVector3D& p1, const QVector3D& p2)
 {
-    const QVector3D v1 = (p1 - vertex).normalized();
-    const QVector3D v2 = (p2 - vertex).normalized();
+    const QVector3D v1 = PickingHelper::normalizedExact((p1 - vertex));
+    const QVector3D v2 = PickingHelper::normalizedExact((p2 - vertex));
     // NOT abs()'d, unlike compareFaces()/compareLines()/compareCircles() -
     // see this function's doc comment for why the sign matters here.
     const float dot = std::clamp(QVector3D::dotProduct(v1, v2), -1.0f, 1.0f);
