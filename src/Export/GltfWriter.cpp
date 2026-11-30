@@ -3,6 +3,7 @@
 #include "ExportSession.h"
 #include "GltfBinaryBuffer.h"
 #include "GltfMaterialWriter.h"
+#include "GltfAnimationData.h"
 #include "GltfCameraData.h"
 #include "GltfTextureStore.h"
 #include "GltfVariantData.h"
@@ -188,6 +189,7 @@ private:
     int addAnimationAccessor(const std::vector<float>& values, std::size_t count, const char* type, bool withBounds);
     void finishSkins();
     void addAnimations();
+    void addPointerAnimations();
     bool primitiveFor(unsigned int meshIndex, QJsonObject& out);
     int meshFor(const aiNode* node);
     int addNode(const aiNode* node, double scale = 1.0);
@@ -763,6 +765,261 @@ void GltfBuilder::addAnimations()
         out.insert(QStringLiteral("samplers"), samplers);
         out.insert(QStringLiteral("channels"), channels);
         _animationsJson.append(out);
+    }
+}
+
+namespace
+{
+// The path, inside a glTF material, of the texture info a texture-transform pointer animation targets.
+QString textureSlotPath(GltfAnimationTextureTarget target)
+{
+    switch (target)
+    {
+    case GltfAnimationTextureTarget::Albedo: return QStringLiteral("pbrMetallicRoughness/baseColorTexture");
+    case GltfAnimationTextureTarget::MetallicRoughness: return QStringLiteral("pbrMetallicRoughness/metallicRoughnessTexture");
+    case GltfAnimationTextureTarget::Normal: return QStringLiteral("normalTexture");
+    case GltfAnimationTextureTarget::Occlusion: return QStringLiteral("occlusionTexture");
+    case GltfAnimationTextureTarget::Emissive: return QStringLiteral("emissiveTexture");
+    case GltfAnimationTextureTarget::Transmission: return QStringLiteral("extensions/KHR_materials_transmission/transmissionTexture");
+    case GltfAnimationTextureTarget::Thickness: return QStringLiteral("extensions/KHR_materials_volume/thicknessTexture");
+    case GltfAnimationTextureTarget::SheenColor: return QStringLiteral("extensions/KHR_materials_sheen/sheenColorTexture");
+    case GltfAnimationTextureTarget::SheenRoughness: return QStringLiteral("extensions/KHR_materials_sheen/sheenRoughnessTexture");
+    case GltfAnimationTextureTarget::Clearcoat: return QStringLiteral("extensions/KHR_materials_clearcoat/clearcoatTexture");
+    case GltfAnimationTextureTarget::ClearcoatRoughness: return QStringLiteral("extensions/KHR_materials_clearcoat/clearcoatRoughnessTexture");
+    case GltfAnimationTextureTarget::ClearcoatNormal: return QStringLiteral("extensions/KHR_materials_clearcoat/clearcoatNormalTexture");
+    case GltfAnimationTextureTarget::Iridescence: return QStringLiteral("extensions/KHR_materials_iridescence/iridescenceTexture");
+    case GltfAnimationTextureTarget::IridescenceThickness: return QStringLiteral("extensions/KHR_materials_iridescence/iridescenceThicknessTexture");
+    case GltfAnimationTextureTarget::SpecularFactor: return QStringLiteral("extensions/KHR_materials_specular/specularTexture");
+    case GltfAnimationTextureTarget::SpecularColor: return QStringLiteral("extensions/KHR_materials_specular/specularColorTexture");
+    case GltfAnimationTextureTarget::Anisotropy: return QStringLiteral("extensions/KHR_materials_anisotropy/anisotropyTexture");
+    case GltfAnimationTextureTarget::DiffuseTransmission: return QStringLiteral("extensions/KHR_materials_diffuse_transmission/diffuseTransmissionTexture");
+    case GltfAnimationTextureTarget::DiffuseTransmissionColor: return QStringLiteral("extensions/KHR_materials_diffuse_transmission/diffuseTransmissionColorTexture");
+    case GltfAnimationTextureTarget::Diffuse: return QStringLiteral("extensions/KHR_materials_pbrSpecularGlossiness/diffuseTexture");
+    case GltfAnimationTextureTarget::SpecularGlossiness: return QStringLiteral("extensions/KHR_materials_pbrSpecularGlossiness/specularGlossinessTexture");
+    default: return QString();
+    }
+}
+
+// Makes sure the texture info at `path` (segments of the material object) carries a KHR_texture_transform object, which an animation of
+// its offset, scale or rotation needs to exist. Returns false when the material has no texture there.
+bool ensureTextureTransform(QJsonObject& object, const QStringList& path, int depth)
+{
+    if (depth == path.size())
+    {
+        if (!object.contains(QStringLiteral("index")))
+            return false;
+        QJsonObject extensions = object.value(QStringLiteral("extensions")).toObject();
+        if (!extensions.contains(QStringLiteral("KHR_texture_transform")))
+            extensions.insert(QStringLiteral("KHR_texture_transform"), QJsonObject());
+        object.insert(QStringLiteral("extensions"), extensions);
+        return true;
+    }
+    const QString key = path[depth];
+    if (!object.contains(key))
+        return false;
+    QJsonObject child = object.value(key).toObject();
+    if (!ensureTextureTransform(child, path, depth + 1))
+        return false;
+    object.insert(key, child);
+    return true;
+}
+}
+
+// KHR_animation_pointer channels (texture transform of a material's texture, a base colour) and KHR_node_visibility, from the animation
+// data of the loaded files. A pointer channel belongs to a clip: it joins the animation of that name written before, or becomes one.
+void GltfBuilder::addPointerAnimations()
+{
+    if (!_settings || _settings->animationDataList.isEmpty())
+        return;
+
+    for (const GltfAnimationData& data : _settings->animationDataList)
+    {
+        // Default visibility of the nodes the file hides (and of every node a visibility animation switches).
+        QSet<QString> animatedNodes;
+        for (const GltfAnimationClip& clip : data.clips)
+            for (const GltfAnimationChannel& channel : clip.channels)
+                if (channel.targetPath == GltfAnimationTargetPath::Pointer && channel.pointerProperty == GltfAnimationPointerProperty::Visibility)
+                    animatedNodes.insert(channel.targetNodeName);
+        for (const GltfAnimationNodeVisibilityState& state : data.nodeVisibilityStates)
+        {
+            if (state.defaultVisible && !animatedNodes.contains(state.nodeName))
+                continue;
+            const auto found = _nodeIndexByAiName.constFind(state.nodeName);
+            if (found == _nodeIndexByAiName.constEnd())
+                continue;
+            QJsonObject& node = _nodes[static_cast<std::size_t>(found.value())];
+            QJsonObject extensions = node.value(QStringLiteral("extensions")).toObject();
+            extensions.insert(QStringLiteral("KHR_node_visibility"), QJsonObject{ { QStringLiteral("visible"), state.defaultVisible } });
+            node.insert(QStringLiteral("extensions"), extensions);
+            _extensionsUsed.insert(QStringLiteral("KHR_node_visibility"));
+        }
+
+        for (const GltfAnimationClip& clip : data.clips)
+        {
+            if (!clip.hasPointerAnimations)
+                continue;
+
+            int animationIndex = -1;
+            for (int i = 0; i < _animationsJson.size(); ++i)
+                if (_animationsJson[i].toObject().value(QStringLiteral("name")).toString() == clip.name)
+                    animationIndex = i;
+            QJsonObject animation;
+            if (animationIndex >= 0)
+                animation = _animationsJson[animationIndex].toObject();
+            else if (!clip.name.isEmpty())
+                animation.insert(QStringLiteral("name"), clip.name);
+            QJsonArray samplers = animation.value(QStringLiteral("samplers")).toArray();
+            QJsonArray channels = animation.value(QStringLiteral("channels")).toArray();
+            const int channelsBefore = channels.size();
+
+            for (const GltfAnimationChannel& channel : clip.channels)
+            {
+                if (channel.targetPath != GltfAnimationTargetPath::Pointer)
+                    continue;
+
+                QString pointer;
+                std::vector<float> times, values;
+                const char* type = "SCALAR";
+                bool step = false;
+                bool booleans = false;
+
+                const auto materialPointer = [&](const QString& tail, const QString& slot) -> bool {
+                    const auto material = _materialByIndex.find(static_cast<unsigned int>(channel.targetMaterialIndex));
+                    if (channel.targetMaterialIndex < 0 || material == _materialByIndex.end() || material->second < 0)
+                    {
+                        _session.warn(QStringLiteral("animation \"%1\": the material of a pointer channel is not in the file; the channel was left out").arg(clip.name));
+                        return false;
+                    }
+                    QJsonObject materialJson = _materialsJson[material->second].toObject();
+                    if (!slot.isEmpty())
+                    {
+                        if (!ensureTextureTransform(materialJson, slot.split(QLatin1Char('/')), 0))
+                        {
+                            _session.warn(QStringLiteral("animation \"%1\": material %2 has no texture at \"%3\"; the channel was left out").arg(clip.name).arg(material->second).arg(slot));
+                            return false;
+                        }
+                        _extensionsUsed.insert(QStringLiteral("KHR_texture_transform"));
+                    }
+                    else
+                    {
+                        QJsonObject pbr = materialJson.value(QStringLiteral("pbrMetallicRoughness")).toObject();
+                        if (!pbr.contains(QStringLiteral("baseColorFactor")))
+                            pbr.insert(QStringLiteral("baseColorFactor"), QJsonArray{ 1.0, 1.0, 1.0, 1.0 });
+                        materialJson.insert(QStringLiteral("pbrMetallicRoughness"), pbr);
+                    }
+                    _materialsJson[material->second] = materialJson;
+                    pointer = QStringLiteral("/materials/%1/%2%3").arg(material->second).arg(slot.isEmpty() ? QString() : slot + QStringLiteral("/")).arg(tail);
+                    return true;
+                };
+
+                switch (channel.pointerProperty)
+                {
+                case GltfAnimationPointerProperty::Visibility:
+                {
+                    const auto found = _nodeIndexByAiName.constFind(channel.targetNodeName);
+                    if (found == _nodeIndexByAiName.constEnd())
+                    {
+                        _session.warn(QStringLiteral("animation \"%1\": the node \"%2\" of a visibility channel is not in the file; the channel was left out").arg(clip.name, channel.targetNodeName));
+                        continue;
+                    }
+                    pointer = QStringLiteral("/nodes/%1/extensions/KHR_node_visibility/visible").arg(found.value());
+                    for (const GltfAnimationBoolKey& key : channel.boolKeys)
+                    {
+                        times.push_back(static_cast<float>(key.timeSeconds));
+                        values.push_back(key.value ? 1.0f : 0.0f);
+                    }
+                    step = true;
+                    booleans = true;
+                    break;
+                }
+                case GltfAnimationPointerProperty::Offset:
+                case GltfAnimationPointerProperty::Scale:
+                {
+                    const QString slot = textureSlotPath(channel.textureTarget);
+                    if (slot.isEmpty() || !materialPointer(QStringLiteral("extensions/KHR_texture_transform/%1").arg(
+                            channel.pointerProperty == GltfAnimationPointerProperty::Offset ? QStringLiteral("offset") : QStringLiteral("scale")), slot))
+                        continue;
+                    for (const GltfAnimationVec2Key& key : channel.vec2Keys)
+                    {
+                        times.push_back(static_cast<float>(key.timeSeconds));
+                        values.push_back(key.value.x());
+                        values.push_back(key.value.y());
+                    }
+                    type = "VEC2";
+                    break;
+                }
+                case GltfAnimationPointerProperty::Rotation:
+                {
+                    const QString slot = textureSlotPath(channel.textureTarget);
+                    if (slot.isEmpty() || !materialPointer(QStringLiteral("extensions/KHR_texture_transform/rotation"), slot))
+                        continue;
+                    for (const GltfAnimationFloatKey& key : channel.floatKeys)
+                    {
+                        times.push_back(static_cast<float>(key.timeSeconds));
+                        values.push_back(key.value);
+                    }
+                    break;
+                }
+                case GltfAnimationPointerProperty::BaseColorFactor:
+                {
+                    if (!materialPointer(QStringLiteral("baseColorFactor"), QString()))
+                        continue;
+                    pointer = pointer.replace(QStringLiteral("/baseColorFactor"), QStringLiteral("/pbrMetallicRoughness/baseColorFactor"));
+                    for (const GltfAnimationVec4Key& key : channel.vec4Keys)
+                    {
+                        times.push_back(static_cast<float>(key.timeSeconds));
+                        values.push_back(key.value.x());
+                        values.push_back(key.value.y());
+                        values.push_back(key.value.z());
+                        values.push_back(key.value.w());
+                    }
+                    type = "VEC4";
+                    break;
+                }
+                default:
+                    continue;
+                }
+                if (times.empty() || pointer.isEmpty())
+                    continue;
+
+                QJsonObject sampler;
+                sampler.insert(QStringLiteral("input"), num(addAnimationAccessor(times, times.size(), "SCALAR", true)));
+                if (booleans)
+                {
+                    // KHR_animation_pointer stores a boolean as an unsigned byte.
+                    std::vector<std::uint8_t> bytes;
+                    for (const float v : values)
+                        bytes.push_back(v != 0.0f ? 1 : 0);
+                    const int view = addBufferView(_bin.append(bytes.data(), bytes.size()), bytes.size(), 0);
+                    sampler.insert(QStringLiteral("output"), num(addAccessor(view, 5121, bytes.size(), "SCALAR", nullptr, nullptr)));
+                }
+                else
+                {
+                    sampler.insert(QStringLiteral("output"), num(addAnimationAccessor(values, times.size(), type, false)));
+                }
+                if (step)
+                    sampler.insert(QStringLiteral("interpolation"), QStringLiteral("STEP"));
+                samplers.append(sampler);
+
+                QJsonObject target;
+                target.insert(QStringLiteral("path"), QStringLiteral("pointer"));
+                target.insert(QStringLiteral("extensions"), QJsonObject{ { QStringLiteral("KHR_animation_pointer"), QJsonObject{ { QStringLiteral("pointer"), pointer } } } });
+                QJsonObject out;
+                out.insert(QStringLiteral("sampler"), num(samplers.size() - 1));
+                out.insert(QStringLiteral("target"), target);
+                channels.append(out);
+                _extensionsUsed.insert(QStringLiteral("KHR_animation_pointer"));
+            }
+
+            if (channels.size() == channelsBefore)
+                continue;
+            animation.insert(QStringLiteral("samplers"), samplers);
+            animation.insert(QStringLiteral("channels"), channels);
+            if (animationIndex >= 0)
+                _animationsJson[animationIndex] = animation;
+            else
+                _animationsJson.append(animation);
+        }
     }
 }
 
@@ -1351,6 +1608,7 @@ void GltfBuilder::build()
 
     finishSkins();
     addAnimations();
+    addPointerAnimations();
     addLights();
     addCameras();
 }
