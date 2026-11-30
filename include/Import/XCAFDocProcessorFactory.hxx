@@ -14,7 +14,8 @@
 class XCAFDocProcessorFactory
 {
 public:
-    static std::unique_ptr<IXCAFDocProcessor> createProcessor(const std::string& extension);
+    // The processor works through `converter` (the loader's own); the converter has to outlive it.
+    static std::unique_ptr<IXCAFDocProcessor> createProcessor(const std::string& extension, BRepToAssimpConverter& converter);
 
 private:
     static std::string toLowerCase(const std::string& str);

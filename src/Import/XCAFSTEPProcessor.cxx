@@ -134,7 +134,7 @@ static void tagRootProductId(const Handle(TDocStd_Document)& doc, const std::str
 // This completely bypasses XCAFDoc_ColorTool, which relies on FindShape()
 // internally and silently fails for face sub-shapes in OCCT 7.x.
 // ---------------------------------------------------------------------------
-static void buildStepColorMap(const STEPCAFControl_Reader& cafReader)
+static void buildStepColorMap(BRepToAssimpConverter& converter, const STEPCAFControl_Reader& cafReader)
 {
 	// Access the underlying STEPControl_Reader to reach the model and work session
 	const STEPControl_Reader& reader = cafReader.Reader();
@@ -254,7 +254,7 @@ static void buildStepColorMap(const STEPCAFControl_Reader& cafReader)
 		}
 	}
 
-	BRepToAssimpConverter::setStepColorMap(colorMap);
+	converter.setStepColorMap(colorMap);
 }
 
 aiScene* XCAFSTEPProcessor::processFile(const std::string& path)
@@ -486,7 +486,7 @@ void XCAFSTEPProcessor::readSTEPFile(const std::string & filename, Handle(TDocSt
 	// (and its transfer process) is still in scope.  Must happen after Transfer()
 	// so all geometry shapes are registered in the TransientProcess.
 	ImportDiagnostics::checkpoint("step.transfer-end");
-	buildStepColorMap(reader);
+	buildStepColorMap(myConverter, reader);
 	ImportDiagnostics::checkpoint("step.colour-map-end");
 	tagRootProductId(doc, stepRootProductId(reader));
 

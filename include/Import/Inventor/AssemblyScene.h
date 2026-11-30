@@ -9,9 +9,14 @@
 #include <functional>
 #include <memory>
 
+class BRepToAssimpConverter;
+
 namespace Inventor {
 
 struct AssemblySceneOptions {
+    // The converter that keeps the edge and face tables of the meshes made (the loader's own, so it can read them back). When null the
+    // import uses one of its own and the tables go with it.
+    BRepToAssimpConverter* converter = nullptr;
     // Strict: a component that cannot be found or loaded fails the whole import. Otherwise it is shown in the model tree as
     // an item that carries the reason, and the rest of the assembly loads.
     bool strict = false;

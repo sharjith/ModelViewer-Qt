@@ -149,36 +149,36 @@ public:
 
 	// Returns precomputed B-Rep edge data for the given aiMesh*, or nullptr if
 	// this mesh was not produced by BRepToAssimpConverter (e.g. OBJ/glTF).
-	static const OccEdgeData* getPrecomputedEdges(const aiMesh* mesh);
+	const OccEdgeData* getPrecomputedEdges(const aiMesh* mesh) const;
 
 	// Registers exporter-supplied edges (e.g. 3DXML) for a mesh so the loader treats them like
 	// B-Rep edges. Same frame and layout as the OCC path; circles stay empty (no analytic data).
-	static void registerPrecomputedEdges(const aiMesh* mesh, OccEdgeSegments segments, OccEdgeBoundaries bounds);
+	void registerPrecomputedEdges(const aiMesh* mesh, OccEdgeSegments segments, OccEdgeBoundaries bounds);
 
 	// Returns precomputed B-Rep per-face axis data for the given aiMesh*, or
 	// nullptr if this mesh has none (OBJ/glTF, or no cylindrical/conical
 	// faces at all).
-	static const OccFaceData* getPrecomputedFaces(const aiMesh* mesh);
+	const OccFaceData* getPrecomputedFaces(const aiMesh* mesh) const;
 
-	// Clears the edge segment cache.  Called from clearColorCache() before each load.
-	static void clearEdgeCache();
+	// Clears the edge and face tables.  Called from clearColorCache() before each load.
+	void clearEdgeCache();
 
 	// Several triangle meshes of ONE part (a solid and a sheet body, say) become one mesh, as a lightweight format keeps a part: surfaces of
 	// separate meshes that lie on each other fight over the depth, a single mesh does not. The edge and face tables of the parts (keyed by mesh
 	// address) are merged onto the new mesh with their index offsets and the parts' entries are dropped. Returns null and leaves `parts` untouched
 	// when the parts cannot be joined (not plain triangle meshes); on success `parts` is emptied.
-	static std::unique_ptr<aiMesh> mergeConvertedMeshes(std::vector<std::unique_ptr<aiMesh>>& parts);
+	std::unique_ptr<aiMesh> mergeConvertedMeshes(std::vector<std::unique_ptr<aiMesh>>& parts);
 
 	// When on, small gaps between the tessellations of the faces of a solid (hairline cracks, a face that failed to mesh) are closed
 	// on the mesh with triangles that reuse the existing vertices. Off by default; the Parasolid importer turns it on.
-	static void setFillMeshGaps(bool enabled);
+	void setFillMeshGaps(bool enabled);
 
-	static aiScene* convert(const std::vector<ShapeWithNameAndTrsf>& shapeTuples, bool copyTriangulation = false,
+	aiScene* convert(const std::vector<ShapeWithNameAndTrsf>& shapeTuples, bool copyTriangulation = false,
 							const std::vector<float>* opacities = nullptr, // opacities: one per tuple (1 = opaque), optional
 							int progressFromPercent = 0, int progressToPercent = 100, // the part of the progress bar this call fills
 							bool reportProgress = true); // false: the caller owns the bar (a JT part converted inside the JT read must not reset it)
-	static aiScene* convert(const TopoDS_Shape& shape, const Quantity_Color& color, int& index, const std::string& name = "");
-	static aiScene* convert(
+	aiScene* convert(const TopoDS_Shape& shape, const Quantity_Color& color, int& index, const std::string& name = "");
+	aiScene* convert(
 		const TopoDS_Shape& shape,
 		const Handle(XCAFDoc_ColorTool)& colorTool,
 		const Handle(XCAFDoc_ShapeTool)& shapeTool,
@@ -189,28 +189,28 @@ public:
 
 	static aiNode* cloneNodeDeep(const aiNode* src);
 
-	// Clears all per-document colour caches (s_stepColorMap).
-	// Called by XCAFDocProcessor::initializeDocumentProcessing() before each new file load.
-	static void clearColorCache();
+	// Clears everything kept from the previous file (colour maps, edge and face tables).
+	// Called by the loader before each new file load.
+	void clearColorCache();
 
 	// A converted part (sub-scene) copied together with the per-mesh OCC edge and face tables, which are keyed by mesh address, so
 	// a definition converted once can serve every instance of it. discardConverted() deletes a copy kept as a master and drops
 	// its table entries (their keys are addresses that would otherwise be reused).
-	static aiScene* cloneConverted(const aiScene* source);
-	static void discardConverted(aiScene* master);
+	aiScene* cloneConverted(const aiScene* source);
+	void discardConverted(aiScene* master);
 	// Names the meshes and root node of a converted part from its definition and instance labels (what convert() always did).
 	static void nameConvertedScene(aiScene* scene, const TDF_Label& defLabel, const TDF_Label& instanceLabel, const std::string& name);
 	// True when part colours come from the STEP colour map, i.e. do not depend on the instance label.
-	static bool stepColourMapActive() { return !s_stepColorMap.empty(); }
+	bool stepColourMapActive() const { return !_stepColorMap.empty(); }
 
 	// Stores the STEP-entity colour map built by XCAFSTEPProcessor::buildStepColorMap().
 	// Must be called after reader.Transfer() and before any convert() call.
-	static void setStepColorMap(const StepColorMap& map);
+	void setStepColorMap(const StepColorMap& map);
 
 	// Per-face colours for the tuple overload of convert(): a body whose faces appear in this map becomes one mesh with those
 	// colours as vertex colours (faces not in the map take the tuple's colour). Used for parts that save one colour per face
 	// across several bodies (Inventor). Empty by default and cleared with the other per-document caches.
-	static void setFaceColourOverrides(StepColorMap map);
+	void setFaceColourOverrides(StepColorMap map);
 
 	// Returns the deflection fraction (0.0–1.0) to use for STEP tessellation.
 	// Reads the "linearDeflectionSpinBox" QSettings key written by SettingsDialog.
@@ -232,20 +232,27 @@ public:
 
 private:
 
-	// Per-document STEP colour map: populated from raw STEP StyledItem entities,
-	// bypassing the broken XCAFDoc_ColorTool::SetColor(TopoDS_Shape) → FindShape() path.
-	static StepColorMap s_stepColorMap;
+	// What one load of a file keeps between its conversions. A converter belongs to one loader (nothing here is shared between loads or
+	// documents); clearColorCache() starts a new load on the same converter.
+
+	// STEP colour map: populated from raw STEP StyledItem entities,
+	// bypassing the broken XCAFDoc_ColorTool::SetColor(TopoDS_Shape) -> FindShape() path.
+	StepColorMap _stepColorMap;
 
 	// Face colours for the tuple overload of convert() (see setFaceColourOverrides).
-	static StepColorMap s_faceColourOverrides;
+	StepColorMap _faceColourOverrides;
 
-	// Per-document B-Rep edge data keyed by the aiMesh* they belong to.
-	// Cleared by clearEdgeCache() (called via clearColorCache()) before each load.
-	static std::unordered_map<const aiMesh*, OccEdgeData> s_occEdges;
+	// B-Rep edge data keyed by the aiMesh* they belong to.
+	std::unordered_map<const aiMesh*, OccEdgeData> _occEdges;
 
-	// Per-document B-Rep per-face axis data keyed by the aiMesh* they
-	// belong to. Also cleared by clearEdgeCache().
-	static std::unordered_map<const aiMesh*, OccFaceData> s_occFaces;
+	// B-Rep per-face axis data keyed by the aiMesh* they belong to.
+	std::unordered_map<const aiMesh*, OccFaceData> _occFaces;
+
+	// Face colours found under a definition label by the XCAF sub-label scan, by label entry.
+	std::unordered_map<std::string, std::unordered_map<TopoDS_Shape, Quantity_Color, ShapeHasher, ShapeEqual>> _definitionFaceColours;
+
+	// See setFillMeshGaps().
+	bool _fillMeshGaps = false;
 
 	// Tessellates all unique non-degenerate edges in faceGroup and returns them
 	// as a flat segment list plus per-topological-edge boundary table.
@@ -256,10 +263,10 @@ private:
 
 	// faceColors (optional): one colour per face of faceGroup, in faceGroup order - stored as the mesh's vertex colours,
 	// so one mesh can carry a part's per-face colours.
-	static aiMesh* convertFaceGroupToMesh(const TopTools_IndexedMapOfShape& faceGroup, int meshIndex, bool enableStatistics = false,
+	aiMesh* convertFaceGroupToMesh(const TopTools_IndexedMapOfShape& faceGroup, int meshIndex, bool enableStatistics = false,
 		const std::vector<aiColor4D>* faceColors = nullptr);
 
-	static std::vector<aiMesh*> convertFaceGroupToMeshesWithCache(
+	std::vector<aiMesh*> convertFaceGroupToMeshesWithCache(
 		const TopTools_IndexedMapOfShape& faceGroup,
 		const TopoDS_Shape& colorContextShape,
 		int& meshIndex,
