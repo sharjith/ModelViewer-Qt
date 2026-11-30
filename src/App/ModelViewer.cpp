@@ -6641,7 +6641,7 @@ void ModelViewer::exportModelDialog()
 	QString ownWriterError;
 	if (const IModelWriter* ownWriter = ExportFormatRegistry::ownWriterFor(exportFormatId))
 	{
-		// A format we write ourselves (opt-in while the glTF writer is built: MODELVIEWER_OWN_GLTF_EXPORT=1).
+		// A format we write ourselves (glTF and GLB).
 		ExportRequest request;
 		request.scene = copyScene;
 		request.meshes = &triMeshes;

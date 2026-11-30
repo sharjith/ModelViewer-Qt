@@ -9,12 +9,6 @@ class IModelWriter;
 class ExportFormatRegistry
 {
 public:
-    // The own writer for a format id, or nullptr when Assimp writes that format.
-    //
-    // While the glTF writer is being built (stages 2a-2e of research/export/EXPORTERS_PLAN.md) it is opt-in: set the
-    // environment variable MODELVIEWER_OWN_GLTF_EXPORT=1 to route "glb2" and "gltf2" to it. When the writer reaches parity
-    // (stage 2f) it becomes the default and this switch goes away together with the legacy path.
+    // The own writer for a format id ("glb2" and "gltf2": GltfWriter), or nullptr when Assimp writes that format.
     static const IModelWriter* ownWriterFor(const QString& formatId);
-
-    static bool ownGltfExportEnabled();
 };
