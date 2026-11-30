@@ -181,6 +181,7 @@ private:
     QJsonArray _imagesJson;
     std::unordered_map<unsigned int, int> _materialByIndex;        // aiMesh::mMaterialIndex -> glTF material (-1: none)
     std::unordered_map<unsigned int, unsigned int> _uvMaskByMaterial;
+    std::unordered_map<unsigned int, bool> _tangentsByMaterial;     // aiMesh::mMaterialIndex -> the material reads a tangent space
     QJsonArray _bufferViews;
     QJsonArray _accessors;
     std::vector<QJsonObject> _meshes;
@@ -228,6 +229,7 @@ int GltfBuilder::materialFor(unsigned int meshIndex, unsigned int* uvMask)
     }
     const Material material = source->getMaterial();
     _uvMaskByMaterial[key] = GltfMaterialWriter::usedUvChannels(material);
+    _tangentsByMaterial[key] = GltfMaterialWriter::needsTangents(material);
     *uvMask = _uvMaskByMaterial[key];
 
     QString fallbackName;
@@ -459,6 +461,32 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
     // The material first: it says which texture-coordinate sets are really read.
     unsigned int uvMask = 0;
     const int materialIndex = materialFor(meshIndex, &uvMask);
+
+    // TANGENT (VEC4: tangent and handedness) for a primitive whose material reads a tangent space. The tangents are the ones the viewer
+    // holds (the file's own, or the ones it computed). The scene keeps V flipped like the V of TEXCOORD, so its bitangent already
+    // points the way glTF's does and the handedness is the sign of (normal x tangent) . bitangent.
+    if (hasNormals && mesh->mTangents && mesh->mBitangents && materialIndex >= 0)
+    {
+        const auto wanted = _tangentsByMaterial.find(mesh->mMaterialIndex);
+        if (wanted != _tangentsByMaterial.end() && wanted->second)
+        {
+            bool anyTangent = false;
+            std::vector<float> tangents(n * 4);
+            for (std::size_t i = 0; i < n; ++i)
+            {
+                const aiVector3D& t = mesh->mTangents[i];
+                const aiVector3D& nrm = mesh->mNormals[i];
+                const aiVector3D& b = mesh->mBitangents[i];
+                anyTangent = anyTangent || t.x != 0.0f || t.y != 0.0f || t.z != 0.0f;
+                tangents[i * 4 + 0] = t.x;
+                tangents[i * 4 + 1] = t.y;
+                tangents[i * 4 + 2] = t.z;
+                tangents[i * 4 + 3] = ((nrm ^ t) * b) < 0.0f ? -1.0f : 1.0f;
+            }
+            if (anyTangent)
+                attributes.insert(QStringLiteral("TANGENT"), num(addFloatAttribute(tangents, n, 4, "VEC4", false)));
+        }
+    }
 
     // TEXCOORD_n. The scene keeps V with the origin at the bottom (OpenGL style, V' = 1 - V of the file); glTF's origin is the
     // top-left, so V is flipped back on the way out (the Assimp writer this replaces did the same). The scene builder always

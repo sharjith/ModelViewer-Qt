@@ -208,7 +208,239 @@ unsigned int GltfMaterialWriter::usedUvChannels(const Material& material)
     add(material.texture(Material::TextureType::Normal));
     add(material.texture(Material::TextureType::AmbientOcclusion));
     add(material.texture(Material::TextureType::Emissive));
+    for (const Material::TextureType type : {
+             Material::TextureType::Transmission, Material::TextureType::SheenColor, Material::TextureType::SheenRoughness,
+             Material::TextureType::ClearcoatColor, Material::TextureType::ClearcoatRoughness, Material::TextureType::ClearcoatNormal,
+             Material::TextureType::Iridescence, Material::TextureType::IridescenceThickness, Material::TextureType::SpecularFactor,
+             Material::TextureType::SpecularColor, Material::TextureType::Anisotropy, Material::TextureType::DiffuseTransmission,
+             Material::TextureType::DiffuseTransmissionColor, Material::TextureType::Thickness, Material::TextureType::Diffuse,
+             Material::TextureType::SpecularGlossiness })
+        add(material.texture(type));
     return mask;
+}
+
+bool GltfMaterialWriter::needsTangents(const Material& material)
+{
+    return hasTexture(material.texture(Material::TextureType::Normal))
+        || hasTexture(material.texture(Material::TextureType::ClearcoatNormal))
+        || hasTexture(material.texture(Material::TextureType::Anisotropy))
+        || material.anisotropyStrength() != 0.0f;
+}
+
+QJsonObject GltfMaterialWriter::extensionsFor(const Material& material, const QString& name)
+{
+    QJsonObject extensions;
+    const auto use = [&](const char* extension, const QJsonObject& body) {
+        extensions.insert(QString::fromLatin1(extension), body);
+        _extensionsUsed.insert(QString::fromLatin1(extension));
+    };
+    const auto number = [](double v) { return v; };
+    const auto isOne = [](float v) { return std::fabs(v - 1.0f) < 1e-6f; };
+    const auto isZero = [](float v) { return std::fabs(v) < 1e-6f; };
+    const auto isWhite = [&](const QVector3D& v) { return isOne(v.x()) && isOne(v.y()) && isOne(v.z()); };
+    const auto isBlack = [&](const QVector3D& v) { return isZero(v.x()) && isZero(v.y()) && isZero(v.z()); };
+
+    // Writes the texture of `type` under `key` and says whether there was one. normalScale > 0 adds the "scale" of a normal texture.
+    const auto texture = [&](QJsonObject& body, const char* key, Material::TextureType type, float normalScale = -1.0f) -> bool {
+        const Material::Texture& t = material.texture(type);
+        if (!hasTexture(t))
+            return false;
+        const int index = _textures.textureFor(t);
+        if (index < 0)
+            return false;
+        QJsonObject info = textureInfo(index, t);
+        if (normalScale >= 0.0f && !isOne(normalScale))
+            info.insert(QStringLiteral("scale"), number(normalScale));
+        body.insert(QString::fromLatin1(key), info);
+        return true;
+    };
+
+    // Unlit
+    if (material.isUnlit() || material.shadingModel() == Material::ShadingModel::Unlit)
+        use("KHR_materials_unlit", QJsonObject());
+
+    // Emissive strength
+    if (!isOne(material.emissiveStrength()))
+    {
+        QJsonObject body;
+        body.insert(QStringLiteral("emissiveStrength"), number(material.emissiveStrength()));
+        use("KHR_materials_emissive_strength", body);
+    }
+
+    // Index of refraction (glTF default 1.5)
+    if (material.ior() > 0.0f && std::fabs(material.ior() - 1.5f) > 1e-6f)
+    {
+        QJsonObject body;
+        body.insert(QStringLiteral("ior"), number(material.ior()));
+        use("KHR_materials_ior", body);
+    }
+
+    // Specular (not beside pbrSpecularGlossiness: the viewer converts such a material to metal-roughness and keeps its specular
+    // colour in the specular colour factor, which is not a KHR_materials_specular of the file, and the two must not be combined)
+    if (!material.getUseSpecularGlossiness())
+    {
+        QJsonObject body;
+        if (!isOne(material.specularFactor()))
+            body.insert(QStringLiteral("specularFactor"), number(material.specularFactor()));
+        if (!isWhite(material.specularColorFactor()))
+            body.insert(QStringLiteral("specularColorFactor"), vec3Array(material.specularColorFactor()));
+        texture(body, "specularTexture", Material::TextureType::SpecularFactor);
+        texture(body, "specularColorTexture", Material::TextureType::SpecularColor);
+        if (!body.isEmpty())
+            use("KHR_materials_specular", body);
+    }
+
+    // Clearcoat (a texture multiplies the factor, so a zero factor would hide it: written as 1)
+    {
+        QJsonObject body;
+        const bool hasTex = texture(body, "clearcoatTexture", Material::TextureType::ClearcoatColor);
+        const bool hasRoughTex = texture(body, "clearcoatRoughnessTexture", Material::TextureType::ClearcoatRoughness);
+        const bool hasNormalTex = texture(body, "clearcoatNormalTexture", Material::TextureType::ClearcoatNormal, material.clearcoatNormalScale());
+        float factor = material.clearcoat();
+        if (hasTex && isZero(factor))
+            factor = 1.0f;
+        if (!isZero(factor))
+            body.insert(QStringLiteral("clearcoatFactor"), number(factor));
+        if (!isZero(material.clearcoatRoughness()))
+            body.insert(QStringLiteral("clearcoatRoughnessFactor"), number(material.clearcoatRoughness()));
+        if (!isZero(factor) || hasTex || hasRoughTex || hasNormalTex)
+            use("KHR_materials_clearcoat", body);
+    }
+
+    // Sheen
+    {
+        QJsonObject body;
+        const bool hasColorTex = texture(body, "sheenColorTexture", Material::TextureType::SheenColor);
+        const bool hasRoughTex = texture(body, "sheenRoughnessTexture", Material::TextureType::SheenRoughness);
+        QVector3D color = material.sheenColor();
+        if (hasColorTex && isBlack(color))
+            color = QVector3D(1.0f, 1.0f, 1.0f);
+        if (!isBlack(color))
+            body.insert(QStringLiteral("sheenColorFactor"), vec3Array(color));
+        if (!isZero(material.sheenRoughness()))
+            body.insert(QStringLiteral("sheenRoughnessFactor"), number(material.sheenRoughness()));
+        if (!isBlack(color) || hasColorTex || hasRoughTex)
+            use("KHR_materials_sheen", body);
+    }
+
+    // Transmission
+    {
+        QJsonObject body;
+        const bool hasTex = texture(body, "transmissionTexture", Material::TextureType::Transmission);
+        float factor = material.transmission();
+        if (hasTex && isZero(factor))
+            factor = 1.0f;
+        if (!isZero(factor))
+            body.insert(QStringLiteral("transmissionFactor"), number(factor));
+        if (!isZero(factor) || hasTex)
+            use("KHR_materials_transmission", body);
+    }
+
+    // Volume (an infinite attenuation distance is the glTF default and is not written)
+    {
+        QJsonObject body;
+        const bool hasTex = texture(body, "thicknessTexture", Material::TextureType::Thickness);
+        float thickness = material.thicknessFactor();
+        if (hasTex && isZero(thickness))
+            thickness = 1.0f;
+        if (!isZero(thickness))
+            body.insert(QStringLiteral("thicknessFactor"), number(thickness));
+        const float distance = material.attenuationDistance();
+        const bool finiteDistance = std::isfinite(distance) && distance > 0.0f;
+        if (finiteDistance)
+            body.insert(QStringLiteral("attenuationDistance"), number(distance));
+        if (!isWhite(material.attenuationColor()))
+            body.insert(QStringLiteral("attenuationColor"), vec3Array(material.attenuationColor()));
+        if (!isZero(thickness) || hasTex || finiteDistance || body.contains(QStringLiteral("attenuationColor")))
+            use("KHR_materials_volume", body);
+    }
+
+    // Volume scatter (multiscattering colour)
+    if (material.hasVolumeScattering())
+    {
+        QJsonObject body;
+        body.insert(QStringLiteral("multiscatterColor"), vec3Array(material.multiScatterColor()));
+        use("KHR_materials_volume_scatter", body);
+    }
+
+    // Iridescence
+    {
+        QJsonObject body;
+        const bool hasTex = texture(body, "iridescenceTexture", Material::TextureType::Iridescence);
+        const bool hasThicknessTex = texture(body, "iridescenceThicknessTexture", Material::TextureType::IridescenceThickness);
+        float factor = material.iridescenceFactor();
+        if (hasTex && isZero(factor))
+            factor = 1.0f;
+        if (!isZero(factor))
+            body.insert(QStringLiteral("iridescenceFactor"), number(factor));
+        if (std::fabs(material.iridescenceIor() - 1.3f) > 1e-6f)
+            body.insert(QStringLiteral("iridescenceIor"), number(material.iridescenceIor()));
+        if (std::fabs(material.iridescenceThicknessMin() - 100.0f) > 1e-3f)
+            body.insert(QStringLiteral("iridescenceThicknessMinimum"), number(material.iridescenceThicknessMin()));
+        if (std::fabs(material.iridescenceThicknessMax() - 400.0f) > 1e-3f)
+            body.insert(QStringLiteral("iridescenceThicknessMaximum"), number(material.iridescenceThicknessMax()));
+        if (!isZero(factor) || hasTex || hasThicknessTex)
+            use("KHR_materials_iridescence", body);
+    }
+
+    // Anisotropy
+    {
+        QJsonObject body;
+        const bool hasTex = texture(body, "anisotropyTexture", Material::TextureType::Anisotropy);
+        float strength = material.anisotropyStrength();
+        if (hasTex && isZero(strength))
+            strength = 1.0f;
+        if (!isZero(strength))
+            body.insert(QStringLiteral("anisotropyStrength"), number(strength));
+        if (!isZero(material.anisotropyRotation()))
+            body.insert(QStringLiteral("anisotropyRotation"), number(material.anisotropyRotation()));
+        if (!isZero(strength) || hasTex)
+            use("KHR_materials_anisotropy", body);
+    }
+
+    // Diffuse transmission
+    {
+        QJsonObject body;
+        const bool hasTex = texture(body, "diffuseTransmissionTexture", Material::TextureType::DiffuseTransmission);
+        const bool hasColorTex = texture(body, "diffuseTransmissionColorTexture", Material::TextureType::DiffuseTransmissionColor);
+        float factor = material.diffuseTransmissionFactor();
+        if (hasTex && isZero(factor))
+            factor = 1.0f;
+        if (!isZero(factor))
+            body.insert(QStringLiteral("diffuseTransmissionFactor"), number(factor));
+        if (!isWhite(material.diffuseTransmissionColorFactor()))
+            body.insert(QStringLiteral("diffuseTransmissionColorFactor"), vec3Array(material.diffuseTransmissionColorFactor()));
+        if (!isZero(factor) || hasTex || hasColorTex)
+            use("KHR_materials_diffuse_transmission", body);
+    }
+
+    // Dispersion
+    if (!isZero(material.dispersion()))
+    {
+        QJsonObject body;
+        body.insert(QStringLiteral("dispersion"), number(material.dispersion()));
+        use("KHR_materials_dispersion", body);
+    }
+
+    // The older specular-glossiness workflow
+    if (material.getUseSpecularGlossiness())
+    {
+        QJsonObject body;
+        const QVector3D diffuse = material.diffuseColor();
+        body.insert(QStringLiteral("diffuseFactor"),
+            QJsonArray{ number(diffuse.x()), number(diffuse.y()), number(diffuse.z()), number(material.opacity()) });
+        body.insert(QStringLiteral("specularFactor"), vec3Array(material.specularColor()));
+        body.insert(QStringLiteral("glossinessFactor"), number(material.glossinessFactor()));
+        texture(body, "diffuseTexture", Material::TextureType::Diffuse);
+        texture(body, "specularGlossinessTexture", Material::TextureType::SpecularGlossiness);
+        use("KHR_materials_pbrSpecularGlossiness", body);
+    }
+
+    // An index-of-refraction map has no glTF slot.
+    if (hasTexture(material.texture(Material::TextureType::IOR)))
+        _session.warn(QStringLiteral("material \"%1\" has an index-of-refraction map, which glTF cannot express; not written").arg(name));
+
+    return extensions;
 }
 
 QJsonObject GltfMaterialWriter::build(const Material& material, const QString& fallbackName)
@@ -314,14 +546,10 @@ QJsonObject GltfMaterialWriter::build(const Material& material, const QString& f
     if (material.twoSided())
         out.insert(QStringLiteral("doubleSided"), true);
 
-    // Unlit
-    if (material.isUnlit() || material.shadingModel() == Material::ShadingModel::Unlit)
-    {
-        QJsonObject extensions;
-        extensions.insert(QStringLiteral("KHR_materials_unlit"), QJsonObject());
+    // Unlit and the other KHR_materials_* extensions
+    const QJsonObject extensions = extensionsFor(material, name);
+    if (!extensions.isEmpty())
         out.insert(QStringLiteral("extensions"), extensions);
-        _extensionsUsed.insert(QStringLiteral("KHR_materials_unlit"));
-    }
 
     // An opacity texture has no glTF slot of its own (it belongs in the base colour's alpha): not written yet.
     if (hasTexture(material.texture(Material::TextureType::Opacity)))

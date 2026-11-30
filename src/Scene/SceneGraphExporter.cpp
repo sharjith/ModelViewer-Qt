@@ -1611,6 +1611,31 @@ aiMesh* SceneGraphExporter::buildMeshFromSceneMesh(const SceneMesh* mesh, unsign
             v.Normal.z);
     }
 
+    // --- Tangents and bitangents: only when the mesh really has them (the file's own or the ones the viewer computed). A writer
+    // that wants a tangent space (glTF's TANGENT for a clearcoat normal texture or anisotropy) reads them from here; a mesh without
+    // them keeps the null pointers, as before.
+    {
+        bool anyTangent = false;
+        for (const Vertex& v : verts)
+        {
+            if (v.Tangent.x != 0.0f || v.Tangent.y != 0.0f || v.Tangent.z != 0.0f)
+            {
+                anyTangent = true;
+                break;
+            }
+        }
+        if (anyTangent)
+        {
+            out->mTangents = new aiVector3D[out->mNumVertices];
+            out->mBitangents = new aiVector3D[out->mNumVertices];
+            for (unsigned int i = 0; i < out->mNumVertices; ++i)
+            {
+                out->mTangents[i] = aiVector3D(verts[i].Tangent.x, verts[i].Tangent.y, verts[i].Tangent.z);
+                out->mBitangents[i] = aiVector3D(verts[i].Bitangent.x, verts[i].Bitangent.y, verts[i].Bitangent.z);
+            }
+        }
+    }
+
     // --- UV channels (material-driven + vertex-driven, up to 4) ---
     // Primary: query material for the highest texCoordIndex referenced by any texture.
     // Fallback: also scan vertex data for channels that contain non-trivial UV values.
