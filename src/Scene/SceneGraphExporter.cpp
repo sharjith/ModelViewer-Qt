@@ -586,10 +586,14 @@ aiScene* SceneGraphExporter::buildExportScene(
     QMap<QString, unsigned int>* outAnimMatRemap,
     const QHash<QUuid, std::vector<float>>* colorOverrides,
     QHash<QUuid, QString>* outMeshNodeNameByUuid,
-    const QList<const SceneNode*>& allowedTopLevelNodes)
+    const QList<const SceneNode*>& allowedTopLevelNodes,
+    std::vector<LengthUnit>* outFileUnits)
 {
     if (!sceneGraph)
         return nullptr;
+
+    if (outFileUnits)
+        outFileUnits->clear();
 
     struct ColorOverrideScope
     {
@@ -685,6 +689,8 @@ aiScene* SceneGraphExporter::buildExportScene(
             exportRoot->mChildren[i] = dstChild;
             if (dstChild)
                 dstChild->mParent = exportRoot;
+            if (outFileUnits)
+                outFileUnits->push_back(fileNode->importUnit);
 
             // Restore the Assimp root's original localTransform.
             if (assimpRoot && !fileNode->importCorrection.IsIdentity())

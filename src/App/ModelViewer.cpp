@@ -6434,9 +6434,10 @@ void ModelViewer::exportModelDialog()
 	bakedColors.insert(plot3DBakedColors());
 	QElapsedTimer exportProfileTimer;
 	exportProfileTimer.start();
+	std::vector<LengthUnit> exportFileUnits;
 	aiScene* copyScene = SceneGraphExporter::buildExportScene(
 		_sceneGraph, resolver, flattenTransforms, allowedSourceFiles, &animMatRemap, &bakedColors, nullptr,
-		selectedTopLevelNode ? QList<const SceneNode*>{ selectedTopLevelNode } : QList<const SceneNode*>());
+		selectedTopLevelNode ? QList<const SceneNode*>{ selectedTopLevelNode } : QList<const SceneNode*>(), &exportFileUnits);
 	qDebug().noquote() << QStringLiteral("[ExportProfile] buildExportScene (%1 meshes): %2 ms")
 		.arg(copyScene ? copyScene->mNumMeshes : 0).arg(exportProfileTimer.elapsed());
 
@@ -6647,6 +6648,13 @@ void ModelViewer::exportModelDialog()
 		request.settings = &expSettings;
 		request.outputPath = fileName;
 		request.formatId = exportFormatId;
+		// Metres per scene unit for each exported file: its own unit when declared or set by the user, else the document default
+		// when the user chose one; a file with neither stays unknown (0) and is written unchanged.
+		for (const LengthUnit fileUnit : exportFileUnits)
+		{
+			const LengthUnit known = fileUnit != LengthUnit::Unknown ? fileUnit : _defaultImportUnit;
+			request.metresPerSceneUnit.push_back(known != LengthUnit::Unknown ? lengthUnitToMillimeters(known) * 0.001 : 0.0);
+		}
 		const ExportResult own = ownWriter->write(request);
 		res = own.success ? aiReturn_SUCCESS : aiReturn_FAILURE;
 		ownWriterError = own.message;

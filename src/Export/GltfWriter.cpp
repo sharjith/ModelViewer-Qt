@@ -112,13 +112,27 @@ void writeNodeTransform(const aiMatrix4x4& m, QJsonObject& node)
         num(m.a4), num(m.b4), num(m.c4), num(m.d4) });
 }
 
+// The transform of a node after it has been scaled uniformly by s in the space it is placed in (S * M): translation and
+// orientation scale together, which is what changing the unit of everything below the node requires.
+aiMatrix4x4 scaledPlacement(const aiMatrix4x4& m, double s)
+{
+    const float f = static_cast<float>(s);
+    aiMatrix4x4 out = m;
+    out.a1 *= f; out.a2 *= f; out.a3 *= f; out.a4 *= f;
+    out.b1 *= f; out.b2 *= f; out.b3 *= f; out.b4 *= f;
+    out.c1 *= f; out.c2 *= f; out.c3 *= f; out.c4 *= f;
+    return out;
+}
+
 // Builds the JSON tables and the binary buffer of one glTF file from an aiScene.
 class GltfBuilder
 {
 public:
     // sceneMeshes: the SceneMesh of every aiMesh (same order), which the materials are read from; may be null (no materials).
-    GltfBuilder(const aiScene* scene, const std::vector<SceneMesh*>* sceneMeshes, ExportSession& session)
-        : _scene(scene), _sceneMeshes(sceneMeshes), _session(session), _textures(session),
+    // metresPerSceneUnit: per child of the scene's root node, 0 = unit unknown (see ExportRequest).
+    GltfBuilder(const aiScene* scene, const std::vector<SceneMesh*>* sceneMeshes, const std::vector<double>* metresPerSceneUnit,
+                ExportSession& session)
+        : _scene(scene), _sceneMeshes(sceneMeshes), _metresPerSceneUnit(metresPerSceneUnit), _session(session), _textures(session),
           _materialWriter(_textures, session, _extensionsUsed)
     {
     }
@@ -153,10 +167,11 @@ private:
     int materialFor(unsigned int meshIndex, unsigned int* uvMask);
     bool primitiveFor(unsigned int meshIndex, QJsonObject& out);
     int meshFor(const aiNode* node);
-    int addNode(const aiNode* node);
+    int addNode(const aiNode* node, double scale = 1.0);
 
     const aiScene* _scene;
     const std::vector<SceneMesh*>* _sceneMeshes;
+    const std::vector<double>* _metresPerSceneUnit;
     ExportSession& _session;
     GltfBinaryBuffer _bin;
     GltfTextureStore _textures;
@@ -562,7 +577,7 @@ int GltfBuilder::meshFor(const aiNode* node)
     return index;
 }
 
-int GltfBuilder::addNode(const aiNode* node)
+int GltfBuilder::addNode(const aiNode* node, double scale)
 {
     const int index = static_cast<int>(_nodes.size());
     _nodes.emplace_back(); // reserve the slot first: the children come after their parent
@@ -571,7 +586,7 @@ int GltfBuilder::addNode(const aiNode* node)
     const QString nodeName = toQString(node->mName);
     if (!nodeName.isEmpty() && !isGeneratedNodeName(nodeName))
         object.insert(QStringLiteral("name"), nodeName);
-    writeNodeTransform(node->mTransformation, object);
+    writeNodeTransform(scale == 1.0 ? node->mTransformation : scaledPlacement(node->mTransformation, scale), object);
 
     const int meshIndex = meshFor(node);
     if (meshIndex >= 0)
@@ -608,9 +623,21 @@ void GltfBuilder::build()
     // that carries a transform or meshes is a real node and is kept.
     if (root->mNumMeshes == 0 && root->mTransformation.IsIdentity())
     {
+        // glTF is metres: each exported file is scaled by its own known unit, and a file whose unit is unknown is written
+        // unchanged (guessing a unit would rescale a model that is already in metres).
+        int unknownUnitFiles = 0;
         for (unsigned int i = 0; i < root->mNumChildren; ++i)
-            if (root->mChildren[i])
-                _sceneRoots.push_back(addNode(root->mChildren[i]));
+        {
+            if (!root->mChildren[i])
+                continue;
+            const double metres = (_metresPerSceneUnit && i < _metresPerSceneUnit->size()) ? (*_metresPerSceneUnit)[i] : 0.0;
+            if (metres <= 0.0)
+                ++unknownUnitFiles;
+            _sceneRoots.push_back(addNode(root->mChildren[i], metres > 0.0 ? metres : 1.0));
+        }
+        if (unknownUnitFiles > 0 && _metresPerSceneUnit && !_metresPerSceneUnit->empty())
+            _session.warn(QStringLiteral("%1 file(s) have no known length unit (set it with Import Units...): written as they are, "
+                                         "which is correct only if their numbers are already metres").arg(unknownUnitFiles));
     }
     else
     {
@@ -702,7 +729,7 @@ ExportResult GltfWriter::write(const ExportRequest& request) const
 
     ExportSession session(glb ? QStringLiteral("glb") : QStringLiteral("gltf"));
 
-    GltfBuilder builder(request.scene, request.meshes, session);
+    GltfBuilder builder(request.scene, request.meshes, &request.metresPerSceneUnit, session);
     builder.build();
     session.phase("1 nodes, meshes, accessors, materials");
 

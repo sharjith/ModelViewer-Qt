@@ -19,6 +19,10 @@ struct ExportRequest
     const AssImpMeshExporter::ExportSettings* settings = nullptr;
     QString outputPath;
     QString formatId; // Assimp-style format id, for example "glb2" or "gltf2"
+    // Metres per scene unit of each child of scene->mRootNode (the exported files), from the length unit the file declares or the
+    // user set; 0 where that unit is not known. A writer for a format with a fixed unit (glTF: metres) scales a file by its entry
+    // and writes an unknown one unchanged. Empty: nothing is known, nothing is scaled.
+    std::vector<double> metresPerSceneUnit;
 };
 
 struct ExportResult
