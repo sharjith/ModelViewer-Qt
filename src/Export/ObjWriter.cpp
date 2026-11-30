@@ -99,11 +99,6 @@ struct ValueKeyHash
     }
 };
 
-bool isWhiteOpaque(const aiColor4D& c)
-{
-    return std::fabs(c.r - 1.0f) < 1e-4f && std::fabs(c.g - 1.0f) < 1e-4f && std::fabs(c.b - 1.0f) < 1e-4f && std::fabs(c.a - 1.0f) < 1e-4f;
-}
-
 // One OBJ + MTL export.
 class ObjRun
 {
@@ -347,10 +342,8 @@ void ObjRun::writeInstance(const Instance& instance)
     if (mesh->mTextureCoords[0])
         for (std::size_t i = 0; i < n && !hasUv; ++i)
             hasUv = mesh->mTextureCoords[0][i].x != 0.0f || mesh->mTextureCoords[0][i].y != 0.0f;
-    bool hasColour = false;
-    if (mesh->mColors[0])
-        for (std::size_t i = 0; i < n && !hasColour; ++i)
-            hasColour = !isWhiteOpaque(mesh->mColors[0][i]);
+    // Vertex colours are not written beside the positions: Assimp (the viewer's OBJ reader) takes them as vertex colours and multiplies them with
+    // the material colour, which darkens the baked colours and turns a mesh without colours black. The colours travel in the baked materials.
 
     // Each distinct position / texture coordinate / normal of the mesh once; the faces refer to them by global number.
     std::vector<std::int64_t> positionOf(n, -1), uvOf(n, -1), normalOf(n, -1);
@@ -368,13 +361,6 @@ void ObjRun::writeInstance(const Instance& instance)
         key.v[0] = bitsOf(p.x);
         key.v[1] = bitsOf(p.y);
         key.v[2] = bitsOf(p.z);
-        if (hasColour)
-        {
-            const aiColor4D& c = mesh->mColors[0][vertex];
-            key.v[3] = bitsOf(c.r);
-            key.v[4] = bitsOf(c.g);
-            key.v[5] = bitsOf(c.b);
-        }
         const auto found = positions.find(key);
         std::uint32_t index;
         if (found != positions.end())
@@ -389,16 +375,6 @@ void ObjRun::writeInstance(const Instance& instance)
             appendFloat(vText, p.y);
             vText.append(' ');
             appendFloat(vText, p.z);
-            if (hasColour)
-            {
-                const aiColor4D& c = mesh->mColors[0][vertex];
-                vText.append(' ');
-                appendFloat(vText, c.r);
-                vText.append(' ');
-                appendFloat(vText, c.g);
-                vText.append(' ');
-                appendFloat(vText, c.b);
-            }
             vText.append('\n');
         }
         positionOf[vertex] = index;

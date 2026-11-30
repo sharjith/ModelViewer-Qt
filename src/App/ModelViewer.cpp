@@ -6254,6 +6254,7 @@ void ModelViewer::importFiles(QStringList& fileNames)
 #include <assimp/material.h>
 #include <QComboBox>
 #include <QGridLayout>
+#include "ExportFileDialog.h"
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -6316,7 +6317,7 @@ void ModelViewer::exportModelDialog()
 	if (defaultName.isEmpty())
 		defaultName = QStringLiteral("model");
 
-	// Formats the unit and up-axis choices apply to: glTF fixes both (metres, Y up); OBJ, STL, PLY and 3MF take the choices below.
+	// Formats the unit and up-axis choices apply to: glTF fixes both (metres, Y up); OBJ, STL, PLY and 3MF take the choices in the dialog.
 	const auto isGltfFormat = [](const QString& id) { return id == QLatin1String("glb2") || id == QLatin1String("gltf2"); };
 	const auto isConvertibleFormat = [](const QString& id) {
 		return id == QLatin1String("obj") || id == QLatin1String("objnomtl") || id == QLatin1String("stl") || id == QLatin1String("stlb")
@@ -6327,18 +6328,6 @@ void ModelViewer::exportModelDialog()
 		return id == QLatin1String("glb2") || id == QLatin1String("gltf2") || id == QLatin1String("obj") || id == QLatin1String("objnomtl");
 	};
 
-	// Not the native dialog: the unit and up-axis choices sit in the dialog itself, above the buttons.
-	QSettings exportOptionSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	QFileDialog exportDialog(this, tr("Export Model"), _lastOpenedDir);
-	exportDialog.setAcceptMode(QFileDialog::AcceptSave);
-	exportDialog.setFileMode(QFileDialog::AnyFile);
-	exportDialog.setOption(QFileDialog::DontConfirmOverwrite, true);
-	exportDialog.setOption(QFileDialog::DontUseNativeDialog, true);
-	exportDialog.setNameFilters(filters);
-	exportDialog.selectNameFilter(selectedFilter);
-	exportDialog.selectFile(defaultName);
-	exportDialog.restoreGeometry(exportOptionSettings.value(QStringLiteral("Export/fileDialogGeometry")).toByteArray());
-
 	struct UnitChoice { QString key; QString label; double metres; };
 	const QList<UnitChoice> unitChoices = {
 		{ QStringLiteral("scene"), tr("As in the scene"), 0.0 },
@@ -6348,63 +6337,44 @@ void ModelViewer::exportModelDialog()
 		{ QStringLiteral("in"), tr("Inches"), 0.0254 },
 		{ QStringLiteral("ft"), tr("Feet"), 0.3048 } };
 
-	QWidget* optionsRow = new QWidget(&exportDialog);
-	QGridLayout* optionsLayout = new QGridLayout(optionsRow);
-	optionsLayout->setContentsMargins(0, 0, 0, 0);
-	QComboBox* unitCombo = new QComboBox(optionsRow);
-	const QString lastUnitKey = exportOptionSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
+	// The system's save dialog on Windows (Qt's own elsewhere) with the unit and up-axis choices in it.
+	QSettings exportOptionSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+	ExportFileDialog::Request dialogRequest;
+	dialogRequest.title = tr("Export Model");
+	dialogRequest.directory = _lastOpenedDir;
+	dialogRequest.fileName = defaultName;
+	for (const QString& filter : filters)
+		dialogRequest.formats.append({ filter, filterToExtension.value(filter), filterToFormatId.value(filter) });
+	dialogRequest.formatIndex = std::max(0, static_cast<int>(filters.indexOf(selectedFilter)));
 	for (const UnitChoice& choice : unitChoices)
-	{
-		unitCombo->addItem(choice.label, choice.key);
-		if (choice.key == lastUnitKey)
-			unitCombo->setCurrentIndex(unitCombo->count() - 1);
-	}
-	QComboBox* upCombo = new QComboBox(optionsRow);
-	upCombo->addItem(QString(), QStringLiteral("default")); // its text names the format's usual axis, see refreshExportOptions
-	upCombo->addItem(tr("As in the scene"), QStringLiteral("scene"));
-	upCombo->addItem(tr("Y up"), QStringLiteral("y"));
-	upCombo->addItem(tr("Z up"), QStringLiteral("z"));
-	const int lastUpIndex = upCombo->findData(exportOptionSettings.value(QStringLiteral("Export/upAxisChoice"), QStringLiteral("default")).toString());
-	upCombo->setCurrentIndex(lastUpIndex >= 0 ? lastUpIndex : 0);
-	QLabel* optionsHint = new QLabel(optionsRow);
-	optionsHint->setWordWrap(true);
-	optionsLayout->addWidget(new QLabel(tr("Unit:"), optionsRow), 0, 0);
-	optionsLayout->addWidget(unitCombo, 0, 1);
-	optionsLayout->addWidget(new QLabel(tr("Up axis:"), optionsRow), 0, 2);
-	optionsLayout->addWidget(upCombo, 0, 3);
-	optionsLayout->setColumnStretch(4, 1);
-	optionsLayout->addWidget(optionsHint, 1, 0, 1, 5);
-
-	const auto refreshExportOptions = [&]() {
-		const QString id = filterToFormatId.value(exportDialog.selectedNameFilter());
-		const bool convertible = isConvertibleFormat(id);
-		unitCombo->setEnabled(convertible);
-		upCombo->setEnabled(convertible);
-		upCombo->setItemText(0, tr("Format default (%1)").arg(formatIsYUp(id) ? tr("Y up") : tr("Z up")));
+		dialogRequest.units.append({ choice.key, choice.label });
+	dialogRequest.unitKey = exportOptionSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
+	dialogRequest.upAxes = { { QStringLiteral("default"), tr("Format default") },
+		{ QStringLiteral("scene"), tr("As in the scene") }, { QStringLiteral("y"), tr("Y up") }, { QStringLiteral("z"), tr("Z up") } };
+	dialogRequest.upKey = exportOptionSettings.value(QStringLiteral("Export/upAxisChoice"), QStringLiteral("default")).toString();
+	dialogRequest.stateFor = [&](int formatIndex) {
+		ExportFileDialog::State state;
+		const QString id = (formatIndex >= 0 && formatIndex < dialogRequest.formats.size()) ? dialogRequest.formats[formatIndex].id : QString();
+		state.optionsEnabled = isConvertibleFormat(id);
+		// One short line: the hint sits in the Windows dialog and must not wrap. It names the axis "Format default" stands for.
 		if (isGltfFormat(id))
-			optionsHint->setText(tr("glTF is always written in metres and with Y up."));
+			state.hint = tr("glTF: metres, Y up");
 		else if (id == QLatin1String("3mf"))
-			optionsHint->setText(tr("3MF declares the unit; it is normally Z up."));
-		else if (convertible)
-			optionsHint->setText(tr("This format stores no unit: tell the program that reads the file the unit chosen here. OBJ is normally Y up, STL and PLY Z up."));
+			state.hint = tr("3MF declares its unit. Default: Z up");
+		else if (state.optionsEnabled)
+			state.hint = tr("No unit stored. Default: %1").arg(formatIsYUp(id) ? tr("Y up") : tr("Z up"));
 		else
-			optionsHint->setText(tr("No unit or up-axis conversion for this format."));
+			state.hint = tr("No conversion");
+		return state;
 	};
-	connect(&exportDialog, &QFileDialog::filterSelected, &exportDialog, [refreshExportOptions](const QString&) { refreshExportOptions(); });
-	refreshExportOptions();
 
-	// A row of its own at the bottom of the dialog's grid (the buttons sit beside the file name and file type rows, so no row can be shared).
-	if (QGridLayout* dialogGrid = qobject_cast<QGridLayout*>(exportDialog.layout()))
-		dialogGrid->addWidget(optionsRow, dialogGrid->rowCount(), 0, 1, std::max(1, dialogGrid->columnCount()));
-
-	const int exportDialogResult = exportDialog.exec();
-	exportOptionSettings.setValue(QStringLiteral("Export/fileDialogGeometry"), exportDialog.saveGeometry());
-	if (exportDialogResult != QDialog::Accepted || exportDialog.selectedFiles().isEmpty())
+	const ExportFileDialog::Result dialogResult = ExportFileDialog::run(this, dialogRequest);
+	if (!dialogResult.accepted || dialogResult.path.isEmpty())
 		return;
-	QString fileName = exportDialog.selectedFiles().first();
-	selectedFilter = exportDialog.selectedNameFilter();
-	const QString exportUnitKey = unitCombo->currentData().toString();
-	const QString exportUpKey = upCombo->currentData().toString();
+	QString fileName = dialogResult.path;
+	selectedFilter = dialogRequest.formats.value(dialogResult.formatIndex).label;
+	const QString exportUnitKey = dialogResult.unitKey;
+	const QString exportUpKey = dialogResult.upKey;
 	exportOptionSettings.setValue(QStringLiteral("Export/unitChoice"), exportUnitKey);
 	exportOptionSettings.setValue(QStringLiteral("Export/upAxisChoice"), exportUpKey);
 

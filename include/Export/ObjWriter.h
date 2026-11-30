@@ -8,7 +8,7 @@
 // The OBJ lists, per mesh, the positions, texture coordinates and normals it uses (equal values are written once per mesh), then a group
 // with its material and its faces (triangles as `f`, two-index faces as `l`, single points as `p`). The node transforms are applied to the
 // vertices, as OBJ has no hierarchy. Vertex colours that live in the vertices are turned into coloured copies of the material first
-// (ObjColourBaking), because OBJ readers ignore a colour written beside the position.
+// (ObjColourBaking); a colour written beside the position is not used, because readers such as Assimp multiply it with the material colour.
 //
 // The MTL holds the classic values of the scene's materials (Kd, Ka, Ks, Ke, Ns, d, Ni, illum, map_Kd, bump) and the PBR extension lines
 // (Pm, Pr, map_Pm, map_Pr, map_Ke, norm) that the viewer's own importer and most PBR-aware readers understand. Textures are copied to
