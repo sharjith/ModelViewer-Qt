@@ -85,7 +85,7 @@ aiMaterial* colouredCopy(const aiMaterial* source, const Rgba& colour)
     return copy;
 }
 
-// The faces `faces` of `source` as a mesh of its own: only the vertices they use, every attribute but the colours copied.
+// The faces `faces` of `source` as a mesh of its own: only the vertices they use, every attribute copied.
 aiMesh* subMesh(const aiMesh* source, const std::vector<unsigned>& faces, unsigned materialIndex, const std::string& name)
 {
     std::vector<int> remap(source->mNumVertices, -1);
@@ -119,10 +119,13 @@ aiMesh* subMesh(const aiMesh* source, const std::vector<unsigned>& faces, unsign
             mesh->mTextureCoords[ch] = new aiVector3D[mesh->mNumVertices];
             mesh->mNumUVComponents[ch] = source->mNumUVComponents[ch];
         }
+    // the vertex colours stay too: the OBJ writer lists them beside the positions for the readers that use them
+    mesh->mColors[0] = new aiColor4D[mesh->mNumVertices];
     for (unsigned i = 0; i < mesh->mNumVertices; ++i)
     {
         const unsigned v = used[i];
         mesh->mVertices[i] = source->mVertices[v];
+        mesh->mColors[0][i] = source->mColors[0][v];
         if (mesh->mNormals) mesh->mNormals[i] = source->mNormals[v];
         if (mesh->mTangents)
         {

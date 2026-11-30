@@ -1,4 +1,3 @@
-#include "ObjColourBaking.h"
 #include "AssImpMeshExporter.h"
 #include "RenderableMesh.h"
 #include "SceneMesh.h"
@@ -578,15 +577,6 @@ aiReturn AssImpMeshExporter::exportMeshes(
 
     logMessage("  -> Scene hierarchy created");
 
-    // OBJ has no vertex colours: turn them into materials (vertex colours take precedence). Not for "OBJ without material file":
-    // no materials are written there, so the baking (which can split meshes) would be wasted.
-    if (ext == "obj" && settings.formatId != QLatin1String("objnomtl"))
-    {
-        const ObjColourBaking::Result baked = ObjColourBaking::bake(newScene.get());
-        logMessage(QString("  -> OBJ vertex colours -> materials: %1 meshes recoloured, %2 added by splitting, %3 materials created")
-            .arg(baked.meshesChanged).arg(baked.meshesAdded).arg(baked.materialsCreated));
-    }
-
     // ===== STEP 4: Export via Assimp =====
     logMessage("Step 4: Exporting to file...");
 
@@ -859,15 +849,6 @@ aiReturn AssImpMeshExporter::exportScene(
     }
 
     profile.phase("4 embed textures / update paths");
-    // ===== STEP 4c: OBJ has no vertex colours: turn them into materials (vertex colours take precedence) =====
-    if (ext == "obj" && settings.formatId != QLatin1String("objnomtl"))
-    {
-        const ObjColourBaking::Result baked = ObjColourBaking::bake(scene);
-        logMessage(QString("Step 4c: OBJ vertex colours -> materials: %1 meshes recoloured, %2 added by splitting, %3 materials created")
-            .arg(baked.meshesChanged).arg(baked.meshesAdded).arg(baked.materialsCreated));
-    }
-
-    profile.phase("4c OBJ vertex colours -> materials");
     // ===== STEP 5: Export =====
     logMessage("Step 5: Exporting scene...");
 
@@ -917,21 +898,6 @@ aiReturn AssImpMeshExporter::exportScene(
         patchGlbImageNames(exportFilePath, embeddedTextureNames, scene,
             _lastTexturePackage.textureDirectory, &_lastEmbeddedIndexMapping);
 
-    // OBJ-specific: patch the .mtl file with PBR extension lines (Pm, Pr, map_Pm,
-    // map_Pr, map_Ke, norm) that Assimp's OBJ writer does not emit.
-    if (ext == "obj" && settings.copyTextures && settings.formatId != QLatin1String("objnomtl"))
-    {
-        QString mtlPath = exportFilePath;
-        mtlPath.replace(QRegularExpression("\\.obj$",
-            QRegularExpression::CaseInsensitiveOption), ".mtl");
-        if (QFileInfo::exists(mtlPath))
-        {
-            logMessage("Step 5b: Patching MTL with PBR extensions...");
-            patchMtlWithPbrExtensions(mtlPath, meshes, _lastTexturePackage);
-        }
-    }
-
-    profile.phase("5b patch image names / MTL");
     // ===== STEP 6: Cleanup temp texture folder for GLB exports =====
     if (isGLB && settings.copyTextures && !_lastTexturePackage.textures.empty())
     {
@@ -2217,128 +2183,6 @@ void AssImpMeshExporter::updateSceneMaterialPaths(aiScene* scene, const TextureP
             }
         }
     }
-}
-
-void AssImpMeshExporter::patchMtlWithPbrExtensions(
-    const QString& mtlPath,
-    const std::vector<SceneMesh*>& meshes,
-    const TexturePackage& pkg)
-{
-    // Read the file Assimp wrote.
-    QFile file(mtlPath);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-    {
-        logWarning(QString("MTL patch: cannot open %1").arg(mtlPath));
-        return;
-    }
-    const QString content = QString::fromUtf8(file.readAll());
-    file.close();
-
-    // Build name → Material lookup matching SceneGraphExporter's naming logic.
-    QMap<QString, Material> matByName;
-    for (const SceneMesh* mesh : meshes)
-    {
-        if (!mesh)
-            continue;
-        const Material mat = mesh->getMaterial();
-        const QString name = mat.name().trimmed().isEmpty()
-            ? mesh->getName()
-            : mat.name().trimmed();
-        matByName[name] = mat;
-    }
-
-    // Helper: resolve a texture path to a relative output path.
-    auto relPath = [&](const Material::Texture& tex) -> QString
-    {
-        if (tex.path.empty())
-            return {};
-        const QString orig = QString::fromStdString(tex.path);
-        auto it = pkg.pathMapping.find(orig);
-        if (it == pkg.pathMapping.end())
-            it = pkg.pathMapping.find(normalisedGlbPath(orig));
-        if (it == pkg.pathMapping.end())
-            return {};
-        QString rel = it.value();
-        rel.replace('\\', '/');
-        return rel;
-    };
-
-    // Helper: append PBR lines for one material.
-    auto appendPbr = [&](QStringList& out, const Material& mat)
-    {
-        out << "# PBR extensions (Pm/Pr/map_Pm/map_Pr/map_Ke/norm)";
-        out << QString("Pm %1").arg(mat.metalness(), 0, 'f', 4);
-        out << QString("Pr %1").arg(mat.roughness(), 0, 'f', 4);
-
-        const QString metallicTex = relPath(mat.texture(Material::TextureType::Metallic));
-        if (!metallicTex.isEmpty())
-            out << QString("map_Pm %1").arg(metallicTex);
-
-        const QString roughnessTex = relPath(mat.texture(Material::TextureType::Roughness));
-        if (!roughnessTex.isEmpty())
-            out << QString("map_Pr %1").arg(roughnessTex);
-
-        // Emissive texture — Assimp writes Ke scalar but never map_Ke.
-        const QString emissiveTex = relPath(mat.texture(Material::TextureType::Emissive));
-        if (!emissiveTex.isEmpty())
-            out << QString("map_Ke %1").arg(emissiveTex);
-
-        // norm: tangent-space normal map, preferred over bump for PBR-aware importers.
-        const QString normalTex = relPath(mat.texture(Material::TextureType::Normal));
-        if (!normalTex.isEmpty())
-            out << QString("norm %1").arg(normalTex);
-
-        out << "";  // blank separator before next block
-    };
-
-    // Walk line-by-line, flushing PBR lines at each newmtl boundary and at EOF.
-    const QStringList lines = content.split('\n');
-    QStringList output;
-    output.reserve(lines.size() + 64);
-
-    const Material* current = nullptr;
-
-    for (const QString& line : lines)
-    {
-        const QString trimmed = line.trimmed();
-
-        if (trimmed.startsWith("newmtl "))
-        {
-            // Flush PBR block for the previous material before starting a new one.
-            if (current)
-                appendPbr(output, *current);
-
-            output << line;
-
-            // a material coloured from vertex colours (ObjColourBaking) carries a "_vc<RRGGBBAA>" suffix after the name of the original
-            QString name = trimmed.mid(7).trimmed();
-            name.remove(QRegularExpression(QStringLiteral("(_m[0-9]+)?(_vc[0-9A-Fa-f]{8})?$")));
-            auto it = matByName.find(trimmed.mid(7).trimmed());   // an original name that itself ends like a suffix
-            if (it == matByName.end())
-                it = matByName.find(name);
-            current = (it != matByName.end()) ? &it.value() : nullptr;
-        }
-        else
-        {
-            output << line;
-        }
-    }
-
-    // Flush the last material block.
-    if (current)
-        appendPbr(output, *current);
-
-    // Write back.
-    QFile outFile(mtlPath);
-    if (!outFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
-    {
-        logWarning(QString("MTL patch: cannot write %1").arg(mtlPath));
-        return;
-    }
-    outFile.write(output.join('\n').toUtf8());
-    outFile.close();
-
-    logMessage(QString("  -> Patched %1 with PBR extensions").arg(QFileInfo(mtlPath).fileName()));
 }
 
 /**

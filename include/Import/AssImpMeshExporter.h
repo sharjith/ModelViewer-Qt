@@ -313,31 +313,6 @@ private:
     void updateSceneMaterialPaths(aiScene* scene, const TexturePackage& pkg);
 
     /**
-     * @brief Append PBR-extension lines to an Assimp-generated MTL file.
-     *
-     * Assimp's OBJ exporter writes only classic Phong MTL keywords.  This
-     * method re-opens the written .mtl, locates each material block by name,
-     * matches it to the source Material, and appends the de-facto PBR MTL
-     * extension lines that Blender, Substance Painter, Maya, and other
-     * PBR-aware OBJ importers recognise:
-     *   Pm  <metallicFactor>       map_Pm  <metallicTexture>
-     *   Pr  <roughnessFactor>      map_Pr  <roughnessTexture>
-     *                              map_Ke  <emissiveTexture>
-     *                              norm    <normalTexture>   (tangent-space)
-     *
-     * Paths are expressed relative to the MTL file location using the mapping
-     * built by packageTextures().
-     *
-     * @param mtlPath  Absolute path of the .mtl file to patch
-     * @param meshes   Source meshes (provides material names and Material data)
-     * @param pkg      Texture package (provides original → relative path mapping)
-     */
-    void patchMtlWithPbrExtensions(
-        const QString& mtlPath,
-        const std::vector<SceneMesh*>& meshes,
-        const TexturePackage& pkg);
-
-    /**
      * Load image file and create embedded aiTexture
      *
      * Reads image from disk, converts to RGBA format,
