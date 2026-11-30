@@ -6579,8 +6579,7 @@ void ModelViewer::exportModelDialog()
 	// Collect glTF animation data for Pointer-channel injection (KHR_animation_pointer).
 	// Pointer channels (material texture-transform, node visibility) are stored in
 	// GltfAnimationData but cannot be expressed as Assimp aiAnimation channels.
-	// We pass them to GltfPostProcessor via ExportSettings so they are re-injected
-	// into the output glTF/GLB after Assimp writes the file.
+	// We pass them to GltfWriter via ExportSettings.
 	{
 		const QStringList animFiles = _sceneGraph->filesWithAnimations();
 		for (const QString& file : animFiles)

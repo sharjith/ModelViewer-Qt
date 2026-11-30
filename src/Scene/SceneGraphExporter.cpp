@@ -348,7 +348,7 @@ namespace
         // Legacy Phong slots for OBJ/FBX/COLLADA exporters.
         // These exporters only read the classic aiTextureType_DIFFUSE (map_Kd),
         // aiTextureType_HEIGHT (OBJ map_bump, preferred over NORMALS), etc.
-        // glTF/GLB ignores these; the GltfPostProcessor overwrites from Material anyway.
+        // glTF/GLB ignores these; GltfWriter writes them from the Material anyway.
         add(Material::TextureType::Albedo, aiTextureType_DIFFUSE, 0);  // OBJ map_Kd / FBX DiffuseColor / DAE diffuse
         add(Material::TextureType::Normal, aiTextureType_HEIGHT,  0);  // OBJ map_bump (HEIGHT checked before NORMALS)
 
@@ -758,7 +758,7 @@ aiScene* SceneGraphExporter::buildExportScene(
                 if (gpuLight.range > 0.0f)
                 {
                     // Set range as a custom property (KHR extension)
-                    // This will be handled by GltfPostProcessor when writing KHR_lights_punctual
+                    // GltfWriter writes the light (KHR_lights_punctual) from the export settings
                 }
                 break;
             case LightType::Spot:
@@ -841,7 +841,7 @@ aiScene* SceneGraphExporter::buildExportScene(
     // Scope: Translation, Rotation, and Scale node-transform channels are exported
     // faithfully.  Morph-weight (Weights) and pointer-target channels (material
     // properties, node visibility) require glTF-specific JSON surgery and are
-    // intentionally skipped here; they can be added via GltfPostProcessor later.
+    // intentionally skipped here; GltfWriter writes them from the loaded animation data.
     //
     // Coordinate space: keyframe values are in the original model space (same space
     // as the exported node hierarchy after importCorrection is factored out), so no
@@ -914,7 +914,7 @@ aiScene* SceneGraphExporter::buildExportScene(
                     const bool isWeights = (ch.targetPath == GltfAnimationTargetPath::Weights);
 
                     if (!isTRS && !isWeights)
-                        continue; // Pointer channels handled by GltfPostProcessor
+                        continue; // Pointer channels are written by GltfWriter
 
                     if (isWeights)
                     {
@@ -1253,7 +1253,7 @@ aiNode* SceneGraphExporter::buildNodeRecursive(
     // Important for STEP/XCAF-derived scenes:
     // exporting several source meshes directly on one aiNode encourages Assimp's
     // glTF writer to collapse them into a single JSON mesh with multiple
-    // primitives. That later forces GltfPostProcessor to recover primitive ->
+    // primitives. That later forced the former glTF post-processor to recover primitive ->
     // source-mesh identity heuristically, which is where color/material
     // remapping starts to drift for CAD imports.
     //

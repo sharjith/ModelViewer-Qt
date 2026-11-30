@@ -15958,7 +15958,7 @@ GltfCameraEntry ViewportWidget::captureCurrentCameraEntry(const QString& name) c
 		// instead double-shifts the math and lands the reactivated camera
 		// back at the original look-at target instead of where it was
 		// actually standing. This also matters for export: the node
-		// GltfPostProcessor::writeGltfCameras() creates uses worldPosition
+		// GltfWriter creates uses worldPosition
 		// as a literal glTF node translation, which external viewers read
 		// as eye position with no concept of an "orbit pivot" at all.
 		entry.worldPosition  = _primaryCamera->getRenderPosition();

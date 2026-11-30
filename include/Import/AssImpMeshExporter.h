@@ -461,6 +461,4 @@ private:
     QMap<QString, int> _lastEmbeddedIndexMapping;
     QMap<QString, QString> _packedTextureCache;  // key: "metallic_path|roughness_path" -> packed_file_path
 
-    // Built during exportMeshes when variantNames is non-empty; passed to GltfPostProcessor.
-    QVector<MeshVariantExportEntry> _lastVariantEntries;
 };
