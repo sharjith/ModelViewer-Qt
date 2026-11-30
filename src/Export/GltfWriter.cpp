@@ -3,16 +3,24 @@
 #include "ExportSession.h"
 #include "GltfBinaryBuffer.h"
 #include "GltfMaterialWriter.h"
+#include "GltfCameraData.h"
 #include "GltfTextureStore.h"
+#include "GltfVariantData.h"
+#include "PunctualLights.h"
 #include "SceneMesh.h"
 
 #include <assimp/scene.h>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <QByteArray>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -27,6 +35,7 @@
 #include <limits>
 #include <map>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <config.h>
@@ -130,10 +139,11 @@ class GltfBuilder
 public:
     // sceneMeshes: the SceneMesh of every aiMesh (same order), which the materials are read from; may be null (no materials).
     // metresPerSceneUnit: per child of the scene's root node, 0 = unit unknown (see ExportRequest).
+    // settings: the lights, cameras and material variants of the scene (may be null: none are written).
     GltfBuilder(const aiScene* scene, const std::vector<SceneMesh*>* sceneMeshes, const std::vector<double>* metresPerSceneUnit,
-                ExportSession& session)
-        : _scene(scene), _sceneMeshes(sceneMeshes), _metresPerSceneUnit(metresPerSceneUnit), _session(session), _textures(session),
-          _materialWriter(_textures, session, _extensionsUsed)
+                const AssImpMeshExporter::ExportSettings* settings, ExportSession& session)
+        : _scene(scene), _sceneMeshes(sceneMeshes), _metresPerSceneUnit(metresPerSceneUnit), _settings(settings), _session(session),
+          _textures(session), _materialWriter(_textures, session, _extensionsUsed)
     {
     }
 
@@ -165,6 +175,12 @@ private:
     int addFloatAttribute(const std::vector<float>& values, std::size_t count, int components, const char* type, bool withBounds);
     // The glTF material index for an aiMesh (-1: none) and the texture-coordinate sets its textures read.
     int materialFor(unsigned int meshIndex, unsigned int* uvMask);
+    // The material of a mesh that has KHR_materials_variants: its own (default) material, the variant materials, and the mappings of
+    // variants to them. False when the mesh has no variants or variants are not exported (use materialFor()).
+    bool variantMaterialsFor(unsigned int meshIndex, int* materialIndex, unsigned int* uvMask, bool* needsTangents, QJsonArray* mappings);
+    void addLights();
+    void addCameras();
+    double unitScaleForExtras() const;
     bool primitiveFor(unsigned int meshIndex, QJsonObject& out);
     int meshFor(const aiNode* node);
     int addNode(const aiNode* node, double scale = 1.0);
@@ -172,6 +188,7 @@ private:
     const aiScene* _scene;
     const std::vector<SceneMesh*>* _sceneMeshes;
     const std::vector<double>* _metresPerSceneUnit;
+    const AssImpMeshExporter::ExportSettings* _settings;
     ExportSession& _session;
     GltfBinaryBuffer _bin;
     GltfTextureStore _textures;
@@ -182,6 +199,13 @@ private:
     std::unordered_map<unsigned int, int> _materialByIndex;        // aiMesh::mMaterialIndex -> glTF material (-1: none)
     std::unordered_map<unsigned int, unsigned int> _uvMaskByMaterial;
     std::unordered_map<unsigned int, bool> _tangentsByMaterial;     // aiMesh::mMaterialIndex -> the material reads a tangent space
+    std::map<std::pair<QString, int>, int> _variantMaterialByKey;   // (source file, variant material key) -> glTF material
+    std::map<int, unsigned int> _uvMaskByGltfMaterial;              // glTF material -> texture-coordinate sets its textures read
+    std::map<int, bool> _tangentsByGltfMaterial;                    // glTF material -> it reads a tangent space
+    QHash<QString, int> _nodeIndexByAiName;                         // aiNode name -> first glTF node of that name
+    QJsonArray _lightsJson;                                         // KHR_lights_punctual definitions
+    QJsonArray _camerasJson;
+    bool _variantsWritten = false;
     QJsonArray _bufferViews;
     QJsonArray _accessors;
     std::vector<QJsonObject> _meshes;
@@ -243,6 +267,228 @@ int GltfBuilder::materialFor(unsigned int meshIndex, unsigned int* uvMask)
     const int index = _materialsJson.size() - 1;
     _materialByIndex[key] = index;
     return index;
+}
+
+bool GltfBuilder::variantMaterialsFor(unsigned int meshIndex, int* materialIndex, unsigned int* uvMask, bool* needsTangents, QJsonArray* mappings)
+{
+    if (!_settings || _settings->variantNames.isEmpty() || !_sceneMeshes || _sceneMeshes->size() != _scene->mNumMeshes)
+        return false;
+    const SceneMesh* source = (*_sceneMeshes)[meshIndex];
+    if (!source || !source->hasVariants() || source->variantMappings().isEmpty())
+        return false;
+
+    const QString file = source->getSourceFile();
+    const int defaultKey = source->getOriginalMaterialIndex();
+    // The mesh's runtime material follows the variant that is selected in the viewer; the file's own default material is the one the
+    // primitive keeps, so a variant selection in the viewer is not baked into the export.
+    const Material defaultMaterial = source->materialForVariant(-1) ? *source->materialForVariant(-1) : source->getMaterial();
+
+    *uvMask = 0;
+    *needsTangents = false;
+    const auto glTFMaterial = [&](int key, const Material& material) -> int {
+        const std::pair<QString, int> id(file, key);
+        const auto known = _variantMaterialByKey.find(id);
+        if (known != _variantMaterialByKey.end())
+            return known->second;
+        _materialsJson.append(_materialWriter.build(material, QString()));
+        const int index = _materialsJson.size() - 1;
+        _variantMaterialByKey[id] = index;
+        _uvMaskByGltfMaterial[index] = GltfMaterialWriter::usedUvChannels(material);
+        _tangentsByGltfMaterial[index] = GltfMaterialWriter::needsTangents(material);
+        return index;
+    };
+
+    *materialIndex = glTFMaterial(defaultKey, defaultMaterial);
+    *uvMask |= _uvMaskByGltfMaterial[*materialIndex];
+    *needsTangents = *needsTangents || _tangentsByGltfMaterial[*materialIndex];
+
+    const QMap<int, Material>& variantMaterials = source->allVariantMaterials();
+    for (const GltfVariantMapping& mapping : source->variantMappings())
+    {
+        int index = -1;
+        if (mapping.materialIndex == defaultKey)
+            index = *materialIndex;
+        else if (variantMaterials.contains(mapping.materialIndex))
+            index = glTFMaterial(mapping.materialIndex, variantMaterials.value(mapping.materialIndex));
+        if (index < 0)
+        {
+            _session.warn(QStringLiteral("mesh \"%1\": a material variant refers to material %2, which was not found; the mapping is left out")
+                .arg(source->getName()).arg(mapping.materialIndex));
+            continue;
+        }
+        *uvMask |= _uvMaskByGltfMaterial[index];
+        *needsTangents = *needsTangents || _tangentsByGltfMaterial[index];
+
+        QJsonArray variants;
+        for (const int variant : mapping.variantIndices)
+            variants.append(variant);
+        QJsonObject entry;
+        entry.insert(QStringLiteral("material"), index);
+        entry.insert(QStringLiteral("variants"), variants);
+        mappings->append(entry);
+    }
+    return true;
+}
+
+// Lights and cameras are written in the unit of the first exported file that has a known one (the scene hands them over without
+// saying which file they belong to), or unscaled when none has.
+double GltfBuilder::unitScaleForExtras() const
+{
+    if (_metresPerSceneUnit)
+        for (const double scale : *_metresPerSceneUnit)
+            if (scale > 0.0)
+                return scale;
+    return 1.0;
+}
+
+void GltfBuilder::addLights()
+{
+    if (!_settings || _settings->lights.empty())
+        return;
+    const double unit = unitScaleForExtras();
+
+    for (std::size_t i = 0; i < _settings->lights.size(); ++i)
+    {
+        const GPULight& light = _settings->lights[i];
+        QString type;
+        const LightType lightType = static_cast<LightType>(light.type);
+        if (lightType == LightType::Directional) type = QStringLiteral("directional");
+        else if (lightType == LightType::Point) type = QStringLiteral("point");
+        else if (lightType == LightType::Spot) type = QStringLiteral("spot");
+        else
+        {
+            _session.warn(QStringLiteral("light %1 has an unknown type (%2) and was left out").arg(i).arg(light.type));
+            continue;
+        }
+
+        const QString name = (static_cast<qsizetype>(i) < _settings->lightNames.size() && !_settings->lightNames[static_cast<qsizetype>(i)].isEmpty())
+            ? _settings->lightNames[static_cast<qsizetype>(i)] : QStringLiteral("light_%1").arg(i);
+
+        QJsonObject definition;
+        definition.insert(QStringLiteral("type"), type);
+        definition.insert(QStringLiteral("name"), name);
+        definition.insert(QStringLiteral("intensity"), static_cast<double>(light.intensity));
+        if (std::fabs(light.color.x - 1.0f) > 0.001f || std::fabs(light.color.y - 1.0f) > 0.001f || std::fabs(light.color.z - 1.0f) > 0.001f)
+            definition.insert(QStringLiteral("color"), QJsonArray{ static_cast<double>(light.color.x), static_cast<double>(light.color.y), static_cast<double>(light.color.z) });
+        if (lightType != LightType::Directional && light.range > 0.0f)
+            definition.insert(QStringLiteral("range"), static_cast<double>(light.range) * unit);
+        if (lightType == LightType::Spot)
+        {
+            QJsonObject spot;
+            spot.insert(QStringLiteral("innerConeAngle"), static_cast<double>(std::acos(glm::clamp(light.innerConeCos, -1.0f, 1.0f))));
+            spot.insert(QStringLiteral("outerConeAngle"), static_cast<double>(std::acos(glm::clamp(light.outerConeCos, -1.0f, 1.0f))));
+            definition.insert(QStringLiteral("spot"), spot);
+        }
+        const int lightIndex = _lightsJson.size();
+        _lightsJson.append(definition);
+
+        // A light lives on a node: the position is the translation and the direction the rotation away from glTF's -Z.
+        QJsonObject node;
+        node.insert(QStringLiteral("name"), name);
+        node.insert(QStringLiteral("translation"), QJsonArray{ static_cast<double>(light.position.x) * unit, static_cast<double>(light.position.y) * unit,
+                                                                 static_cast<double>(light.position.z) * unit });
+        const glm::vec3 defaultDirection(0.0f, 0.0f, -1.0f);
+        const glm::vec3 direction = glm::normalize(light.direction);
+        const float dot = glm::dot(defaultDirection, direction);
+        glm::quat rotation;
+        if (dot >= 1.0f - 1e-6f)
+            rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        else if (dot <= -1.0f + 1e-6f)
+            rotation = glm::angleAxis(glm::pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f));
+        else
+            rotation = glm::angleAxis(std::acos(dot), glm::normalize(glm::cross(defaultDirection, direction)));
+        if (rotation.x != 0.0f || rotation.y != 0.0f || rotation.z != 0.0f || rotation.w != 1.0f)
+            node.insert(QStringLiteral("rotation"), QJsonArray{ static_cast<double>(rotation.x), static_cast<double>(rotation.y),
+                                                                  static_cast<double>(rotation.z), static_cast<double>(rotation.w) });
+        QJsonObject reference;
+        reference.insert(QStringLiteral("light"), lightIndex);
+        QJsonObject extensions;
+        extensions.insert(QStringLiteral("KHR_lights_punctual"), reference);
+        node.insert(QStringLiteral("extensions"), extensions);
+
+        _nodes.push_back(node);
+        _sceneRoots.push_back(static_cast<int>(_nodes.size()) - 1);
+    }
+    if (!_lightsJson.isEmpty())
+        _extensionsUsed.insert(QStringLiteral("KHR_lights_punctual"));
+}
+
+void GltfBuilder::addCameras()
+{
+    if (!_settings || _settings->cameras.isEmpty())
+        return;
+    const double unit = unitScaleForExtras();
+
+    for (const GltfCameraEntry& camera : _settings->cameras)
+    {
+        const QString name = camera.name.isEmpty() ? camera.nodeName : camera.name;
+        QJsonObject definition;
+        if (!name.isEmpty())
+            definition.insert(QStringLiteral("name"), name);
+        if (camera.type == GltfCameraType::Perspective)
+        {
+            definition.insert(QStringLiteral("type"), QStringLiteral("perspective"));
+            QJsonObject perspective;
+            perspective.insert(QStringLiteral("yfov"), static_cast<double>(camera.fovYRadians));
+            perspective.insert(QStringLiteral("znear"), static_cast<double>(camera.zNear) * unit);
+            if (camera.zFar > 0.0f && camera.zFar < 1e38f)
+                perspective.insert(QStringLiteral("zfar"), static_cast<double>(camera.zFar) * unit);
+            definition.insert(QStringLiteral("perspective"), perspective); // the aspect ratio is left out: the viewer takes it from its window
+        }
+        else
+        {
+            definition.insert(QStringLiteral("type"), QStringLiteral("orthographic"));
+            QJsonObject orthographic;
+            orthographic.insert(QStringLiteral("xmag"), static_cast<double>(camera.xMag) * unit);
+            orthographic.insert(QStringLiteral("ymag"), static_cast<double>(camera.yMag) * unit);
+            orthographic.insert(QStringLiteral("znear"), static_cast<double>(camera.zNear) * unit);
+            orthographic.insert(QStringLiteral("zfar"), static_cast<double>(camera.zFar) * unit);
+            definition.insert(QStringLiteral("orthographic"), orthographic);
+        }
+
+        // A camera captured from the viewport has no node of its own: it gets a new root node from its pose. An imported camera is
+        // wired to the node that hosted it.
+        int hostNode = -1;
+        if (!camera.needsNewNode)
+        {
+            const QString target = camera.nodeName.isEmpty() ? camera.name : camera.nodeName;
+            const auto found = _nodeIndexByAiName.constFind(target);
+            if (found != _nodeIndexByAiName.constEnd() && !_nodes[static_cast<std::size_t>(found.value())].contains(QStringLiteral("camera")))
+                hostNode = found.value();
+            else if (found == _nodeIndexByAiName.constEnd())
+            {
+                _session.warn(QStringLiteral("camera \"%1\": its node \"%2\" is not in the exported hierarchy; the camera was left out").arg(name, target));
+                continue;
+            }
+        }
+
+        const int cameraIndex = _camerasJson.size();
+        _camerasJson.append(definition);
+
+        if (hostNode >= 0)
+        {
+            _nodes[static_cast<std::size_t>(hostNode)].insert(QStringLiteral("camera"), cameraIndex);
+            continue;
+        }
+
+        const glm::vec3 direction = glm::normalize(glm::vec3(camera.worldDirection.x(), camera.worldDirection.y(), camera.worldDirection.z()));
+        glm::vec3 up(camera.worldUp.x(), camera.worldUp.y(), camera.worldUp.z());
+        const glm::vec3 right = glm::normalize(glm::cross(direction, up));
+        up = glm::normalize(glm::cross(right, direction));
+        const glm::quat rotation = glm::quat_cast(glm::mat3(right, up, -direction)); // a glTF camera looks down -Z with +Y up
+
+        QJsonObject node;
+        if (!name.isEmpty())
+            node.insert(QStringLiteral("name"), name);
+        node.insert(QStringLiteral("camera"), cameraIndex);
+        node.insert(QStringLiteral("translation"), QJsonArray{ static_cast<double>(camera.worldPosition.x()) * unit,
+                                                                 static_cast<double>(camera.worldPosition.y()) * unit,
+                                                                 static_cast<double>(camera.worldPosition.z()) * unit });
+        node.insert(QStringLiteral("rotation"), QJsonArray{ static_cast<double>(rotation.x), static_cast<double>(rotation.y),
+                                                              static_cast<double>(rotation.z), static_cast<double>(rotation.w) });
+        _nodes.push_back(node);
+        _sceneRoots.push_back(static_cast<int>(_nodes.size()) - 1);
+    }
 }
 
 bool GltfBuilder::finishImages(bool glb, const QString& outputPath, QString* error)
@@ -460,7 +706,12 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
 
     // The material first: it says which texture-coordinate sets are really read.
     unsigned int uvMask = 0;
-    const int materialIndex = materialFor(meshIndex, &uvMask);
+    QJsonArray variantMappings;
+    bool variantTangents = false;
+    int materialIndex = -1;
+    const bool hasVariantMaterials = variantMaterialsFor(meshIndex, &materialIndex, &uvMask, &variantTangents, &variantMappings);
+    if (!hasVariantMaterials)
+        materialIndex = materialFor(meshIndex, &uvMask);
 
     // TANGENT (VEC4: tangent and handedness) for a primitive whose material reads a tangent space. The tangents are the ones the viewer
     // holds (the file's own, or the ones it computed). The scene keeps V flipped like the V of TEXCOORD, so its bitangent already
@@ -468,7 +719,7 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
     if (hasNormals && mesh->mTangents && mesh->mBitangents && materialIndex >= 0)
     {
         const auto wanted = _tangentsByMaterial.find(mesh->mMaterialIndex);
-        if (wanted != _tangentsByMaterial.end() && wanted->second)
+        if (variantTangents || (!hasVariantMaterials && wanted != _tangentsByMaterial.end() && wanted->second))
         {
             bool anyTangent = false;
             std::vector<float> tangents(n * 4);
@@ -557,6 +808,16 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
         primitive.insert(QStringLiteral("mode"), num(mode));
     if (materialIndex >= 0)
         primitive.insert(QStringLiteral("material"), num(materialIndex));
+    if (!variantMappings.isEmpty())
+    {
+        QJsonObject variantExtension;
+        variantExtension.insert(QStringLiteral("mappings"), variantMappings);
+        QJsonObject extensions;
+        extensions.insert(QStringLiteral("KHR_materials_variants"), variantExtension);
+        primitive.insert(QStringLiteral("extensions"), extensions);
+        _extensionsUsed.insert(QStringLiteral("KHR_materials_variants"));
+        _variantsWritten = true;
+    }
 
     entry.valid = true;
     entry.json = primitive;
@@ -612,6 +873,8 @@ int GltfBuilder::addNode(const aiNode* node, double scale)
 
     QJsonObject object;
     const QString nodeName = toQString(node->mName);
+    if (!nodeName.isEmpty() && !_nodeIndexByAiName.contains(nodeName))
+        _nodeIndexByAiName.insert(nodeName, index); // cameras find their hosting node by this name, generated names included
     if (!nodeName.isEmpty() && !isGeneratedNodeName(nodeName))
         object.insert(QStringLiteral("name"), nodeName);
     writeNodeTransform(scale == 1.0 ? node->mTransformation : scaledPlacement(node->mTransformation, scale), object);
@@ -671,6 +934,9 @@ void GltfBuilder::build()
     {
         _sceneRoots.push_back(addNode(root));
     }
+
+    addLights();
+    addCameras();
 }
 
 QJsonObject GltfBuilder::json(const QString& binaryUri) const
@@ -705,6 +971,8 @@ QJsonObject GltfBuilder::json(const QString& binaryUri) const
             meshes.append(mesh);
         root.insert(QStringLiteral("meshes"), meshes);
     }
+    if (!_camerasJson.isEmpty())
+        root.insert(QStringLiteral("cameras"), _camerasJson);
     if (!_materialsJson.isEmpty())
         root.insert(QStringLiteral("materials"), _materialsJson);
     if (!_textures.textures().isEmpty())
@@ -717,6 +985,21 @@ QJsonObject GltfBuilder::json(const QString& binaryUri) const
         root.insert(QStringLiteral("accessors"), _accessors);
     if (!_bufferViews.isEmpty())
         root.insert(QStringLiteral("bufferViews"), _bufferViews);
+
+    {
+        QJsonObject rootExtensions;
+        if (!_lightsJson.isEmpty())
+            rootExtensions.insert(QStringLiteral("KHR_lights_punctual"), QJsonObject{ { QStringLiteral("lights"), _lightsJson } });
+        if (_variantsWritten && _settings)
+        {
+            QJsonArray variants;
+            for (const QString& name : _settings->variantNames)
+                variants.append(QJsonObject{ { QStringLiteral("name"), name } });
+            rootExtensions.insert(QStringLiteral("KHR_materials_variants"), QJsonObject{ { QStringLiteral("variants"), variants } });
+        }
+        if (!rootExtensions.isEmpty())
+            root.insert(QStringLiteral("extensions"), rootExtensions);
+    }
 
     if (!_extensionsUsed.isEmpty())
     {
@@ -757,7 +1040,7 @@ ExportResult GltfWriter::write(const ExportRequest& request) const
 
     ExportSession session(glb ? QStringLiteral("glb") : QStringLiteral("gltf"));
 
-    GltfBuilder builder(request.scene, request.meshes, &request.metresPerSceneUnit, session);
+    GltfBuilder builder(request.scene, request.meshes, &request.metresPerSceneUnit, request.settings, session);
     builder.build();
     session.phase("1 nodes, meshes, accessors, materials");
 
