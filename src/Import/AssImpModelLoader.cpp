@@ -923,8 +923,84 @@ AssImpModelLoader::AssImpModelLoader() : QObject(),
 	_importer.SetProgressHandler(_progHandler);
 	connect(_progHandler, SIGNAL(fileReadProcessed(float)), this, SLOT(processFileReadProgress(float)));
 
-	_autoOrient = QSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName())
-		.value("assimpAutoOrientCheckBox", true).toBool();
+	{
+		const QSettings importSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+		_autoOrient = importSettings.value("assimpAutoOrientCheckBox", true).toBool();
+		// Settings > Import/Export > Auto Scale Models (default on): a loader is created per import, so a change applies to the next one.
+		_autoScale = importSettings.value("assimpAutoScaleCheckBox", true).toBool();
+	}
+}
+
+namespace
+{
+	// Assimp's aiProcess_JoinIdenticalVertices treats two vertices as the same when they are closer than an absolute 1e-5
+	// (JoinVerticesProcess.cpp, CompareVerticesAlmostEqual), whatever the size of the mesh. A mesh whose vertices lie that close
+	// together collapses into a handful of vertices (a glTF model of the public sample collection, scaled to 1e-4, lost the
+	// vertices of its text labels this way). Auto-scale cannot help: it is applied to the finished scene, after the join.
+	// Reads the POSITION bounds of a glTF / GLB file's meshes (the JSON only, not the binary data) and returns the diagonal of
+	// the smallest mesh, or a negative value when it cannot be told.
+	double smallestGltfMeshDiagonal(const QString& path)
+	{
+		QFile file(path);
+		if (!file.open(QIODevice::ReadOnly))
+			return -1.0;
+
+		QByteArray json;
+		if (path.endsWith(QStringLiteral(".glb"), Qt::CaseInsensitive))
+		{
+			const QByteArray head = file.read(20); // 12-byte header, then the first chunk's length and type
+			if (head.size() < 20 || head.mid(0, 4) != "glTF" || head.mid(16, 4) != "JSON")
+				return -1.0;
+			const auto u32 = [&head](int at) {
+				return static_cast<quint32>(static_cast<unsigned char>(head[at]))
+					| (static_cast<quint32>(static_cast<unsigned char>(head[at + 1])) << 8)
+					| (static_cast<quint32>(static_cast<unsigned char>(head[at + 2])) << 16)
+					| (static_cast<quint32>(static_cast<unsigned char>(head[at + 3])) << 24);
+			};
+			const quint32 length = u32(12);
+			if (length == 0 || length > 512u * 1024u * 1024u)
+				return -1.0;
+			json = file.read(length);
+		}
+		else
+		{
+			if (file.size() > 512LL * 1024 * 1024)
+				return -1.0;
+			json = file.readAll();
+		}
+
+		const QJsonObject root = QJsonDocument::fromJson(json).object();
+		const QJsonArray accessors = root.value(QStringLiteral("accessors")).toArray();
+		double smallest = -1.0;
+		for (const QJsonValue& meshValue : root.value(QStringLiteral("meshes")).toArray())
+		{
+			for (const QJsonValue& primValue : meshValue.toObject().value(QStringLiteral("primitives")).toArray())
+			{
+				const int index = primValue.toObject().value(QStringLiteral("attributes")).toObject()
+					.value(QStringLiteral("POSITION")).toInt(-1);
+				if (index < 0 || index >= accessors.size())
+					continue;
+				const QJsonObject accessor = accessors.at(index).toObject();
+				const QJsonArray lo = accessor.value(QStringLiteral("min")).toArray();
+				const QJsonArray hi = accessor.value(QStringLiteral("max")).toArray();
+				if (lo.size() < 3 || hi.size() < 3)
+					continue;
+				double sum = 0.0;
+				for (int k = 0; k < 3; ++k)
+				{
+					const double d = hi.at(k).toDouble() - lo.at(k).toDouble();
+					sum += d * d;
+				}
+				const double diagonal = std::sqrt(sum);
+				if (diagonal > 0.0 && (smallest < 0.0 || diagonal < smallest))
+					smallest = diagonal;
+			}
+		}
+		return smallest;
+	}
+
+	// A mesh with a diagonal below this has vertices within a few 1e-5 of each other for any realistic vertex count.
+	constexpr double kTinyMeshDiagonal = 0.01;
 }
 
 namespace
@@ -1864,7 +1940,16 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 		if (wantOptimizeMesh)
 			importFlags |= aiProcess_OptimizeMeshes;
 		if (wantRemoveDuplicates)
-			importFlags |= aiProcess_JoinIdenticalVertices;
+		{
+			// A glTF file's vertices are indexed already, so skipping the join for a model with tiny meshes costs next to
+			// nothing, while joining them would collapse their vertices (see smallestGltfMeshDiagonal()).
+			const double smallestMesh = isGltfFile ? smallestGltfMeshDiagonal(qPathCheck) : -1.0;
+			if (smallestMesh > 0.0 && smallestMesh < kTinyMeshDiagonal)
+				qDebug().noquote() << QStringLiteral("[Import] vertex joining skipped: the smallest mesh of this glTF file is only %1 units across")
+					.arg(smallestMesh, 0, 'g', 3);
+			else
+				importFlags |= aiProcess_JoinIdenticalVertices;
+		}
 
 		if (!isGltfFile)
 		{

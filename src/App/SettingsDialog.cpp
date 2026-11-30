@@ -483,6 +483,7 @@ void SettingsDialog::applySettings()
     settings.setValue("assimpOptimizeMeshCheckBox", import_assimpOptimizeMesh);
     settings.setValue("assimpRemoveDuplicatesCheckBox", import_assimpRemoveDuplicates);
     settings.setValue("assimpAutoOrientCheckBox", import_assimpAutoOrientModel);
+    settings.setValue("assimpAutoScaleCheckBox", import_assimpAutoScaleModel);
 
 	// Import/Export Tab - Export
 	settings.setValue("radioButtonExportScene", export_exportScene);
@@ -682,6 +683,7 @@ void SettingsDialog::setDefaultValues()
     ui->assimpOptimizeMeshCheckBox->setChecked(true);
     ui->assimpRemoveDuplicatesCheckBox->setChecked(true);
 	ui->assimpAutoOrientCheckBox->setChecked(true);
+	ui->assimpAutoScaleCheckBox->setChecked(true);
 
     // Import/Export Tab - Export
     ui->radioButtonExportScene->setChecked(true);
@@ -868,6 +870,7 @@ void SettingsDialog::syncStateFromUi()
     import_assimpOptimizeMesh = ui->assimpOptimizeMeshCheckBox->isChecked();
     import_assimpRemoveDuplicates = ui->assimpRemoveDuplicatesCheckBox->isChecked();
     import_assimpAutoOrientModel = ui->assimpAutoOrientCheckBox->isChecked();
+    import_assimpAutoScaleModel = ui->assimpAutoScaleCheckBox->isChecked();
     export_exportScene = ui->radioButtonExportScene->isChecked();
     export_exportMeshes = ui->radioButtonExportMeshes->isChecked();
 
@@ -1090,6 +1093,8 @@ void SettingsDialog::loadSettings()
     ui->assimpRemoveDuplicatesCheckBox->setChecked(bVal);
     bVal = settings.value("assimpAutoOrientCheckBox", ui->assimpAutoOrientCheckBox->isChecked()).toBool();
     ui->assimpAutoOrientCheckBox->setChecked(bVal);
+    bVal = settings.value("assimpAutoScaleCheckBox", ui->assimpAutoScaleCheckBox->isChecked()).toBool();
+    ui->assimpAutoScaleCheckBox->setChecked(bVal);
 	bVal = settings.value("radioButtonExportScene", ui->radioButtonExportScene->isChecked()).toBool();
 	ui->radioButtonExportScene->setChecked(bVal);
 	bVal = settings.value("radioButtonExportMeshes", ui->radioButtonExportMeshes->isChecked()).toBool();
@@ -1218,6 +1223,7 @@ void SettingsDialog::restoreDefaults()
         ui->assimpGenNormalsCheckBox, ui->assimpSmoothNormalsCheckBox,
         ui->assimpCalcTangentsCheckBox, ui->assimpOptimizeMeshCheckBox, ui->assimpRemoveDuplicatesCheckBox,
 		ui->assimpAutoOrientCheckBox,
+		ui->assimpAutoScaleCheckBox,
         ui->radioButtonExportScene, ui->radioButtonExportMeshes,
         ui->enableLoggingCheckBox, ui->enableConsoleCheckBox, ui->logLevelComboBox,
         ui->consoleBufferLinesSpinBox,
@@ -1663,6 +1669,11 @@ void SettingsDialog::on_assimpRemoveDuplicatesCheckBox_stateChanged()
 void SettingsDialog::on_assimpAutoOrientCheckBox_stateChanged()
 {
 	import_assimpAutoOrientModel = ui->assimpAutoOrientCheckBox->isChecked();
+}
+
+void SettingsDialog::on_assimpAutoScaleCheckBox_stateChanged()
+{
+	import_assimpAutoScaleModel = ui->assimpAutoScaleCheckBox->isChecked();
 }
 
 void SettingsDialog::on_radioButtonExportScene_toggled(bool checked)

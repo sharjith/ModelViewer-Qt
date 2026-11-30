@@ -224,6 +224,7 @@ private slots:
     void on_assimpOptimizeMeshCheckBox_stateChanged();
     void on_assimpRemoveDuplicatesCheckBox_stateChanged();
 	void on_assimpAutoOrientCheckBox_stateChanged();
+	void on_assimpAutoScaleCheckBox_stateChanged();
 	void on_radioButtonExportScene_toggled(bool checked);
     void on_radioButtonExportMeshes_toggled(bool checked);
     void on_checkProgressiveLoading_stateChanged();
@@ -361,6 +362,7 @@ private:
     bool import_assimpOptimizeMesh = true;
     bool import_assimpRemoveDuplicates = true;
 	bool import_assimpAutoOrientModel = true;
+	bool import_assimpAutoScaleModel = true;
 
     bool export_exportScene = true;
     bool export_exportMeshes = false;
