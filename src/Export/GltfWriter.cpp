@@ -2,6 +2,9 @@
 
 #include "ExportSession.h"
 #include "GltfBinaryBuffer.h"
+#include "GltfMaterialWriter.h"
+#include "GltfTextureStore.h"
+#include "SceneMesh.h"
 
 #include <assimp/scene.h>
 
@@ -14,6 +17,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUrl>
 #include <QtEndian>
 
@@ -112,13 +116,19 @@ void writeNodeTransform(const aiMatrix4x4& m, QJsonObject& node)
 class GltfBuilder
 {
 public:
-    GltfBuilder(const aiScene* scene, ExportSession& session)
-        : _scene(scene), _session(session)
+    // sceneMeshes: the SceneMesh of every aiMesh (same order), which the materials are read from; may be null (no materials).
+    GltfBuilder(const aiScene* scene, const std::vector<SceneMesh*>* sceneMeshes, ExportSession& session)
+        : _scene(scene), _sceneMeshes(sceneMeshes), _session(session), _textures(session),
+          _materialWriter(_textures, session, _extensionsUsed)
     {
     }
 
-    // Creates every node / mesh / accessor; afterwards the JSON object and the binary buffer are ready.
+    // Creates every node / mesh / accessor / material; afterwards the JSON object and the binary buffer are ready.
     void build();
+
+    // Writes the images: into the binary buffer (GLB) or as files next to the .gltf. Call after build(), before json().
+    // Returns false (and sets `error`) when a file cannot be written.
+    bool finishImages(bool glb, const QString& outputPath, QString* error);
 
     // The glTF JSON object; `binaryUri` is the .bin file name for .gltf output, empty for GLB.
     QJsonObject json(const QString& binaryUri) const;
@@ -139,13 +149,23 @@ private:
     int addAccessor(int bufferView, int componentType, std::size_t count, const char* type,
                     const std::vector<double>* minValues, const std::vector<double>* maxValues);
     int addFloatAttribute(const std::vector<float>& values, std::size_t count, int components, const char* type, bool withBounds);
+    // The glTF material index for an aiMesh (-1: none) and the texture-coordinate sets its textures read.
+    int materialFor(unsigned int meshIndex, unsigned int* uvMask);
     bool primitiveFor(unsigned int meshIndex, QJsonObject& out);
     int meshFor(const aiNode* node);
     int addNode(const aiNode* node);
 
     const aiScene* _scene;
+    const std::vector<SceneMesh*>* _sceneMeshes;
     ExportSession& _session;
     GltfBinaryBuffer _bin;
+    GltfTextureStore _textures;
+    QSet<QString> _extensionsUsed;
+    GltfMaterialWriter _materialWriter;
+    QJsonArray _materialsJson;
+    QJsonArray _imagesJson;
+    std::unordered_map<unsigned int, int> _materialByIndex;        // aiMesh::mMaterialIndex -> glTF material (-1: none)
+    std::unordered_map<unsigned int, unsigned int> _uvMaskByMaterial;
     QJsonArray _bufferViews;
     QJsonArray _accessors;
     std::vector<QJsonObject> _meshes;
@@ -163,9 +183,121 @@ int GltfBuilder::addBufferView(std::size_t byteOffset, std::size_t byteLength, i
     view.insert(QStringLiteral("buffer"), num(0));
     view.insert(QStringLiteral("byteOffset"), num(static_cast<double>(byteOffset)));
     view.insert(QStringLiteral("byteLength"), num(static_cast<double>(byteLength)));
-    view.insert(QStringLiteral("target"), num(target));
+    if (target != 0) // image data has no target
+        view.insert(QStringLiteral("target"), num(target));
     _bufferViews.append(view);
     return _bufferViews.size() - 1;
+}
+
+int GltfBuilder::materialFor(unsigned int meshIndex, unsigned int* uvMask)
+{
+    *uvMask = 0;
+    const aiMesh* mesh = _scene->mMeshes[meshIndex];
+    if (!_sceneMeshes || _sceneMeshes->size() != _scene->mNumMeshes || mesh->mMaterialIndex >= _scene->mNumMaterials)
+        return -1;
+
+    const unsigned int key = mesh->mMaterialIndex;
+    const auto known = _materialByIndex.find(key);
+    if (known != _materialByIndex.end())
+    {
+        *uvMask = _uvMaskByMaterial[key];
+        return known->second;
+    }
+
+    // The scene builder shares one aiMaterial between meshes with the same material: the first mesh that uses it is the source.
+    const SceneMesh* source = (*_sceneMeshes)[meshIndex];
+    if (!source)
+    {
+        _materialByIndex[key] = -1;
+        return -1;
+    }
+    const Material material = source->getMaterial();
+    _uvMaskByMaterial[key] = GltfMaterialWriter::usedUvChannels(material);
+    *uvMask = _uvMaskByMaterial[key];
+
+    QString fallbackName;
+    if (_scene->mMaterials[key])
+    {
+        aiString aiName;
+        if (_scene->mMaterials[key]->Get(AI_MATKEY_NAME, aiName) == aiReturn_SUCCESS)
+            fallbackName = toQString(aiName);
+    }
+    _materialsJson.append(_materialWriter.build(material, fallbackName));
+    const int index = _materialsJson.size() - 1;
+    _materialByIndex[key] = index;
+    return index;
+}
+
+bool GltfBuilder::finishImages(bool glb, const QString& outputPath, QString* error)
+{
+    const std::vector<GltfTextureStore::Image>& images = _textures.images();
+    if (images.empty())
+        return true;
+
+    const QFileInfo outputInfo(outputPath);
+    const QString folderName = outputInfo.completeBaseName() + QStringLiteral("_textures");
+    QSet<QString> usedNames;
+
+    for (const GltfTextureStore::Image& image : images)
+    {
+        QJsonObject json;
+        if (glb)
+        {
+            QByteArray bytes = image.bytes;
+            if (!image.filePath.isEmpty())
+            {
+                QFile file(image.filePath);
+                if (!file.open(QIODevice::ReadOnly))
+                {
+                    *error = QStringLiteral("cannot read the texture %1").arg(image.filePath);
+                    return false;
+                }
+                bytes = file.readAll();
+            }
+            const std::size_t offset = _bin.append(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+            json.insert(QStringLiteral("bufferView"), num(addBufferView(offset, static_cast<std::size_t>(bytes.size()), 0)));
+        }
+        else
+        {
+            QDir dir = outputInfo.absoluteDir();
+            if (!dir.mkpath(folderName))
+            {
+                *error = QStringLiteral("cannot create the folder %1").arg(dir.filePath(folderName));
+                return false;
+            }
+            // A file name once only: the second texture with the same name gets a number.
+            QString fileName = image.fileName.isEmpty() ? QStringLiteral("image.png") : image.fileName;
+            const QFileInfo nameInfo(fileName);
+            for (int n = 2; usedNames.contains(fileName.toLower()); ++n)
+                fileName = QStringLiteral("%1_%2.%3").arg(nameInfo.completeBaseName()).arg(n).arg(nameInfo.suffix());
+            usedNames.insert(fileName.toLower());
+
+            const QString target = dir.filePath(folderName + QLatin1Char('/') + fileName);
+            QFile::remove(target);
+            bool good = false;
+            if (!image.filePath.isEmpty())
+            {
+                good = QFile::copy(image.filePath, target);
+            }
+            else
+            {
+                QFile out(target);
+                good = out.open(QIODevice::WriteOnly) && out.write(image.bytes) == image.bytes.size();
+                out.close();
+            }
+            if (!good)
+            {
+                *error = QStringLiteral("cannot write the texture %1").arg(target);
+                return false;
+            }
+            const QString uri = QString::fromLatin1(QUrl::toPercentEncoding(folderName)) + QLatin1Char('/')
+                + QString::fromLatin1(QUrl::toPercentEncoding(fileName));
+            json.insert(QStringLiteral("uri"), uri);
+        }
+        json.insert(QStringLiteral("mimeType"), image.mimeType);
+        _imagesJson.append(json);
+    }
+    return true;
 }
 
 int GltfBuilder::addAccessor(int bufferView, int componentType, std::size_t count, const char* type,
@@ -309,17 +441,30 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
         attributes.insert(QStringLiteral("NORMAL"), num(addFloatAttribute(_scratch, n, 3, "VEC3", false)));
     }
 
-    // TEXCOORD_n (the scene's values are the file's values: no flip)
+    // The material first: it says which texture-coordinate sets are really read.
+    unsigned int uvMask = 0;
+    const int materialIndex = materialFor(meshIndex, &uvMask);
+
+    // TEXCOORD_n. The scene keeps V with the origin at the bottom (OpenGL style, V' = 1 - V of the file); glTF's origin is the
+    // top-left, so V is flipped back on the way out (the Assimp writer this replaces did the same). The scene builder always
+    // provides TEXCOORD_0, all zeros for a mesh without texture coordinates: a set is only written when it holds data or a
+    // texture of the material reads it.
     _scratch.resize(n * 2);
     for (unsigned int ch = 0; ch < kMaxUvChannels && ch < AI_MAX_NUMBER_OF_TEXTURECOORDS; ++ch)
     {
         if (!mesh->mTextureCoords[ch])
             continue;
+        bool anyNonZero = false;
         for (std::size_t i = 0; i < n; ++i)
         {
-            _scratch[i * 2 + 0] = mesh->mTextureCoords[ch][i].x;
-            _scratch[i * 2 + 1] = mesh->mTextureCoords[ch][i].y;
+            const float u = mesh->mTextureCoords[ch][i].x;
+            const float v = mesh->mTextureCoords[ch][i].y;
+            anyNonZero = anyNonZero || u != 0.0f || v != 0.0f;
+            _scratch[i * 2 + 0] = u;
+            _scratch[i * 2 + 1] = 1.0f - v;
         }
+        if (!anyNonZero && !(uvMask & (1u << ch)))
+            continue;
         attributes.insert(QStringLiteral("TEXCOORD_%1").arg(ch), num(addFloatAttribute(_scratch, n, 2, "VEC2", false)));
     }
 
@@ -367,6 +512,8 @@ bool GltfBuilder::primitiveFor(unsigned int meshIndex, QJsonObject& out)
     primitive.insert(QStringLiteral("indices"), num(indexAccessor));
     if (mode != 4)
         primitive.insert(QStringLiteral("mode"), num(mode));
+    if (materialIndex >= 0)
+        primitive.insert(QStringLiteral("material"), num(materialIndex));
 
     entry.valid = true;
     entry.json = primitive;
@@ -503,10 +650,28 @@ QJsonObject GltfBuilder::json(const QString& binaryUri) const
             meshes.append(mesh);
         root.insert(QStringLiteral("meshes"), meshes);
     }
+    if (!_materialsJson.isEmpty())
+        root.insert(QStringLiteral("materials"), _materialsJson);
+    if (!_textures.textures().isEmpty())
+        root.insert(QStringLiteral("textures"), _textures.textures());
+    if (!_imagesJson.isEmpty())
+        root.insert(QStringLiteral("images"), _imagesJson);
+    if (!_textures.samplers().isEmpty())
+        root.insert(QStringLiteral("samplers"), _textures.samplers());
     if (!_accessors.isEmpty())
         root.insert(QStringLiteral("accessors"), _accessors);
     if (!_bufferViews.isEmpty())
         root.insert(QStringLiteral("bufferViews"), _bufferViews);
+
+    if (!_extensionsUsed.isEmpty())
+    {
+        QStringList names = _extensionsUsed.values();
+        names.sort();
+        QJsonArray used;
+        for (const QString& name : names)
+            used.append(name);
+        root.insert(QStringLiteral("extensionsUsed"), used);
+    }
 
     if (_bin.size() > 0)
     {
@@ -537,12 +702,17 @@ ExportResult GltfWriter::write(const ExportRequest& request) const
 
     ExportSession session(glb ? QStringLiteral("glb") : QStringLiteral("gltf"));
 
-    GltfBuilder builder(request.scene, session);
+    GltfBuilder builder(request.scene, request.meshes, session);
     builder.build();
-    session.phase("1 nodes, meshes, accessors");
+    session.phase("1 nodes, meshes, accessors, materials");
 
     if (builder.meshCount() == 0)
         return ExportResult::fail(QStringLiteral("the scene has no mesh that can be written"), session.warnings());
+
+    QString imageError;
+    if (!builder.finishImages(glb, request.outputPath, &imageError))
+        return ExportResult::fail(imageError, session.warnings());
+    session.phase("1b images");
 
     const QFileInfo outputInfo(request.outputPath);
     const QString binaryName = outputInfo.completeBaseName() + QStringLiteral(".bin");

@@ -61,6 +61,9 @@ def geometry(path):
     lo = np.full(3, np.inf)
     hi = np.full(3, -np.inf)
     stats = {"nodes": len(gltf.get("nodes", [])), "meshInstances": 0, "primitives": 0, "vertices": 0, "indices": 0, "triangles": 0}
+    uv_lo = np.full(2, np.inf)
+    uv_hi = np.full(2, -np.inf)
+    uv_seen = set()
     roots = gltf["scenes"][gltf.get("scene", 0)].get("nodes", [])
 
     def walk(i, parent):
@@ -81,6 +84,12 @@ def geometry(path):
                 nonlocal_hi = world.max(axis=0)
                 lo[:] = np.minimum(lo, nonlocal_lo)
                 hi[:] = np.maximum(hi, nonlocal_hi)
+                uv_acc = prim["attributes"].get("TEXCOORD_0")
+                if uv_acc is not None and uv_acc not in uv_seen:
+                    uv_seen.add(uv_acc)
+                    uv = read_accessor(gltf, blob, uv_acc, base_dir)
+                    uv_lo[:] = np.minimum(uv_lo, uv.min(axis=0))
+                    uv_hi[:] = np.maximum(uv_hi, uv.max(axis=0))
                 n_vert = gltf["accessors"][acc]["count"]
                 n_idx = gltf["accessors"][prim["indices"]]["count"] if "indices" in prim else n_vert
                 stats["vertices"] += n_vert
@@ -95,14 +104,17 @@ def geometry(path):
     for r in roots:
         walk(r, np.eye(4))
     stats["boundsMin"] = lo.tolist()
+    stats["uvMin"] = uv_lo.tolist() if uv_seen else None
+    stats["uvMax"] = uv_hi.tolist() if uv_seen else None
     stats["boundsMax"] = hi.tolist()
     return stats
 
 
 def describe(name, s):
-    return "%s: nodes=%d meshInstances=%d primitives=%d vertices=%d indices=%d triangles=%d bounds=[%s] .. [%s]" % (
+    uv = "" if s["uvMin"] is None else " uv0=[%s] .. [%s]" % (", ".join("%.4f" % v for v in s["uvMin"]), ", ".join("%.4f" % v for v in s["uvMax"]))
+    return "%s: nodes=%d meshInstances=%d primitives=%d vertices=%d indices=%d triangles=%d bounds=[%s] .. [%s]%s" % (
         name, s["nodes"], s["meshInstances"], s["primitives"], s["vertices"], s["indices"], s["triangles"],
-        ", ".join("%.4f" % v for v in s["boundsMin"]), ", ".join("%.4f" % v for v in s["boundsMax"]))
+        ", ".join("%.4f" % v for v in s["boundsMin"]), ", ".join("%.4f" % v for v in s["boundsMax"]), uv)
 
 
 def main(argv):
@@ -114,8 +126,13 @@ def main(argv):
         ext = np.maximum(np.abs(np.array(a["boundsMax"]) - np.array(a["boundsMin"])), 1e-9)
         same_bounds = (np.all(np.abs(np.array(a["boundsMin"]) - np.array(b["boundsMin"])) <= 1e-4 * ext)
                        and np.all(np.abs(np.array(a["boundsMax"]) - np.array(b["boundsMax"])) <= 1e-4 * ext))
-        print("counts (mesh instances, primitives, triangles) equal:", same_counts, "| world bounds equal:", bool(same_bounds))
-        return 0 if (same_counts and same_bounds) else 1
+        same_uv = True
+        if a["uvMin"] is not None and b["uvMin"] is not None:
+            same_uv = bool(np.allclose(a["uvMin"], b["uvMin"], atol=1e-3) and np.allclose(a["uvMax"], b["uvMax"], atol=1e-3))
+        elif (a["uvMin"] is None) != (b["uvMin"] is None):
+            same_uv = False
+        print("counts (mesh instances, primitives, triangles) equal:", same_counts, "| world bounds equal:", bool(same_bounds), "| UV0 range equal:", same_uv)
+        return 0 if (same_counts and same_bounds and same_uv) else 1
     if len(argv) >= 2:
         for p in argv[1:]:
             print(describe(os.path.basename(p), geometry(p)))
