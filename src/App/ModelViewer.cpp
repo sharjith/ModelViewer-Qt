@@ -6252,6 +6252,7 @@ void ModelViewer::importFiles(QStringList& fileNames)
 #include "SceneToU3d.h"
 #include "U3dWriter.h"
 #include <assimp/material.h>
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -6320,6 +6321,29 @@ void ModelViewer::exportModelDialog()
 	if (fileName.isEmpty())
 		return;
 
+	// A name typed with a known extension chooses the format: "part.stl" exports STL whatever "Save as type" shows. Where one extension has
+	// several entries (OBJ with / without MTL, ASCII / binary STL and PLY) the entry that is selected stays when it has that extension
+	// already; otherwise the usual one is taken (glTF binary, glTF, OBJ with MTL, binary STL, binary PLY).
+	{
+		const QString typedExt = QFileInfo(fileName).suffix().toLower();
+		if (!typedExt.isEmpty() && typedExt != filterToExtension.value(selectedFilter).toLower())
+		{
+			QString match;
+			for (const QString& preferredId : { QStringLiteral("glb2"), QStringLiteral("gltf2"), QStringLiteral("obj"), QStringLiteral("stlb"), QStringLiteral("plyb") })
+				for (auto it = filterToFormatId.constBegin(); it != filterToFormatId.constEnd() && match.isEmpty(); ++it)
+					if (it.value() == preferredId && filterToExtension.value(it.key()).toLower() == typedExt)
+						match = it.key();
+			for (auto it = filterToExtension.constBegin(); it != filterToExtension.constEnd() && match.isEmpty(); ++it)
+				if (it.value().toLower() == typedExt)
+					match = it.key();
+			if (!match.isEmpty())
+			{
+				qDebug().noquote() << QStringLiteral("[Export] the file name ends in .%1: format changed from \"%2\" to \"%3\"").arg(typedExt, selectedFilter, match);
+				selectedFilter = match;
+			}
+		}
+	}
+
 	exportFilterSettings.setValue(QStringLiteral("Export/lastFilter"), selectedFilter);
 	const QString extToAppend = filterToExtension.value(selectedFilter);
 	if (!extToAppend.isEmpty() && !fileName.endsWith("." + extToAppend, Qt::CaseInsensitive))
@@ -6387,6 +6411,63 @@ void ModelViewer::exportModelDialog()
 	}
 	// ------------------------------------------------------------------------------
 
+	// --- Unit of the file: OBJ, STL and PLY store none, 3MF declares one -----------
+	// 0 keeps the scene's own unit (nothing is converted); otherwise every exported file is converted to this many metres per unit.
+	double targetMetresPerUnit = 0.0;
+	{
+		const QString unitFormatId = filterToFormatId.value(selectedFilter);
+		if (QStringList{ QStringLiteral("obj"), QStringLiteral("objnomtl"), QStringLiteral("stl"), QStringLiteral("stlb"),
+				QStringLiteral("ply"), QStringLiteral("plyb"), QStringLiteral("3mf") }.contains(unitFormatId))
+		{
+			struct UnitChoice { QString key; QString label; double metres; };
+			const QList<UnitChoice> choices = {
+				{ QStringLiteral("scene"), tr("As in the scene (no conversion)"), 0.0 },
+				{ QStringLiteral("mm"), tr("Millimetres"), 0.001 },
+				{ QStringLiteral("cm"), tr("Centimetres"), 0.01 },
+				{ QStringLiteral("m"), tr("Metres"), 1.0 },
+				{ QStringLiteral("in"), tr("Inches"), 0.0254 },
+				{ QStringLiteral("ft"), tr("Feet"), 0.3048 } };
+
+			QSettings unitSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+			QDialog unitDlg(this);
+			unitDlg.setWindowTitle(tr("Export Unit"));
+			unitDlg.setMinimumWidth(420);
+			unitDlg.restoreGeometry(unitSettings.value(QStringLiteral("Export/unitDialogGeometry")).toByteArray());
+			QVBoxLayout* unitLayout = new QVBoxLayout(&unitDlg);
+			QLabel* unitText = new QLabel(
+				unitFormatId == QLatin1String("3mf")
+					? tr("Choose the unit the 3MF file is written in. A file the scene knows the unit of is converted to it.")
+					: tr("This format stores no unit. Choose the unit the coordinates are written in; a file the scene knows the unit of is converted to it, "
+						"and the importing program has to be told the same unit."), &unitDlg);
+			unitText->setWordWrap(true);
+			unitLayout->addWidget(unitText);
+			QComboBox* unitCombo = new QComboBox(&unitDlg);
+			const QString lastKey = unitSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
+			for (const UnitChoice& choice : choices)
+			{
+				unitCombo->addItem(choice.label, choice.key);
+				if (choice.key == lastKey)
+					unitCombo->setCurrentIndex(unitCombo->count() - 1);
+			}
+			unitLayout->addWidget(unitCombo);
+			QDialogButtonBox* unitButtons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &unitDlg);
+			connect(unitButtons, &QDialogButtonBox::accepted, &unitDlg, &QDialog::accept);
+			connect(unitButtons, &QDialogButtonBox::rejected, &unitDlg, &QDialog::reject);
+			unitLayout->addWidget(unitButtons);
+
+			const int unitResult = unitDlg.exec();
+			unitSettings.setValue(QStringLiteral("Export/unitDialogGeometry"), unitDlg.saveGeometry());
+			if (unitResult != QDialog::Accepted)
+				return;
+			const QString key = unitCombo->currentData().toString();
+			unitSettings.setValue(QStringLiteral("Export/unitChoice"), key);
+			for (const UnitChoice& choice : choices)
+				if (choice.key == key)
+					targetMetresPerUnit = choice.metres;
+		}
+	}
+	// ------------------------------------------------------------------------------
+
 	// --- Build export scene and mesh list ----------------------------------------
 	QStringList allowedSourceFiles;
 	if (!selectedSourceFile.isEmpty())
@@ -6445,6 +6526,40 @@ void ModelViewer::exportModelDialog()
 	{
 		QMessageBox::critical(this, tr("Error"), tr("Failed to build export scene."));
 		return;
+	}
+
+	// Metres per scene unit for each exported file: its own unit when declared or set by the user, else the document default when the user
+	// chose one; a file with neither stays unknown (0) and is written unchanged.
+	std::vector<double> exportUnitMetres;
+	for (const LengthUnit fileUnit : exportFileUnits)
+	{
+		const LengthUnit known = fileUnit != LengthUnit::Unknown ? fileUnit : _defaultImportUnit;
+		exportUnitMetres.push_back(known != LengthUnit::Unknown ? lengthUnitToMillimeters(known) * 0.001 : 0.0);
+	}
+	if (targetMetresPerUnit > 0.0 && copyScene->mRootNode)
+	{
+		// The unit the user chose: each exported file is scaled by (its metres per unit) / (the chosen metres per unit), which the writers
+		// apply through the node matrices; the files whose unit is not known stay as they are.
+		std::size_t unknownUnitFiles = 0;
+		for (unsigned int i = 0; i < copyScene->mRootNode->mNumChildren && i < exportUnitMetres.size(); ++i)
+		{
+			if (!(exportUnitMetres[i] > 0.0))
+			{
+				++unknownUnitFiles;
+				continue;
+			}
+			const double factor = exportUnitMetres[i] / targetMetresPerUnit;
+			if (std::fabs(factor - 1.0) > 1e-12)
+			{
+				aiMatrix4x4 scaling;
+				aiMatrix4x4::Scaling(aiVector3D(float(factor), float(factor), float(factor)), scaling);
+				aiNode* child = copyScene->mRootNode->mChildren[i];
+				child->mTransformation = scaling * child->mTransformation;
+			}
+			exportUnitMetres[i] = targetMetresPerUnit;
+		}
+		if (unknownUnitFiles > 0)
+			qWarning().noquote() << QStringLiteral("[Export] %1 file(s) have no known unit and were written without conversion").arg(unknownUnitFiles);
 	}
 
 	if (exportSelectedOnly && copyScene->mNumMeshes == 0)
@@ -6647,13 +6762,7 @@ void ModelViewer::exportModelDialog()
 		request.settings = &expSettings;
 		request.outputPath = fileName;
 		request.formatId = exportFormatId;
-		// Metres per scene unit for each exported file: its own unit when declared or set by the user, else the document default
-		// when the user chose one; a file with neither stays unknown (0) and is written unchanged.
-		for (const LengthUnit fileUnit : exportFileUnits)
-		{
-			const LengthUnit known = fileUnit != LengthUnit::Unknown ? fileUnit : _defaultImportUnit;
-			request.metresPerSceneUnit.push_back(known != LengthUnit::Unknown ? lengthUnitToMillimeters(known) * 0.001 : 0.0);
-		}
+		request.metresPerSceneUnit = exportUnitMetres;
 		const ExportResult own = ownWriter->write(request);
 		res = own.success ? aiReturn_SUCCESS : aiReturn_FAILURE;
 		ownWriterError = own.message;
