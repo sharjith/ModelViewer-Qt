@@ -3615,6 +3615,25 @@ void MaterialProcessor::processAssimpTextureMaps(aiMaterial* material, std::vect
 	// === Apply texture transforms to material ===
 	setTextureTransforms(textures, mat);
 
+	// USD importer: a single-value texture (metallic, roughness, occlusion, opacity) is read from the channel the file names
+	// ("$mat.usd.channel", 0 = R, 1 = G, 2 = B, 3 = A). The viewer's own defaults are glTF's (metallic B, roughness G, AO R, opacity A), so R must be set explicitly.
+	{
+		struct ChannelSlot { aiTextureType type; const char* key; };
+		static const ChannelSlot usdChannelSlots[] = {
+			{ aiTextureType_METALNESS, "metallic" }, { aiTextureType_DIFFUSE_ROUGHNESS, "roughness" },
+			{ aiTextureType_LIGHTMAP, "ao" }, { aiTextureType_OPACITY, "opacity" } };
+		for (const ChannelSlot& cs : usdChannelSlots)
+		{
+			int channel = 0;
+			if (material->Get("$mat.usd.channel", static_cast<unsigned>(cs.type), 0u, channel) == AI_SUCCESS && channel >= 0 && channel <= 3)
+			{
+				Material::ChannelPacking packing = mat.packingFor(QString::fromLatin1(cs.key));
+				packing.channel = channel;
+				mat.setPackingFor(QString::fromLatin1(cs.key), packing);
+			}
+		}
+	}
+
 	// Finally, assign extension textures to material maps
 	addExtensionMaps(mat, textures);
 }

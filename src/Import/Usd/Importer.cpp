@@ -1,20 +1,26 @@
-// USD importer, step U2: composed stage -> node tree, meshes (positions, normals, UVs, display colour), transforms, visibility.
-// Materials, textures, GeomSubsets, shared instancing and animation follow in later steps (research/usd/USD_RESEARCH.md, 4.6).
+// USD importer, steps U2 and U3: composed stage -> node tree, meshes (positions, normals, UVs, display colour), transforms, visibility,
+// UsdPreviewSurface materials with embedded textures, GeomSubset material splitting.
+// Shared instancing and animation follow in later steps (research/usd/USD_RESEARCH.md, 4.6).
 // No Qt headers in this file (pxr and Qt keyword macros clash), see UsdRuntime.h.
 
 #include "Usd/Importer.h"
 #include "Usd/UsdRuntime.h"
 
+#include <assimp/GltfMaterial.h>
 #include <assimp/material.h>
 #include <assimp/metadata.h>
+#include <assimp/texture.h>
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
+#include <set>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
@@ -23,13 +29,22 @@
 #include <pxr/pxr.h>
 #include <pxr/base/gf/matrix4d.h>
 #include <pxr/base/gf/vec2f.h>
+#include <pxr/base/gf/vec3d.h>
 #include <pxr/base/gf/vec3f.h>
+#include <pxr/base/gf/vec4f.h>
 #include <pxr/base/tf/token.h>
 #include <pxr/base/vt/array.h>
+#include <pxr/base/vt/value.h>
+#include <pxr/usd/ar/asset.h>
+#include <pxr/usd/ar/resolvedPath.h>
+#include <pxr/usd/ar/resolver.h>
+#include <pxr/usd/sdf/assetPath.h>
 #include <pxr/usd/sdf/path.h>
 #include <pxr/usd/sdf/valueTypeName.h>
+#include <pxr/usd/usd/attribute.h>
 #include <pxr/usd/usd/prim.h>
 #include <pxr/usd/usd/primFlags.h>
+#include <pxr/usd/usd/primRange.h>
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usd/timeCode.h>
 #include <pxr/usd/usdGeom/imageable.h>
@@ -37,8 +52,17 @@
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/primvar.h>
 #include <pxr/usd/usdGeom/primvarsAPI.h>
+#include <pxr/usd/usdGeom/subset.h>
 #include <pxr/usd/usdGeom/tokens.h>
 #include <pxr/usd/usdGeom/xformable.h>
+#include <pxr/usd/usdShade/connectableAPI.h>
+#include <pxr/usd/usdShade/input.h>
+#include <pxr/usd/usdShade/material.h>
+#include <pxr/usd/usdShade/materialBindingAPI.h>
+#include <pxr/usd/usdShade/output.h>
+#include <pxr/usd/usdShade/shader.h>
+#include <pxr/usd/usdShade/tokens.h>
+#include <pxr/usd/usdShade/utils.h>
 #endif
 
 namespace UsdImport
@@ -286,6 +310,21 @@ struct Context
     std::vector<std::unique_ptr<aiMaterial>> materials;
     std::map<std::array<int, 4>, unsigned> palette;
 
+    // Materials and textures (step U3).
+    std::vector<std::unique_ptr<aiTexture>> textures;
+    std::map<std::string, int> textureByKey;     // resolved asset path -> index in `textures`
+    std::map<SdfPath, int> materialByPath;       // USD material prim -> index in `materials` (-1: not convertible)
+    UsdShadeMaterialBindingAPI::BindingsCache bindingsCache;
+    UsdShadeMaterialBindingAPI::CollectionQueryCache collectionCache;
+    size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0;
+    std::set<std::string> materialNotes;         // distinct notes about things in materials that are not carried over (capped)
+
+    void note(const std::string& text)
+    {
+        if (materialNotes.size() < 24)
+            materialNotes.insert(text);
+    }
+
     size_t primCount = 0;
     size_t triangles = 0;
     size_t invalidMeshes = 0, emptyMeshes = 0, subdividedMeshes = 0, normalsComputed = 0, collapsedTriangles = 0, holeFaces = 0;
@@ -333,17 +372,586 @@ struct Context
     }
 };
 
+// ---- Materials and textures (UsdPreviewSurface) -----------------------------------------------------------------------------------------
+
+// What an input of a shader gives: a constant value, or the output of another node (a texture reader, mostly).
+struct InputValue
+{
+    bool present = false;
+    bool fromNode = false;
+    UsdShadeShader node;
+    TfToken outputName;
+    VtValue value;
+};
+
+InputValue resolveInput(const UsdShadeShader& shader, const char* name, UsdTimeCode time)
+{
+    InputValue r;
+    const UsdShadeInput input = shader.GetInput(TfToken(name));
+    if (!input)
+        return r;
+    const UsdShadeAttributeVector producing = UsdShadeUtils::GetValueProducingAttributes(input);
+    if (producing.empty())
+        return r;
+    const UsdAttribute& attribute = producing.front();
+    const std::pair<TfToken, UsdShadeAttributeType> parts = UsdShadeUtils::GetBaseNameAndType(attribute.GetName());
+    if (parts.second == UsdShadeAttributeType::Output)
+    {
+        r.node = UsdShadeShader(attribute.GetPrim());
+        r.outputName = parts.first;
+        r.fromNode = static_cast<bool>(r.node);
+        r.present = r.fromNode;
+    }
+    else
+        r.present = attribute.Get(&r.value, time) && !r.value.IsEmpty();
+    return r;
+}
+
+bool asFloat(const VtValue& v, float& out)
+{
+    if (v.IsHolding<float>())
+        out = v.UncheckedGet<float>();
+    else if (v.IsHolding<double>())
+        out = static_cast<float>(v.UncheckedGet<double>());
+    else if (v.IsHolding<int>())
+        out = static_cast<float>(v.UncheckedGet<int>());
+    else
+        return false;
+    return true;
+}
+
+bool asColor(const VtValue& v, aiColor3D& out)
+{
+    if (v.IsHolding<GfVec3f>())
+    {
+        const GfVec3f c = v.UncheckedGet<GfVec3f>();
+        out = aiColor3D(c[0], c[1], c[2]);
+        return true;
+    }
+    if (v.IsHolding<GfVec3d>())
+    {
+        const GfVec3d c = v.UncheckedGet<GfVec3d>();
+        out = aiColor3D(static_cast<float>(c[0]), static_cast<float>(c[1]), static_cast<float>(c[2]));
+        return true;
+    }
+    return false;
+}
+
+std::string shaderIdOf(const UsdShadeShader& shader)
+{
+    TfToken id;
+    shader.GetShaderId(&id);
+    return id.GetString();
+}
+
+// A UsdUVTexture node as the viewer's material model sees it.
+struct TextureUse
+{
+    int image = -1;   // index in Context::textures
+    int channel = -1; // 0..3 for the r, g, b, a output; -1 for rgb
+    int wrapU = aiTextureMapMode_Wrap, wrapV = aiTextureMapMode_Wrap;
+    bool hasTransform = false;
+    aiUVTransform transform;
+    float scale[4] = { 1, 1, 1, 1 };
+    float bias[4] = { 0, 0, 0, 0 };
+};
+
+// The bytes of a texture file (from disk or from inside a .usdz) become an embedded, still compressed, assimp texture "*N".
+int embedImage(Context& ctx, const SdfAssetPath& asset)
+{
+    const std::string authored = asset.GetAssetPath();
+    const std::string resolved = asset.GetResolvedPath();
+    if (authored.find("<UDIM>") != std::string::npos)
+    {
+        ctx.note("texture sets with <UDIM> tiles are not imported");
+        ++ctx.texturesFailed;
+        return -1;
+    }
+    if (resolved.empty())
+    {
+        ctx.note("a texture file could not be found: " + authored);
+        ++ctx.texturesFailed;
+        return -1;
+    }
+    const auto found = ctx.textureByKey.find(resolved);
+    if (found != ctx.textureByKey.end())
+        return found->second;
+
+    constexpr size_t maxBytes = 64u * 1024u * 1024u; // the viewer's own limit for one embedded image
+    const std::shared_ptr<ArAsset> data = ArGetResolver().OpenAsset(ArResolvedPath(resolved));
+    const size_t size = data ? data->GetSize() : 0;
+    if (!data || size == 0 || size > maxBytes)
+    {
+        ctx.note("a texture file could not be read or is larger than 64 MB: " + authored);
+        ++ctx.texturesFailed;
+        ctx.textureByKey[resolved] = -1;
+        return -1;
+    }
+    const std::shared_ptr<const char> buffer = data->GetBuffer();
+    if (!buffer)
+    {
+        ++ctx.texturesFailed;
+        ctx.textureByKey[resolved] = -1;
+        return -1;
+    }
+
+    std::string extension;
+    {
+        const size_t dot = authored.find_last_of('.');
+        if (dot != std::string::npos)
+            extension = authored.substr(dot + 1);
+        for (char& c : extension)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (extension == "jpeg")
+            extension = "jpg";
+        if (extension == "exr" || extension == "hdr" || extension == "tx" || extension == "tex" || extension == "dds")
+            ctx.note("textures in the ." + extension + " format may not display");
+    }
+    auto texture = std::make_unique<aiTexture>();
+    texture->mWidth = static_cast<unsigned>(size);
+    texture->mHeight = 0;
+    std::memset(texture->achFormatHint, 0, sizeof(texture->achFormatHint));
+    std::memcpy(texture->achFormatHint, extension.c_str(), std::min(extension.size(), sizeof(texture->achFormatHint) - 1));
+    const size_t texels = (size + sizeof(aiTexel) - 1) / sizeof(aiTexel);
+    texture->pcData = new aiTexel[texels]{};
+    std::memcpy(texture->pcData, buffer.get(), size);
+    {
+        const size_t slash = authored.find_last_of("/\\");
+        texture->mFilename = aiString(slash == std::string::npos ? authored : authored.substr(slash + 1));
+    }
+    const int index = static_cast<int>(ctx.textures.size());
+    ctx.textures.push_back(std::move(texture));
+    ctx.textureByKey[resolved] = index;
+    ++ctx.texturesEmbedded;
+    ctx.textureBytes += size;
+    return index;
+}
+
+int wrapOf(const UsdShadeShader& node, const char* name, UsdTimeCode time)
+{
+    const InputValue w = resolveInput(node, name, time);
+    if (w.present && !w.fromNode && w.value.IsHolding<TfToken>())
+    {
+        const std::string mode = w.value.UncheckedGet<TfToken>().GetString();
+        if (mode == "clamp" || mode == "black")
+            return aiTextureMapMode_Clamp;
+        if (mode == "mirror")
+            return aiTextureMapMode_Mirror;
+    }
+    return aiTextureMapMode_Wrap;
+}
+
+int mtlxWrapOf(const UsdShadeShader& node, const char* name, UsdTimeCode time)
+{
+    const InputValue w = resolveInput(node, name, time);
+    std::string mode;
+    if (w.present && !w.fromNode)
+    {
+        if (w.value.IsHolding<TfToken>())
+            mode = w.value.UncheckedGet<TfToken>().GetString();
+        else if (w.value.IsHolding<std::string>())
+            mode = w.value.UncheckedGet<std::string>();
+    }
+    if (mode == "clamp" || mode == "constant")
+        return aiTextureMapMode_Clamp;
+    if (mode == "mirror")
+        return aiTextureMapMode_Mirror;
+    return aiTextureMapMode_Wrap; // "periodic" (the default)
+}
+
+// A MaterialX image node (ND_image_color3, ND_image_float, ND_image_vector3, ...).
+bool readMtlxImage(Context& ctx, const InputValue& input, TextureUse& use)
+{
+    const UsdTimeCode t = ctx.time;
+    const InputValue file = resolveInput(input.node, "file", t);
+    if (!file.present || file.fromNode || !file.value.IsHolding<SdfAssetPath>())
+        return false;
+    use.image = embedImage(ctx, file.value.UncheckedGet<SdfAssetPath>());
+    if (use.image < 0)
+        return false;
+    use.channel = -1;
+    use.wrapU = mtlxWrapOf(input.node, "uaddressmode", t);
+    use.wrapV = mtlxWrapOf(input.node, "vaddressmode", t);
+    const InputValue st = resolveInput(input.node, "texcoord", t);
+    if (st.fromNode)
+    {
+        const std::string stId = shaderIdOf(st.node);
+        if (stId.rfind("ND_place2d", 0) == 0)
+            ctx.note("a MaterialX texture coordinate transform (place2d) is not carried over");
+    }
+    return true;
+}
+
+bool readUsdTexture(Context& ctx, const InputValue& input, TextureUse& use);
+
+// A texture input: a UsdUVTexture node, or the MaterialX equivalent (an image node, behind a ND_normalmap node for normal maps).
+bool readTexture(Context& ctx, const InputValue& input, TextureUse& use)
+{
+    if (!input.fromNode)
+        return false;
+    InputValue source = input;
+    std::string id = shaderIdOf(source.node);
+    if (id == "ND_normalmap")
+    {
+        const InputValue inner = resolveInput(source.node, "in", ctx.time);
+        if (!inner.fromNode)
+            return false;
+        source = inner;
+        id = shaderIdOf(source.node);
+    }
+    if (id.rfind("ND_image_", 0) == 0)
+        return readMtlxImage(ctx, source, use);
+    return readUsdTexture(ctx, source, use);
+}
+
+bool readUsdTexture(Context& ctx, const InputValue& input, TextureUse& use)
+{
+    if (!input.fromNode)
+        return false;
+    const UsdTimeCode t = ctx.time;
+    const std::string id = shaderIdOf(input.node);
+    if (id != "UsdUVTexture")
+    {
+        ctx.note("shader nodes of type " + (id.empty() ? std::string("(unknown)") : id) + " are not supported; the input is ignored");
+        return false;
+    }
+    const InputValue file = resolveInput(input.node, "file", t);
+    if (!file.present || file.fromNode || !file.value.IsHolding<SdfAssetPath>())
+        return false;
+    use.image = embedImage(ctx, file.value.UncheckedGet<SdfAssetPath>());
+    if (use.image < 0)
+        return false;
+
+    const std::string out = input.outputName.GetString();
+    use.channel = out == "r" ? 0 : out == "g" ? 1 : out == "b" ? 2 : out == "a" ? 3 : -1;
+    use.wrapU = wrapOf(input.node, "wrapS", t);
+    use.wrapV = wrapOf(input.node, "wrapT", t);
+    {
+        const InputValue scale = resolveInput(input.node, "scale", t);
+        if (scale.present && !scale.fromNode && scale.value.IsHolding<GfVec4f>())
+            for (int i = 0; i < 4; ++i)
+                use.scale[i] = scale.value.UncheckedGet<GfVec4f>()[i];
+        const InputValue bias = resolveInput(input.node, "bias", t);
+        if (bias.present && !bias.fromNode && bias.value.IsHolding<GfVec4f>())
+            for (int i = 0; i < 4; ++i)
+                use.bias[i] = bias.value.UncheckedGet<GfVec4f>()[i];
+    }
+
+    // Texture coordinates: a primvar reader, optionally behind a UsdTransform2d.
+    const InputValue st = resolveInput(input.node, "st", t);
+    UsdShadeShader reader;
+    if (st.fromNode)
+    {
+        if (shaderIdOf(st.node) == "UsdTransform2d")
+        {
+            float rotation = 0;
+            GfVec2f scale(1.0f, 1.0f), translation(0.0f, 0.0f);
+            const InputValue r = resolveInput(st.node, "rotation", t);
+            if (r.present && !r.fromNode)
+                asFloat(r.value, rotation);
+            const InputValue s = resolveInput(st.node, "scale", t);
+            if (s.present && !s.fromNode && s.value.IsHolding<GfVec2f>())
+                scale = s.value.UncheckedGet<GfVec2f>();
+            const InputValue tr = resolveInput(st.node, "translation", t);
+            if (tr.present && !tr.fromNode && tr.value.IsHolding<GfVec2f>())
+                translation = tr.value.UncheckedGet<GfVec2f>();
+            if (std::fabs(rotation) > 1e-6f)
+                ctx.note("a texture coordinate rotation is not carried over");
+            else
+            {
+                use.hasTransform = true;
+                use.transform.mScaling = aiVector2D(scale[0], scale[1]);
+                use.transform.mTranslation = aiVector2D(translation[0], translation[1]);
+                use.transform.mRotation = 0;
+            }
+            const InputValue inner = resolveInput(st.node, "in", t);
+            if (inner.fromNode)
+                reader = inner.node;
+        }
+        else
+            reader = st.node;
+    }
+    if (reader && shaderIdOf(reader) == "UsdPrimvarReader_float2")
+    {
+        const InputValue name = resolveInput(reader, "varname", t);
+        std::string varname;
+        if (name.present && !name.fromNode)
+        {
+            if (name.value.IsHolding<std::string>())
+                varname = name.value.UncheckedGet<std::string>();
+            else if (name.value.IsHolding<TfToken>())
+                varname = name.value.UncheckedGet<TfToken>().GetString();
+        }
+        if (!varname.empty() && varname != "st")
+            ctx.note("textures read the UV set \"" + varname + "\"; the first UV set of the mesh is used");
+    }
+    return true;
+}
+
+void addTexture(aiMaterial& material, aiTextureType type, const TextureUse& use, bool channelMatters)
+{
+    const aiString path("*" + std::to_string(use.image));
+    material.AddProperty(&path, AI_MATKEY_TEXTURE(type, 0));
+    const int uvIndex = 0, wrapU = use.wrapU, wrapV = use.wrapV, magFilter = 9729, minFilter = 9987;
+    material.AddProperty(&uvIndex, 1, AI_MATKEY_UVWSRC(type, 0));
+    material.AddProperty(&wrapU, 1, AI_MATKEY_MAPPINGMODE_U(type, 0));
+    material.AddProperty(&wrapV, 1, AI_MATKEY_MAPPINGMODE_V(type, 0));
+    material.AddProperty(&magFilter, 1, AI_MATKEY_GLTF_MAPPINGFILTER_MAG(type, 0));
+    material.AddProperty(&minFilter, 1, AI_MATKEY_GLTF_MAPPINGFILTER_MIN(type, 0));
+    if (use.hasTransform)
+        material.AddProperty(&use.transform, 1, AI_MATKEY_UVTRANSFORM(type, 0));
+    // The channel of a single-value texture (roughness from "g" of a packed image, opacity from "a", ...). The material loader applies it.
+    if (channelMatters && use.channel >= 0)
+    {
+        const int channel = use.channel;
+        material.AddProperty(&channel, 1, "$mat.usd.channel", static_cast<unsigned>(type), 0u);
+    }
+}
+
+// Returns the index in ctx.materials, or -1 when the material has no UsdPreviewSurface.
+int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
+{
+    const UsdTimeCode t = ctx.time;
+    const std::string materialName = usdMaterial.GetPrim().GetName().GetString();
+    UsdShadeShader surface = usdMaterial.ComputeSurfaceSource();
+    if (!surface)
+    {
+        // Some files author the surface only on a render-context output (outputs:<context>:surface), or leave it
+        // unconnected; try every surface output, then any UsdPreviewSurface shader below the material.
+        for (const UsdShadeOutput& out : usdMaterial.GetOutputs(false))
+        {
+            const std::string outName = out.GetBaseName().GetString();
+            if (outName.size() < 7 || outName.compare(outName.size() - 7, 7, "surface") != 0)
+                continue;
+            const TfToken context(outName.size() > 7 ? outName.substr(0, outName.size() - 8) : std::string());
+            surface = usdMaterial.ComputeSurfaceSource(std::vector<TfToken>{ context });
+            if (surface)
+                break;
+        }
+    }
+    if (!surface)
+    {
+        for (const UsdPrim& child : UsdPrimRange(usdMaterial.GetPrim()))
+        {
+            UsdShadeShader candidate(child);
+            if (candidate && shaderIdOf(candidate) == "UsdPreviewSurface")
+            {
+                surface = candidate;
+                ctx.note("material " + materialName + ": the surface output is not connected; the UsdPreviewSurface node " + child.GetName().GetString() + " is used");
+                break;
+            }
+        }
+    }
+    if (!surface)
+    {
+        ctx.note("material " + materialName + " has no surface shader; the display colour is used");
+        ++ctx.materialsUnsupported;
+        return -1;
+    }
+    const std::string id = shaderIdOf(surface);
+    // ND_UsdPreviewSurface_surfaceshader is MaterialX's UsdPreviewSurface; it has the same input names.
+    if (id != "UsdPreviewSurface" && id != "ND_UsdPreviewSurface_surfaceshader")
+    {
+        ctx.note("surface shaders of type " + (id.empty() ? std::string("(unknown)") : id) + " are not supported (only UsdPreviewSurface); the display colour is used");
+        ++ctx.materialsUnsupported;
+        return -1;
+    }
+
+    auto material = std::make_unique<aiMaterial>();
+
+    // Base colour.
+    aiColor3D baseColor(0.18f, 0.18f, 0.18f);
+    {
+        const InputValue in = resolveInput(surface, "diffuseColor", t);
+        if (in.present && !in.fromNode)
+            asColor(in.value, baseColor);
+        else if (in.present)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+            {
+                const bool noBias = use.bias[0] == 0 && use.bias[1] == 0 && use.bias[2] == 0;
+                baseColor = noBias ? aiColor3D(std::min(1.0f, use.scale[0]), std::min(1.0f, use.scale[1]), std::min(1.0f, use.scale[2]))
+                                   : aiColor3D(1, 1, 1);
+                addTexture(*material, aiTextureType_BASE_COLOR, use, false);
+                addTexture(*material, aiTextureType_DIFFUSE, use, false);
+            }
+        }
+    }
+
+    // Opacity.
+    float opacity = 1.0f, threshold = 0.0f;
+    bool opacityTextured = false;
+    {
+        const InputValue in = resolveInput(surface, "opacity", t);
+        if (in.present && !in.fromNode)
+            asFloat(in.value, opacity);
+        else if (in.present)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+            {
+                opacityTextured = true;
+                addTexture(*material, aiTextureType_OPACITY, use, true);
+            }
+        }
+        const InputValue th = resolveInput(surface, "opacityThreshold", t);
+        if (th.present && !th.fromNode)
+            asFloat(th.value, threshold);
+    }
+
+    // Emission.
+    aiColor3D emissive(0, 0, 0);
+    {
+        const InputValue in = resolveInput(surface, "emissiveColor", t);
+        if (in.present && !in.fromNode)
+            asColor(in.value, emissive);
+        else if (in.present)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+            {
+                emissive = aiColor3D(std::min(1.0f, use.scale[0]), std::min(1.0f, use.scale[1]), std::min(1.0f, use.scale[2]));
+                addTexture(*material, aiTextureType_EMISSIVE, use, false);
+            }
+        }
+    }
+
+    // Metallic and roughness (single-value inputs, each its own texture).
+    float metallic = 0.0f, roughness = 0.5f;
+    {
+        const InputValue in = resolveInput(surface, "metallic", t);
+        if (in.present && !in.fromNode)
+            asFloat(in.value, metallic);
+        else if (in.present)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+            {
+                metallic = 1.0f;
+                addTexture(*material, aiTextureType_METALNESS, use, true);
+            }
+        }
+    }
+    {
+        const InputValue in = resolveInput(surface, "roughness", t);
+        if (in.present && !in.fromNode)
+            asFloat(in.value, roughness);
+        else if (in.present)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+            {
+                roughness = 1.0f;
+                addTexture(*material, aiTextureType_DIFFUSE_ROUGHNESS, use, true);
+            }
+        }
+    }
+
+    // Normal map (tangent space) and occlusion.
+    {
+        const InputValue in = resolveInput(surface, "normal", t);
+        if (in.present && in.fromNode)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+                addTexture(*material, aiTextureType_NORMALS, use, false);
+        }
+    }
+    {
+        const InputValue in = resolveInput(surface, "occlusion", t);
+        if (in.present && in.fromNode)
+        {
+            TextureUse use;
+            if (readTexture(ctx, in, use))
+                addTexture(*material, aiTextureType_LIGHTMAP, use, true);
+        }
+    }
+
+    // Constants the viewer can carry; the rest is noted.
+    float ior = 1.5f, clearcoat = 0.0f, clearcoatRoughness = 0.01f;
+    {
+        const InputValue in = resolveInput(surface, "ior", t);
+        if (in.present && !in.fromNode)
+            asFloat(in.value, ior);
+        const InputValue cc = resolveInput(surface, "clearcoat", t);
+        if (cc.present && !cc.fromNode)
+            asFloat(cc.value, clearcoat);
+        const InputValue cr = resolveInput(surface, "clearcoatRoughness", t);
+        if (cr.present && !cr.fromNode)
+            asFloat(cr.value, clearcoatRoughness);
+        const InputValue sw = resolveInput(surface, "useSpecularWorkflow", t);
+        if (sw.present && !sw.fromNode && sw.value.IsHolding<int>() && sw.value.UncheckedGet<int>() != 0)
+            ctx.note("the specular workflow (specularColor) is not carried over; the metallic workflow is used");
+        if (resolveInput(surface, "displacement", t).present)
+            ctx.note("displacement is not carried over");
+    }
+
+    const aiString name(materialName);
+    const aiColor4D color(baseColor.r, baseColor.g, baseColor.b, 1.0f);
+    const aiColor3D ambient(0, 0, 0), specular(0.2f, 0.2f, 0.2f);
+    const ai_real shininess = 24;
+    const ai_real opacityValue = opacityTextured ? 1.0f : opacity;
+    const int shading = aiShadingMode_PBR_BRDF;
+    material->AddProperty(&name, AI_MATKEY_NAME);
+    material->AddProperty(&color, 1, AI_MATKEY_BASE_COLOR);
+    material->AddProperty(&color, 1, AI_MATKEY_COLOR_DIFFUSE);
+    material->AddProperty(&ambient, 1, AI_MATKEY_COLOR_AMBIENT);
+    material->AddProperty(&specular, 1, AI_MATKEY_COLOR_SPECULAR);
+    material->AddProperty(&emissive, 1, AI_MATKEY_COLOR_EMISSIVE);
+    material->AddProperty(&metallic, 1, AI_MATKEY_METALLIC_FACTOR);
+    material->AddProperty(&roughness, 1, AI_MATKEY_ROUGHNESS_FACTOR);
+    material->AddProperty(&shininess, 1, AI_MATKEY_SHININESS);
+    material->AddProperty(&opacityValue, 1, AI_MATKEY_OPACITY);
+    material->AddProperty(&shading, 1, AI_MATKEY_SHADING_MODEL);
+    if (std::fabs(ior - 1.5f) > 1e-4f)
+        material->AddProperty(&ior, 1, AI_MATKEY_REFRACTI);
+    if (clearcoat > 0.0f)
+    {
+        material->AddProperty(&clearcoat, 1, AI_MATKEY_CLEARCOAT_FACTOR);
+        material->AddProperty(&clearcoatRoughness, 1, AI_MATKEY_CLEARCOAT_ROUGHNESS_FACTOR);
+    }
+    if (opacityTextured || opacity < 1.0f)
+    {
+        const bool masked = threshold > 0.0f;
+        const aiString mode(masked ? "MASK" : "BLEND");
+        material->AddProperty(&mode, "$mat.gltf.alphaMode", 0, 0);
+        if (masked)
+            material->AddProperty(&threshold, 1, "$mat.gltf.alphaCutoff", 0, 0);
+    }
+
+    const int index = static_cast<int>(ctx.materials.size());
+    ctx.materials.push_back(std::move(material));
+    ++ctx.materialsConverted;
+    return index;
+}
+
+// The material bound to a prim (a mesh or a GeomSubset), converted once per USD material. -1: none, or not convertible.
+int materialFor(const UsdPrim& prim, Context& ctx)
+{
+    const UsdShadeMaterial bound = UsdShadeMaterialBindingAPI(prim).ComputeBoundMaterial(&ctx.bindingsCache, &ctx.collectionCache);
+    if (!bound)
+        return -1;
+    const SdfPath path = bound.GetPath();
+    const auto found = ctx.materialByPath.find(path);
+    if (found != ctx.materialByPath.end())
+        return found->second;
+    const int index = convertMaterial(bound, ctx);
+    ctx.materialByPath[path] = index;
+    return index;
+}
+
 // ---- Mesh conversion ------------------------------------------------------------------------------------------------------------------
 
-// Returns the index of the new mesh in ctx.meshes, or -1 when the prim holds no usable mesh.
-int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ctx)
+// The indices in ctx.meshes of the meshes made from the prim: one per material (GeomSubsets), none when it holds nothing usable.
+std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ctx)
 {
     const UsdTimeCode t = ctx.time;
     VtVec3fArray points;
     if (!usdMesh.GetPointsAttr().Get(&points, t) || points.empty())
     {
         ++ctx.emptyMeshes;
-        return -1;
+        return {};
     }
     VtIntArray counts, indices;
     usdMesh.GetFaceVertexCountsAttr().Get(&counts, t);
@@ -352,7 +960,7 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
     if (nFaces == 0 || nCorners == 0)
     {
         ++ctx.emptyMeshes;
-        return -1;
+        return {};
     }
     {
         long long total = 0;
@@ -364,7 +972,7 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
         if (!valid)
         {
             ++ctx.invalidMeshes;
-            return -1;
+            return {};
         }
     }
 
@@ -385,6 +993,29 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
         if (usdMesh.GetSubdivisionSchemeAttr().Get(&scheme, t) && scheme != UsdGeomTokens->none)
             ++ctx.subdividedMeshes;
     }
+
+    // Materials: the mesh's bound material and the materials of its GeomSubsets.
+    const int boundMaterial = materialFor(usdMesh.GetPrim(), ctx);
+    std::vector<int> faceMaterial; // per face; -1: the mesh-level material
+    bool subsetMaterials = false;
+    for (const UsdGeomSubset& subset : UsdGeomSubset::GetGeomSubsets(usdMesh, UsdGeomTokens->face, UsdShadeTokens->materialBind))
+    {
+        const int m = materialFor(subset.GetPrim(), ctx);
+        if (m < 0 || m == boundMaterial)
+            continue;
+        VtIntArray faces;
+        if (!subset.GetIndicesAttr().Get(&faces, t))
+            continue;
+        if (faceMaterial.empty())
+            faceMaterial.assign(nFaces, -1);
+        for (int f : faces)
+            if (f >= 0 && static_cast<size_t>(f) < nFaces && faceMaterial[static_cast<size_t>(f)] < 0)
+            {
+                faceMaterial[static_cast<size_t>(f)] = m;
+                subsetMaterials = true;
+            }
+    }
+    const bool hasMaterial = boundMaterial >= 0 || subsetMaterials;
 
     // Channels: normals, first UV set, display colour and opacity.
     const UsdGeomPrimvarsAPI primvars(usdMesh.GetPrim());
@@ -419,6 +1050,12 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
     loadPrimvar(primvars.FindPrimvarWithInheritance(TfToken("displayColor")), t, colours);
     Channel<float> opacities;
     loadPrimvar(primvars.FindPrimvarWithInheritance(TfToken("displayOpacity")), t, opacities);
+
+    if (hasMaterial) // a bound material wins over the display colour (which only stands in for a missing material)
+    {
+        colours.present = false;
+        opacities.present = false;
+    }
 
     // Count faces that take part (after holes) for the "fits" checks, which use the element counts of the whole mesh.
     auto drop = [&](auto& channel) {
@@ -516,6 +1153,7 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
 
     // Triangles.
     std::vector<unsigned> tris;
+    std::vector<unsigned> triFace; // the USD face each triangle comes from
     tris.reserve(nCorners); // about one triangle's three indices per corner of a triangle mesh
     {
         std::vector<GfVec3f> polygon;
@@ -554,6 +1192,7 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
                     tris.push_back(static_cast<unsigned>(a));
                     tris.push_back(static_cast<unsigned>(b));
                     tris.push_back(static_cast<unsigned>(c));
+                    triFace.push_back(static_cast<unsigned>(f));
                 }
             }
             corner += n;
@@ -562,7 +1201,7 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
     if (tris.empty())
     {
         ++ctx.emptyMeshes;
-        return -1;
+        return {};
     }
 
     // Normals the file does not give (or gives as zero) are the smooth normals of the points' triangles.
@@ -603,64 +1242,114 @@ int convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ct
         }
     }
 
-    auto mesh = std::make_unique<aiMesh>();
-    mesh->mName = aiString(name);
-    mesh->mPrimitiveTypes = aiPrimitiveType_TRIANGLE;
-    mesh->mNumVertices = static_cast<unsigned>(vertices.size());
-    mesh->mVertices = new aiVector3D[vertices.size()];
-    mesh->mNormals = new aiVector3D[vertices.size()];
-    for (size_t i = 0; i < vertices.size(); ++i)
+    // One mesh per material: the triangles are grouped by the material of their face.
+    std::map<int, std::vector<unsigned>> groups; // material index (-1: the display-colour material) -> triangle numbers
+    for (size_t i = 0; i < triFace.size(); ++i)
     {
-        const GfVec3f& p = points[static_cast<size_t>(vertices[i].point)];
-        mesh->mVertices[i] = aiVector3D(p[0], p[1], p[2]);
-        mesh->mNormals[i] = vertices[i].normal;
+        int m = boundMaterial;
+        if (!faceMaterial.empty() && faceMaterial[triFace[i]] >= 0)
+            m = faceMaterial[triFace[i]];
+        groups[m].push_back(static_cast<unsigned>(i));
     }
-    if (uvs.present)
-    {
-        mesh->mTextureCoords[0] = new aiVector3D[vertices.size()];
-        mesh->mNumUVComponents[0] = 2;
-        for (size_t i = 0; i < vertices.size(); ++i)
-            mesh->mTextureCoords[0][i] = vertices[i].uv;
-    }
-    if (vertexColours)
-    {
-        mesh->mColors[0] = new aiColor4D[vertices.size()];
-        for (size_t i = 0; i < vertices.size(); ++i)
-            mesh->mColors[0][i] = vertices[i].color;
-    }
-    mesh->mNumFaces = static_cast<unsigned>(tris.size() / 3);
-    mesh->mFaces = new aiFace[mesh->mNumFaces];
-    for (unsigned i = 0; i < mesh->mNumFaces; ++i)
-    {
-        mesh->mFaces[i].mNumIndices = 3;
-        mesh->mFaces[i].mIndices = new unsigned[3]{ tris[i * 3], tris[i * 3 + 1], tris[i * 3 + 2] };
-    }
-    ctx.triangles += mesh->mNumFaces;
+    const bool whole = groups.size() == 1;
+    if (!whole)
+        ++ctx.splitMeshes;
 
-    // Material: the constant display colour, or white under vertex colours.
-    float r = 0.7f, g = 0.7f, b = 0.7f, a = 1.0f;
-    if (vertexColours)
-        r = g = b = 1.0f;
-    if (colours.present && colours.mode == Constant)
-    {
-        const int i = colours.at(0, 0, 0);
-        if (i >= 0)
+    // The display colour stands in where no material is bound: the constant colour, or white under vertex colours.
+    auto fallbackMaterial = [&]() -> unsigned {
+        float r = 0.7f, g = 0.7f, b = 0.7f, a = 1.0f;
+        if (vertexColours)
+            r = g = b = 1.0f;
+        if (colours.present && colours.mode == Constant)
         {
-            r = colours.values[i][0];
-            g = colours.values[i][1];
-            b = colours.values[i][2];
+            const int i = colours.at(0, 0, 0);
+            if (i >= 0)
+            {
+                r = colours.values[i][0];
+                g = colours.values[i][1];
+                b = colours.values[i][2];
+            }
         }
-    }
-    if (opacities.present && opacities.mode == Constant)
-    {
-        const int i = opacities.at(0, 0, 0);
-        if (i >= 0)
-            a = opacities.values[i];
-    }
-    mesh->mMaterialIndex = ctx.colourMaterial(r, g, b, a);
+        if (opacities.present && opacities.mode == Constant)
+        {
+            const int i = opacities.at(0, 0, 0);
+            if (i >= 0)
+                a = opacities.values[i];
+        }
+        return ctx.colourMaterial(r, g, b, a);
+    };
 
-    ctx.meshes.push_back(std::move(mesh));
-    return static_cast<int>(ctx.meshes.size() - 1);
+    std::vector<int> result;
+    std::vector<int> remap;
+    size_t part = 0;
+    for (const auto& group : groups)
+    {
+        const std::vector<unsigned>& selected = group.second;
+        std::vector<unsigned> used; // the vertices this mesh keeps, as indices into `vertices`
+        if (!whole)
+        {
+            remap.assign(vertices.size(), -1);
+            for (unsigned tri : selected)
+                for (unsigned k = 0; k < 3; ++k)
+                {
+                    const unsigned old = tris[tri * 3 + k];
+                    if (remap[old] < 0)
+                    {
+                        remap[old] = static_cast<int>(used.size());
+                        used.push_back(old);
+                    }
+                }
+        }
+        const size_t vertexCount = whole ? vertices.size() : used.size();
+        auto vertexAt = [&](size_t i) -> const VertexData& { return whole ? vertices[i] : vertices[used[i]]; };
+
+        auto mesh = std::make_unique<aiMesh>();
+        mesh->mName = aiString(whole ? name : name + "_" + std::to_string(part));
+        mesh->mPrimitiveTypes = aiPrimitiveType_TRIANGLE;
+        mesh->mNumVertices = static_cast<unsigned>(vertexCount);
+        mesh->mVertices = new aiVector3D[vertexCount];
+        mesh->mNormals = new aiVector3D[vertexCount];
+        for (size_t i = 0; i < vertexCount; ++i)
+        {
+            const VertexData& v = vertexAt(i);
+            const GfVec3f& p = points[static_cast<size_t>(v.point)];
+            mesh->mVertices[i] = aiVector3D(p[0], p[1], p[2]);
+            mesh->mNormals[i] = v.normal;
+        }
+        if (uvs.present)
+        {
+            mesh->mTextureCoords[0] = new aiVector3D[vertexCount];
+            mesh->mNumUVComponents[0] = 2;
+            for (size_t i = 0; i < vertexCount; ++i)
+                mesh->mTextureCoords[0][i] = vertexAt(i).uv;
+        }
+        if (vertexColours)
+        {
+            mesh->mColors[0] = new aiColor4D[vertexCount];
+            for (size_t i = 0; i < vertexCount; ++i)
+                mesh->mColors[0][i] = vertexAt(i).color;
+        }
+        mesh->mNumFaces = static_cast<unsigned>(selected.size());
+        mesh->mFaces = new aiFace[mesh->mNumFaces];
+        for (size_t i = 0; i < selected.size(); ++i)
+        {
+            unsigned idx[3];
+            for (unsigned k = 0; k < 3; ++k)
+            {
+                const unsigned old = tris[selected[i] * 3 + k];
+                idx[k] = whole ? old : static_cast<unsigned>(remap[old]);
+            }
+            mesh->mFaces[i].mNumIndices = 3;
+            mesh->mFaces[i].mIndices = new unsigned[3]{ idx[0], idx[1], idx[2] };
+        }
+        ctx.triangles += mesh->mNumFaces;
+        mesh->mMaterialIndex = group.first >= 0 ? static_cast<unsigned>(group.first) : fallbackMaterial();
+
+        ctx.meshes.push_back(std::move(mesh));
+        result.push_back(static_cast<int>(ctx.meshes.size() - 1));
+        ++part;
+    }
+    return result;
 }
 
 // ---- Scene graph ------------------------------------------------------------------------------------------------------------------------
@@ -741,8 +1430,7 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
     std::vector<unsigned> attached;
     if (const UsdGeomMesh usdMesh = UsdGeomMesh(prim))
     {
-        const int index = convertMesh(usdMesh, prim.GetName().GetString(), ctx);
-        if (index >= 0)
+        for (const int index : convertMesh(usdMesh, prim.GetName().GetString(), ctx))
             attached.push_back(static_cast<unsigned>(index));
     }
     else if (type == "Points" || type == "BasisCurves" || type == "NurbsCurves" || type == "NurbsPatch" || type == "HermiteCurves"
@@ -858,6 +1546,13 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     result.scene->mMaterials = new aiMaterial*[ctx.materials.size()]{};
     for (size_t i = 0; i < ctx.materials.size(); ++i)
         result.scene->mMaterials[i] = ctx.materials[i].release();
+    if (!ctx.textures.empty())
+    {
+        result.scene->mNumTextures = static_cast<unsigned>(ctx.textures.size());
+        result.scene->mTextures = new aiTexture*[ctx.textures.size()]{};
+        for (size_t i = 0; i < ctx.textures.size(); ++i)
+            result.scene->mTextures[i] = ctx.textures[i].release();
+    }
     result.scene->mMetaData = aiMetadata::Alloc(1);
     result.scene->mMetaData->Set(0, "UpAxis", aiString(std::string(1, result.upAxis)));
 
@@ -888,7 +1583,19 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD warning: " + std::to_string(ctx.skinnedRoots) + " skeleton roots; skinned meshes are shown in their authored (rest) points, without animation.");
     for (const auto& entry : ctx.skippedTypes)
         w.push_back("USD note: " + std::to_string(entry.second) + " prims of type " + entry.first + " are not imported yet.");
-    w.push_back("USD materials: only the display colour is used for now; the file's materials and textures are not imported yet.");
+    {
+        std::string line = "USD materials: " + std::to_string(ctx.materialsConverted) + " UsdPreviewSurface materials converted, "
+            + std::to_string(ctx.texturesEmbedded) + " texture files embedded (" + std::to_string(ctx.textureBytes / 1024) + " KB)";
+        if (ctx.splitMeshes)
+            line += ", " + std::to_string(ctx.splitMeshes) + " meshes split by GeomSubset material";
+        w.push_back(line + ".");
+        if (ctx.materialsUnsupported)
+            w.push_back("USD warning: " + std::to_string(ctx.materialsUnsupported) + " materials have no supported surface shader; the display colour is used for them.");
+        if (ctx.texturesFailed)
+            w.push_back("USD warning: " + std::to_string(ctx.texturesFailed) + " texture references could not be loaded.");
+        for (const std::string& n : ctx.materialNotes)
+            w.push_back("USD materials note: " + n + ".");
+    }
     if (options.progress)
         options.progress(1000);
     return result;
