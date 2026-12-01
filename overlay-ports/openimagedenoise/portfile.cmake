@@ -52,18 +52,21 @@ if(VCPKG_TARGET_IS_WINDOWS)
             "${SOURCE_PATH}/lib/OpenImageDenoise_core.lib"
          DESTINATION "${CURRENT_PACKAGES_DIR}/debug/lib")
 
+    # tbb12.dll: the vcpkg "tbb" port (a dependency of this port, needed by the "usd" port) installs its own tbb12.dll into bin/, and two
+    # packages may not own the same file. The vcpkg copy (2023.1.0) is newer than the one in this archive (2023.0.0) and the same tbb12 ABI, so
+    # the release side takes it. The debug side keeps the archive's copy: the vcpkg debug runtime is named tbb12_debug.dll, so there is no
+    # clash, and the release-built OIDN DLLs need a tbb12.dll there.
     set(OIDN_RUNTIME_FILES
         "${SOURCE_PATH}/bin/OpenImageDenoise.dll"
         "${SOURCE_PATH}/bin/OpenImageDenoise_core.dll"
         "${SOURCE_PATH}/bin/OpenImageDenoise_device_cpu.dll"
         "${SOURCE_PATH}/bin/OpenImageDenoise_device_cuda.dll"
-        "${SOURCE_PATH}/bin/tbb12.dll"
         "${SOURCE_PATH}/bin/tbbbind.dll"
         "${SOURCE_PATH}/bin/tbbbind_2_0.dll"
         "${SOURCE_PATH}/bin/tbbbind_2_5.dll"
     )
     file(INSTALL ${OIDN_RUNTIME_FILES} DESTINATION "${CURRENT_PACKAGES_DIR}/bin")
-    file(INSTALL ${OIDN_RUNTIME_FILES} DESTINATION "${CURRENT_PACKAGES_DIR}/debug/bin")
+    file(INSTALL ${OIDN_RUNTIME_FILES} "${SOURCE_PATH}/bin/tbb12.dll" DESTINATION "${CURRENT_PACKAGES_DIR}/debug/bin")
 else()
     # GLOB (not a hardcoded list) for the CUDA .so specifically - not verified
     # to exist in the Linux release archive the way it was for Windows above,
@@ -74,13 +77,14 @@ else()
         "${SOURCE_PATH}/lib/libOpenImageDenoise_core.so*"
         "${SOURCE_PATH}/lib/libOpenImageDenoise_device_cpu.so*"
         "${SOURCE_PATH}/lib/libOpenImageDenoise_device_cuda.so*"
-        "${SOURCE_PATH}/lib/libtbb.so*"
         "${SOURCE_PATH}/lib/libtbbbind.so*"
         "${SOURCE_PATH}/lib/libtbbbind_2_0.so*"
         "${SOURCE_PATH}/lib/libtbbbind_2_5.so*"
     )
+    # libtbb.so: the release side takes the vcpkg "tbb" port's copy (see the Windows note above); the debug side keeps the archive's.
+    file(GLOB OIDN_TBB_SO_FILES "${SOURCE_PATH}/lib/libtbb.so*")
     file(INSTALL ${OIDN_SO_FILES} DESTINATION "${CURRENT_PACKAGES_DIR}/lib")
-    file(INSTALL ${OIDN_SO_FILES} DESTINATION "${CURRENT_PACKAGES_DIR}/debug/lib")
+    file(INSTALL ${OIDN_SO_FILES} ${OIDN_TBB_SO_FILES} DESTINATION "${CURRENT_PACKAGES_DIR}/debug/lib")
 endif()
 
 vcpkg_cmake_config_fixup(PACKAGE_NAME OpenImageDenoise CONFIG_PATH "lib/cmake/OpenImageDenoise-${OIDN_VERSION}")

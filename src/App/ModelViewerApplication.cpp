@@ -11,6 +11,7 @@
 #include <QLocale>
 #include <assimp/Importer.hpp>
 #include <config.h>
+#include "Usd/UsdRuntime.h"
 
 QStringList ModelViewerApplication::_supportedExtensions;
 int ModelViewerApplication::_supportedMSAASamples = 4; // Default MSAA samples
@@ -46,6 +47,15 @@ ModelViewerApplication::ModelViewerApplication(int& argc, char** argv)
 	QString version = QString(APP_VERSION_STRING);
 	setApplicationVersion(version);
 
+	// OpenUSD: a file check only (no pxr call); the formats stay off when the plug-in folder is missing. MODELVIEWER_USD_SELFTEST=1 also
+	// opens an in-memory stage and logs the result.
+	Logger::instance().info(QString::fromStdString(UsdRuntime::statusLine()), QStringLiteral("USD"));
+	if (UsdRuntime::available() && qEnvironmentVariableIntValue("MODELVIEWER_USD_SELFTEST") != 0)
+	{
+		const std::string failure = UsdRuntime::selfTest();
+		Logger::instance().info(failure.empty() ? QStringLiteral("[USD] self test passed")
+		                                        : QStringLiteral("[USD] self test FAILED: %1").arg(QString::fromStdString(failure)), QStringLiteral("USD"));
+	}
 
 	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 	int values[] = {0, 2, 4, 8, 16, 32};

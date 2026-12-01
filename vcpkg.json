@@ -54,6 +54,7 @@
     "freetype",
     "glm",
     "minizip",
+    "usd",
     "zlib",
     "liblzma",
     "opencascade",

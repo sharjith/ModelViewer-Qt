@@ -109,6 +109,17 @@ else()
     message(STATUS "HDF5 not found: VTKHDF result files disabled")
 endif()
 
+# Optional: OpenUSD (vcpkg port "usd") for the USD / USDZ import and export (research/usd/USD_RESEARCH.md). When it is not found the
+# USD code compiles as an inert stub and the USD formats are not offered. Only the libraries the viewer uses are linked.
+find_package(pxr CONFIG QUIET)
+if(pxr_FOUND AND TARGET usd AND TARGET usdGeom AND TARGET usdShade AND TARGET usdSkel AND TARGET usdUtils)
+    set(MV_HAVE_USD TRUE)
+    message(STATUS "OpenUSD found: USD / USDZ support enabled")
+else()
+    set(MV_HAVE_USD FALSE)
+    message(STATUS "OpenUSD not found: USD / USDZ support disabled")
+endif()
+
 message(STATUS "VCPKG_INSTALLED_DIR: ${VCPKG_INSTALLED_DIR}")
 
 if(NOT OpenCASCADE_FOUND)
@@ -587,6 +598,18 @@ target_link_libraries(ModelViewer
         ${OpenCASCADE_ApplicationFramework_LIBRARIES}
 )
 
+if(MV_HAVE_USD)
+    target_link_libraries(ModelViewer PRIVATE ar arch gf js kind pcp plug sdf tf trace usd usdGeom usdShade usdSkel usdUtils vt work)
+    target_compile_definitions(ModelViewer PRIVATE MV_HAVE_USD=1)
+    # The pxr headers need these in the files that include them (the spike's flags); no other file includes a pxr header.
+    file(GLOB_RECURSE _usd_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/Import/Usd/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/Export/Usd*.cpp")
+    if(MSVC AND _usd_sources)
+        set_source_files_properties(${_usd_sources} PROPERTIES COMPILE_OPTIONS "/Zc:__cplusplus;/wd4244;/wd4267;/wd4305;/wd4996")
+    endif()
+else()
+    target_compile_definitions(ModelViewer PRIVATE MV_HAVE_USD=0)
+endif()
+
 if(netCDF_FOUND)
     target_link_libraries(ModelViewer PRIVATE netCDF::netcdf)
     target_compile_definitions(ModelViewer PRIVATE MV_HAVE_NETCDF=1)
@@ -730,6 +753,27 @@ endif()
 # ============================================================================
 # Deploy image format plugins - MUST BE AFTER add_executable()
 # ============================================================================
+# OpenUSD plug-ins: the library finds them in a "usd" folder next to its DLLs; without it every USD call aborts the process silently
+# (research/usd/SPIKE.md, M3). Copied beside the executable (the build tree root); the install rule below ships it.
+if(MV_HAVE_USD AND WIN32 AND DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+    if(CMAKE_BUILD_TYPE MATCHES "Debug")
+        set(_usd_vcpkg_root "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/debug")
+    else()
+        set(_usd_vcpkg_root "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+    endif()
+    if(EXISTS "${_usd_vcpkg_root}/lib/usd/plugInfo.json" AND IS_DIRECTORY "${_usd_vcpkg_root}/bin/usd")
+        add_custom_command(TARGET ModelViewer POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${_usd_vcpkg_root}/bin/usd" "$<TARGET_FILE_DIR:ModelViewer>/usd"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_usd_vcpkg_root}/lib/usd/plugInfo.json" "$<TARGET_FILE_DIR:ModelViewer>/usd/plugInfo.json"
+            COMMENT "Copying the OpenUSD plug-in folder"
+            VERBATIM
+        )
+        message(STATUS "Will deploy the OpenUSD plug-in folder from ${_usd_vcpkg_root}")
+    else()
+        message(WARNING "OpenUSD plug-in files not found under ${_usd_vcpkg_root}: the application will run without USD")
+    endif()
+endif()
+
 deploy_image_plugin(ModelViewer "qwebp")
 deploy_image_plugin(ModelViewer "qjpeg" "jpeg62.dll")
 deploy_image_plugin(ModelViewer "qgif")
@@ -1144,6 +1188,12 @@ endforeach()
 # Install image format plugins deployed during build
 install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins"
         DESTINATION "."
+        OPTIONAL
+)
+
+# Install the OpenUSD plug-in folder deployed during build (next to the executable and its DLLs)
+install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/usd"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}"
         OPTIONAL
 )
 
