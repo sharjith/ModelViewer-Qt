@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -318,6 +319,12 @@ struct Context
     UsdShadeMaterialBindingAPI::CollectionQueryCache collectionCache;
     size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0;
     std::set<std::string> materialNotes;         // distinct notes about things in materials that are not carried over (capped)
+
+    // Native instancing (step U4): a mesh inside an instanced prototype is converted once; every instance's node refers to the same aiMesh
+    // entries (assimp allows several nodes to use one mesh). The viewer's loader still places each occurrence separately.
+    std::map<SdfPath, std::vector<int>> meshesByPrototypePrim;
+    size_t sharedMeshUses = 0, sharedTriangles = 0, instanceProxyMeshes = 0, prototypeCount = 0;
+    bool shareInstances = std::getenv("MODELVIEWER_USD_NO_SHARING") == nullptr;
 
     void note(const std::string& text)
     {
@@ -1430,7 +1437,35 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
     std::vector<unsigned> attached;
     if (const UsdGeomMesh usdMesh = UsdGeomMesh(prim))
     {
-        for (const int index : convertMesh(usdMesh, prim.GetName().GetString(), ctx))
+        std::vector<int> indices;
+        const bool inInstance = prim.IsInstanceProxy() || prim.IsInPrototype();
+        if (inInstance)
+            ++ctx.instanceProxyMeshes;
+        const bool shareable = ctx.shareInstances && inInstance;
+        SdfPath prototypePath;
+        bool reused = false;
+        if (shareable)
+        {
+            prototypePath = prim.GetPrimInPrototype().GetPath();
+            const auto found = ctx.meshesByPrototypePrim.find(prototypePath);
+            if (found != ctx.meshesByPrototypePrim.end())
+            {
+                indices = found->second;
+                reused = true;
+                for (const int index : indices)
+                {
+                    ++ctx.sharedMeshUses;
+                    ctx.sharedTriangles += ctx.meshes[static_cast<size_t>(index)]->mNumFaces;
+                }
+            }
+        }
+        if (!reused)
+        {
+            indices = convertMesh(usdMesh, prim.GetName().GetString(), ctx);
+            if (shareable && !prototypePath.IsEmpty())
+                ctx.meshesByPrototypePrim[prototypePath] = indices;
+        }
+        for (const int index : indices)
             attached.push_back(static_cast<unsigned>(index));
     }
     else if (type == "Points" || type == "BasisCurves" || type == "NurbsCurves" || type == "NurbsPatch" || type == "HermiteCurves"
@@ -1492,6 +1527,7 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         result.unitAuthored = false;
     }
 
+    ctx.prototypeCount = stage->GetPrototypes().size();
     result.scene = std::make_unique<aiScene>();
     auto root = std::make_unique<aiNode>();
     {
@@ -1561,6 +1597,12 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     w.push_back("USD: " + std::to_string(result.scene->mNumMeshes) + " meshes, " + std::to_string(ctx.triangles) + " triangles, "
                 + std::to_string(ctx.primCount) + " prims read; up axis " + result.upAxis + ", metersPerUnit "
                 + std::to_string(result.metersPerUnit) + (result.unitAuthored ? "." : " (not authored, the USD default)."));
+    if (ctx.prototypeCount || ctx.instanceProxyMeshes)
+        w.push_back("USD instancing: " + std::to_string(ctx.prototypeCount) + " prototypes in the stage, " + std::to_string(ctx.instanceProxyMeshes)
+                    + " meshes inside instances" + (ctx.shareInstances ? "." : " (sharing switched off)."));
+    if (ctx.sharedMeshUses)
+        w.push_back("USD instancing: " + std::to_string(ctx.sharedMeshUses) + " mesh uses in native instances share already converted meshes ("
+                    + std::to_string(ctx.sharedTriangles) + " triangles not converted again).");
     if (ctx.subdividedMeshes)
         w.push_back("USD tally: " + std::to_string(ctx.subdividedMeshes) + " meshes have a subdivision scheme; they are shown as their control cage.");
     if (ctx.normalsComputed)
