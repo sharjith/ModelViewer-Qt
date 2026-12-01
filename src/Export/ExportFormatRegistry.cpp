@@ -5,6 +5,7 @@
 #include "PlyWriter.h"
 #include "StlWriter.h"
 #include "ThreeMfWriter.h"
+#include "UsdWriter.h"
 
 const IModelWriter* ExportFormatRegistry::ownWriterFor(const QString& formatId)
 {
@@ -13,6 +14,7 @@ const IModelWriter* ExportFormatRegistry::ownWriterFor(const QString& formatId)
     static const PlyWriter plyWriter{};
     static const StlWriter stlWriter{};
     static const ThreeMfWriter threeMfWriter{};
+    static const UsdWriter usdWriter{};
     if (formatId == QLatin1String("glb2") || formatId == QLatin1String("gltf2"))
         return &gltfWriter;
     if (formatId == QLatin1String("obj") || formatId == QLatin1String("objnomtl"))
@@ -23,5 +25,7 @@ const IModelWriter* ExportFormatRegistry::ownWriterFor(const QString& formatId)
         return &plyWriter;
     if (formatId == QLatin1String("3mf"))
         return &threeMfWriter;
+    if (formatId == QLatin1String("usda") || formatId == QLatin1String("usdc"))
+        return &usdWriter;
     return nullptr;
 }

@@ -28,6 +28,8 @@ struct ExportRequest
     // Applied above the whole scene: the rotation that turns the scene's up axis into the one the format expects (glTF: Y, 3MF / STL / PLY: Z;
     // identity when nothing is to be turned). A writer puts it in front of the node matrices (or, for glTF, on a node above all roots).
     aiMatrix4x4 worldTransform;
+    // The up axis the exported geometry has after worldTransform: 'Y' or 'Z' (0: not known). A format that declares its up axis (USD) writes it.
+    char upAxis = 0;
 };
 
 struct ExportResult

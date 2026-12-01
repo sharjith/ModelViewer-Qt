@@ -6255,6 +6255,7 @@ void ModelViewer::importFiles(QStringList& fileNames)
 #include <QComboBox>
 #include <QGridLayout>
 #include "ExportFileDialog.h"
+#include "Usd/UsdRuntime.h"
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -6289,6 +6290,17 @@ void ModelViewer::exportModelDialog()
 		filterToExtension[filter] = ext;
 		filterToFormatId[filter] = formatId;
 	}
+	// USD is written by our own writer (OpenUSD), not by Assimp; offered when the OpenUSD plug-in folder was found at start-up.
+	if (UsdRuntime::available())
+	{
+		const QList<std::pair<QString, QString>> usdFormats = { { tr("USD text (*.usda)"), QStringLiteral("usda") }, { tr("USD binary (*.usdc)"), QStringLiteral("usdc") } };
+		for (const auto& usdFormat : usdFormats)
+		{
+			filters.append(usdFormat.first);
+			filterToExtension[usdFormat.first] = usdFormat.second;
+			filterToFormatId[usdFormat.first] = usdFormat.second;
+		}
+	}
 	// No combined "all formats" entry: a name does not tell the exporter the format, so one format is always selected and its
 	// extension is added to the name (the name is offered without one).
 	// 3D PDF is not an Assimp format: it has its own export (and options dialog), started below once the file is chosen.
@@ -6321,8 +6333,9 @@ void ModelViewer::exportModelDialog()
 	const auto isGltfFormat = [](const QString& id) { return id == QLatin1String("glb2") || id == QLatin1String("gltf2"); };
 	const auto isConvertibleFormat = [](const QString& id) {
 		return id == QLatin1String("obj") || id == QLatin1String("objnomtl") || id == QLatin1String("stl") || id == QLatin1String("stlb")
-			|| id == QLatin1String("ply") || id == QLatin1String("plyb") || id == QLatin1String("3mf");
+			|| id == QLatin1String("ply") || id == QLatin1String("plyb") || id == QLatin1String("3mf") || id == QLatin1String("usda") || id == QLatin1String("usdc");
 	};
+	const auto isUsdFormat = [](const QString& id) { return id == QLatin1String("usda") || id == QLatin1String("usdc"); };
 	// The up axis each format is normally read with (the viewer's own importer assumes the same): Y for glTF and OBJ, Z for STL, PLY and 3MF.
 	const auto formatIsYUp = [](const QString& id) {
 		return id == QLatin1String("glb2") || id == QLatin1String("gltf2") || id == QLatin1String("obj") || id == QLatin1String("objnomtl");
@@ -6361,6 +6374,8 @@ void ModelViewer::exportModelDialog()
 			state.hint = tr("glTF: metres, Y up");
 		else if (id == QLatin1String("3mf"))
 			state.hint = tr("3MF declares its unit. Default: Z up");
+		else if (isUsdFormat(id))
+			state.hint = tr("USD declares its unit and up axis. Default: as in the scene");
 		else if (state.optionsEnabled)
 			state.hint = tr("No unit stored. Default: %1").arg(formatIsYUp(id) ? tr("Y up") : tr("Z up"));
 		else
@@ -6476,6 +6491,7 @@ void ModelViewer::exportModelDialog()
 	// exportUpRotation: turns the document's up axis (what the viewer shows as upright) into the one the format is read with.
 	double targetMetresPerUnit = 0.0;
 	aiMatrix4x4 exportUpRotation;
+	char exportUpAxis = 'Y'; // the up axis the written geometry has (formats that declare it, such as USD, write it)
 	{
 		const QString finalFormatId = filterToFormatId.value(selectedFilter);
 		int targetUp = 0; // 0: not turned, 1: Y up, 2: Z up
@@ -6491,9 +6507,10 @@ void ModelViewer::exportModelDialog()
 			else if (exportUpKey == QLatin1String("z"))
 				targetUp = 2;
 			else if (exportUpKey == QLatin1String("default"))
-				targetUp = formatIsYUp(finalFormatId) ? 1 : 2;
+				targetUp = isUsdFormat(finalFormatId) ? 0 : (formatIsYUp(finalFormatId) ? 1 : 2);
 		}
 		const bool documentIsZUp = _viewportWidget->isCameraUpAxisZUp();
+		exportUpAxis = targetUp == 1 ? 'Y' : targetUp == 2 ? 'Z' : (documentIsZUp ? 'Z' : 'Y');
 		constexpr float kQuarterTurn = 1.57079632679f;
 		if (targetUp == 1 && documentIsZUp)
 			aiMatrix4x4::RotationX(-kQuarterTurn, exportUpRotation); // Z -> Y
@@ -6801,6 +6818,7 @@ void ModelViewer::exportModelDialog()
 		request.formatId = exportFormatId;
 		request.metresPerSceneUnit = exportUnitMetres;
 		request.worldTransform = exportUpRotation;
+		request.upAxis = exportUpAxis;
 		const ExportResult own = ownWriter->write(request);
 		res = own.success ? aiReturn_SUCCESS : aiReturn_FAILURE;
 		ownWriterError = own.message;
