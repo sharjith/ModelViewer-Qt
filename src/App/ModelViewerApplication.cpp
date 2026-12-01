@@ -102,6 +102,7 @@ void ModelViewerApplication::initializeSupportedImportExtensions()
 	importer.GetExtensionList(extList); // E.g. "*.obj;*.3ds;*.fbx;..."
 	QString allExtensions = QString::fromStdString(extList).replace(';', ' ');
 	if (!allExtensions.contains("*.3dxml", Qt::CaseInsensitive)) allExtensions += " *.3dxml";
+	if (!allExtensions.contains("*.usda", Qt::CaseInsensitive)) allExtensions += " *.usd *.usda *.usdc *.usdz";
 	if (!allExtensions.contains("*.jt", Qt::CaseInsensitive)) allExtensions += " *.jt";
 	if (!allExtensions.contains("*.x_t", Qt::CaseInsensitive)) allExtensions += " *.x_t *.xmt_txt";
 	if (!allExtensions.contains("*.ipt", Qt::CaseInsensitive)) allExtensions += " *.ipt";
@@ -138,6 +139,7 @@ void ModelViewerApplication::initializeSupportedImportExtensions()
 		"GLTF (*.gltf *.glb)",
 		"STEP (*.step *.stp)",
 		"3DXML (*.3dxml)",
+		"USD (*.usd *.usda *.usdc *.usdz)",
 		"JT (*.jt)",
 		"Parasolid (*.x_t *.xmt_txt)",
 		"Autodesk Inventor Part (*.ipt)",

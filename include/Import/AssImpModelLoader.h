@@ -50,6 +50,7 @@
 #include "GltfCameraData.h"
 #include "ThreeDXml/Document.h"
 #include "Jt/JtImporter.h"
+#include "Usd/Importer.h"
 #include "LengthUnits.h"
 #include "GltfVariantData.h"
 
@@ -291,6 +292,13 @@ public:
 			return _releasedWarnings;
 		if (!_xtWarnings.isEmpty())
 			return _xtWarnings;
+		if (_usd.scene)
+		{
+			QStringList usdWarnings;
+			for (const std::string& warning : _usd.warnings)
+				usdWarnings.append(QString::fromStdString(warning));
+			return usdWarnings;
+		}
 		return _threeDXml.scene ? _threeDXml.warnings : _jt.scene ? QStringList(_jt.warnings + _jt.notes) : QStringList();
 	}
 	// Runs the vertex-cache/overdraw/LOD1/vertex-fetch optimisation (SceneMesh::optimizeGeometry) for every eligible mesh of the batch
@@ -311,11 +319,11 @@ public:
 	aiScene* releaseNativeScene()
 	{
 		aiScene* scene = nullptr;
-		if (_threeDXml.scene || _jt.scene)
+		if (_threeDXml.scene || _jt.scene || _usd.scene)
 		{
 			_releasedWarnings = importWarnings();
 			_sceneReleased = true;
-			scene = _threeDXml.scene ? _threeDXml.scene.release() : _jt.scene.release();
+			scene = _threeDXml.scene ? _threeDXml.scene.release() : _jt.scene ? _jt.scene.release() : _usd.scene.release();
 			_scene = nullptr;
 		}
 		else if (_scene && qEnvironmentVariableIntValue("MODELVIEWER_COPY_IMPORT_SCENE") == 0)
@@ -435,6 +443,7 @@ private:
 	ThreeDXml::ImportResult _threeDXml; // Owns custom aiScene independently of Assimp::Importer.
 	std::unique_ptr<aiScene> _xcafScene; // Owns the scene an OCC document processor built (STEP, IGES, BREP, VRML).
 	Jt::ImportResult _jt;
+	UsdImport::ImportResult _usd; // the USD / USDZ import (owns its scene like the 3DXML and JT ones)
 	LengthUnit _declaredLengthUnit = LengthUnit::Unknown;
 	// The B-Rep converter of this loader: the colour maps and the edge / face tables of the file being read live in it, so two loaders
 	// (documents loading at the same time) share nothing. Made on first use.

@@ -1999,7 +1999,9 @@ void MainWindow::setImportWarnings(const QString& fileName, const QStringList& w
 	for (const QString& warning : warnings)
 	{
 		const bool routine = warning.startsWith(QLatin1String("Source length unit")) || warning.startsWith(QLatin1String("3DXML tessellated UVR"))
-			|| warning.startsWith(QLatin1String("3DXML tally")) || warning.contains(QLatin1String("mesh leaves merged"));
+			|| warning.startsWith(QLatin1String("3DXML tally")) || warning.contains(QLatin1String("mesh leaves merged"))
+			|| warning.startsWith(QLatin1String("USD:")) || warning.startsWith(QLatin1String("USD tally"))
+			|| warning.startsWith(QLatin1String("USD note")) || warning.startsWith(QLatin1String("USD materials"));
 		if (!routine)
 			++notable;
 	}

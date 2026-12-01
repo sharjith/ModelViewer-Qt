@@ -6096,7 +6096,9 @@ bool ViewportWidget::loadAssImpModel(const QString& fileName, const UVMethod& uv
 	_initiallyHiddenImportMeshes.clear();
 	const size_t meshCountBeforeLoad = _sceneRuntime.meshStore().size();
 	const bool isNativeCadImport = fileName.endsWith(".3dxml", Qt::CaseInsensitive) ||
-		fileName.endsWith(".jt", Qt::CaseInsensitive);
+		fileName.endsWith(".jt", Qt::CaseInsensitive) ||
+		fileName.endsWith(".usd", Qt::CaseInsensitive) || fileName.endsWith(".usda", Qt::CaseInsensitive) ||
+		fileName.endsWith(".usdc", Qt::CaseInsensitive) || fileName.endsWith(".usdz", Qt::CaseInsensitive);
 	MainWindow::clearFileLoadCancel();
 	bool success = false;
 

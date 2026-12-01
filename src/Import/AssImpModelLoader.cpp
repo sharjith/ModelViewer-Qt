@@ -17,6 +17,8 @@
 #include <Standard_Failure.hxx>
 #include <new>
 #include "ThreeDXml/Importer.h"
+#include "Usd/Importer.h"
+#include "Usd/UsdRuntime.h"
 #include "Inventor/AssemblyScene.h"
 #include "Inventor/PartSolid.h"
 #include "Parasolid/XtSceneImporter.h"
@@ -1460,6 +1462,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 	_totalMeshOccurrences = 0;
 	_threeDXml = {};
 	_jt = {};
+	_usd = {};
 	_xtWarnings.clear();
 	_declaredLengthUnit = LengthUnit::Unknown;
 
@@ -1520,6 +1523,46 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			for (auto edge = _threeDXml.meshEdges.cbegin(); edge != _threeDXml.meshEdges.cend(); ++edge)
 				brep().registerPrecomputedEdges(edge.key(), edge.value()->segments, edge.value()->bounds);
 			for (const QString& warning : _threeDXml.warnings) qWarning().noquote() << warning;
+		} catch (const std::exception& e) {
+			_errorMessage = QString::fromUtf8(e.what());
+			if (_loadingCancelled || MainWindow::isFileLoadCancelRequested()) {
+				_loadingCancelled = true; _errorMessage = "Model loading cancelled by user."; emit loadingCancelled();
+			}
+			emit loadingFinished(false, nullptr);
+			return;
+		}
+	}
+	else if (fi.suffix().compare("usd", Qt::CaseInsensitive) == 0 || fi.suffix().compare("usda", Qt::CaseInsensitive) == 0
+		|| fi.suffix().compare("usdc", Qt::CaseInsensitive) == 0 || fi.suffix().compare("usdz", Qt::CaseInsensitive) == 0)
+	{
+		// OpenUSD reads the composed stage (references, payloads, variants, instances). Geometry is not rotated: the up axis goes
+		// to the camera through the scene metadata, and metersPerUnit becomes the file's declared unit.
+		try {
+			UsdImport::Options options;
+			options.cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
+			options.progress = [this](int permille) { emit fileReadProcessed(permille / 1000.0f); };
+			MainWindow::showStatusMessage(QObject::tr("Reading the USD file: %1").arg(fi.fileName()));
+			_importStage = "worker.usd-read";
+			ImportDiagnostics::checkpoint(_importStage);
+			_usd = UsdImport::Importer::read(fi.absoluteFilePath().toUtf8().toStdString(), options);
+			_scene = _usd.scene.get();
+			const double metersPerUnit = _usd.metersPerUnit;
+			const auto closeTo = [metersPerUnit](double unit) { return std::fabs(metersPerUnit - unit) <= unit * 1e-6; };
+			if (closeTo(0.001)) _declaredLengthUnit = LengthUnit::Millimeter;
+			else if (closeTo(0.01)) _declaredLengthUnit = LengthUnit::Centimeter;
+			else if (closeTo(1.0)) _declaredLengthUnit = LengthUnit::Meter;
+			else if (closeTo(0.0254)) _declaredLengthUnit = LengthUnit::Inch;
+			else if (closeTo(0.3048)) _declaredLengthUnit = LengthUnit::Foot;
+			else
+			{
+				// A unit the viewer has no name for: carry it as a scale on the root node and declare metres.
+				aiMatrix4x4 scale;
+				aiMatrix4x4::Scaling(aiVector3D(float(metersPerUnit), float(metersPerUnit), float(metersPerUnit)), scale);
+				_scene->mRootNode->mTransformation = scale * _scene->mRootNode->mTransformation;
+				_declaredLengthUnit = LengthUnit::Meter;
+				_usd.warnings.push_back("USD note: metersPerUnit " + std::to_string(metersPerUnit) + " is not one of the viewer's units; the scene was scaled to metres.");
+			}
+			for (const std::string& warning : _usd.warnings) qWarning().noquote() << QString::fromStdString(warning);
 		} catch (const std::exception& e) {
 			_errorMessage = QString::fromUtf8(e.what());
 			if (_loadingCancelled || MainWindow::isFileLoadCancelRequested()) {
@@ -2386,7 +2429,7 @@ void AssImpModelLoader::processNode(int nodeCounter, aiNode* node, const aiScene
 			myMesh.declaredMaterialSource = declaredMaterial.sourceKey;
 		}
 
-		myMesh.initiallyVisible = !flaggedHidden && !_threeDXml.hiddenNodes.contains(node) && !_jt.hiddenNodes.contains(node);
+		myMesh.initiallyVisible = !flaggedHidden && !_threeDXml.hiddenNodes.contains(node) && !_jt.hiddenNodes.contains(node) && _usd.hiddenNodes.count(node) == 0;
 		_importStage = "worker.mesh-stage";
 		ImportDiagnostics::checkpoint(_importStage, _importSceneIndex, _processedMeshCount, _totalMeshOccurrences);
 		_preservesNodeTransforms = _preservesNodeTransforms || myMesh.preserveNodeTransform;
@@ -3403,6 +3446,7 @@ void AssImpModelLoader::freeScene()
 	_xcafScene.reset();
 	_threeDXml = {};
 	_jt = {};
+	_usd = {};
 	_scene = nullptr;
 }
 
