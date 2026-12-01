@@ -728,6 +728,9 @@ void StartPageWidget::refreshRecentFiles()
 		empty->setWordWrap(true);
 		_recentLayout->addWidget(empty);
 	}
+
+	// Top-aligned: the host can be taller than the rows (a short list), and without this the rows spread over the whole height.
+	_recentLayout->addStretch(1);
 }
 
 void StartPageWidget::showEvent(QShowEvent* event)
