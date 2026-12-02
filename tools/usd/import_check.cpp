@@ -76,9 +76,18 @@ struct Pose
     aiQuaternion r;
 };
 
+// translate * rotate * scale, as the viewer (and glTF) compose a node's keys; aiMatrix4x4(scaling, rotation, position) scales after rotating.
+aiMatrix4x4 composeTrs(const aiVector3D& scale, const aiQuaternion& rotation, const aiVector3D& translation)
+{
+    aiMatrix4x4 t, s;
+    aiMatrix4x4::Translation(translation, t);
+    aiMatrix4x4::Scaling(scale, s);
+    return t * aiMatrix4x4(rotation.GetMatrix()) * s;
+}
+
 aiMatrix4x4 composePose(const Pose& p)
 {
-    return aiMatrix4x4(p.s, p.r, p.t);
+    return composeTrs(p.s, p.r, p.t);
 }
 
 void worldsOf(const aiNode* node, const aiMatrix4x4& parent, const std::map<std::string, Pose>& poses, std::map<std::string, aiMatrix4x4>& out)
@@ -156,8 +165,7 @@ size_t checkAnimation(const std::string& path, const aiScene* scene, const std::
             const aiAnimation* clip = nullptr;
             for (unsigned a = 0; a < scene->mNumAnimations && !clip; ++a)
                 for (unsigned c = 0; c < scene->mAnimations[a]->mNumChannels && !clip; ++c)
-                    if (std::string(scene->mAnimations[a]->mName.C_Str()) == anim.GetPrim().GetName().GetString()
-                        && boneNames.count(scene->mAnimations[a]->mChannels[c]->mNodeName.C_Str()))
+                    if (boneNames.count(scene->mAnimations[a]->mChannels[c]->mNodeName.C_Str()))
                         clip = scene->mAnimations[a];
             if (!clip)
             {
@@ -252,6 +260,67 @@ size_t checkAnimation(const std::string& path, const aiScene* scene, const std::
             }
         }
     }
+    return failures;
+}
+
+// Moving prims: every key of a channel on a prim node equals the library's local transform at that sample.
+size_t checkMovingPrims(const std::string& path, const aiScene* scene, const aiNode* root)
+{
+    using namespace PXR_NS;
+    std::map<std::string, std::string> primPathByNode;
+    std::function<void(const aiNode*)> walk = [&](const aiNode* node) {
+        aiString value;
+        if (node->mMetaData && node->mMetaData->Get("UsdPrimPath", value))
+            primPathByNode[node->mName.C_Str()] = value.C_Str();
+        for (unsigned i = 0; i < node->mNumChildren; ++i)
+            walk(node->mChildren[i]);
+    };
+    walk(root);
+    UsdStageRefPtr stage = UsdStage::Open(path, UsdStage::LoadAll);
+    size_t failures = 0, channels = 0;
+    for (unsigned a = 0; a < scene->mNumAnimations; ++a)
+        for (unsigned c = 0; c < scene->mAnimations[a]->mNumChannels; ++c)
+        {
+            const aiNodeAnim* ch = scene->mAnimations[a]->mChannels[c];
+            const auto prim = primPathByNode.find(ch->mNodeName.C_Str());
+            if (prim == primPathByNode.end())
+                continue; // a joint
+            const UsdGeomXformable xf(stage->GetPrimAtPath(SdfPath(prim->second)));
+            std::vector<double> times;
+            if (!xf || !xf.GetTimeSamples(&times) || times.size() != ch->mNumPositionKeys)
+            {
+                std::printf("  channel %s: %u keys but %zu samples\n", ch->mNodeName.C_Str(), ch->mNumPositionKeys, times.size());
+                ++failures;
+                continue;
+            }
+            ++channels;
+            const double origin = times.front() - ch->mPositionKeys[0].mTime;
+            double worst = 0.0;
+            for (unsigned k = 0; k < ch->mNumPositionKeys; ++k)
+            {
+                GfMatrix4d expected(1.0);
+                bool resets = false;
+                xf.GetLocalTransformation(&expected, &resets, UsdTimeCode(times[k]));
+                const aiMatrix4x4 e = toAi(expected);
+                const aiMatrix4x4 got = composeTrs(ch->mScalingKeys[k].mValue, ch->mRotationKeys[k].mValue, ch->mPositionKeys[k].mValue);
+                for (int r = 0; r < 4; ++r)
+                    for (int cc = 0; cc < 4; ++cc)
+                    {
+                        const double d = std::fabs(e[r][cc] - got[r][cc]);
+                        if (d > 1e-4 && worst < 1e-4)
+                            std::printf("    key %u [%d][%d]: expected %.5g got %.5g (S %.4g %.4g %.4g)\n", k, r, cc, e[r][cc], got[r][cc], ch->mScalingKeys[k].mValue.x,
+                                        ch->mScalingKeys[k].mValue.y, ch->mScalingKeys[k].mValue.z);
+                        worst = std::max(worst, d);
+                    }
+                if (std::fabs(times[k] - ch->mPositionKeys[k].mTime - origin) > 1e-6)
+                    worst = std::max(worst, 1.0);
+            }
+            std::printf("  moving prim %s (%s): %u keys, worst matrix difference %.3g %s\n", ch->mNodeName.C_Str(), prim->second.c_str(), ch->mNumPositionKeys, worst,
+                        worst < 1e-4 ? "ok" : "DIFFERS");
+            if (worst >= 1e-4)
+                ++failures;
+        }
+    (void)channels;
     return failures;
 }
 } // namespace
@@ -357,7 +426,7 @@ int main(int argc, char** argv)
     std::printf("bind-pose check: %zu vertices, worst distance %.6g (largest coordinate %.6g), %zu beyond 1e-3 relative\n", checkedVertices, worstError, worstScale,
                 badVertices);
     std::printf("animations: %u\n", scene->mNumAnimations);
-    const size_t animationFailures = checkAnimation(argv[1], scene, meshWorlds, scene->mRootNode);
+    const size_t animationFailures = checkAnimation(argv[1], scene, meshWorlds, scene->mRootNode) + checkMovingPrims(argv[1], scene, scene->mRootNode);
     if (animationFailures)
         std::printf("animation check: %zu frame checks differ from OpenUSD\n", animationFailures);
     return badVertices == 0 && missingNodes == 0 && animationFailures == 0 ? 0 : 4;

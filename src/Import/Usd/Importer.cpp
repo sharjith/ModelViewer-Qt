@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -58,7 +59,10 @@
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/primvar.h>
+#include <pxr/base/gf/quatd.h>
 #include <pxr/base/gf/quatf.h>
+#include <pxr/base/gf/rotation.h>
+#include <pxr/base/gf/transform.h>
 #include <pxr/base/gf/vec3h.h>
 #include <pxr/base/tf/span.h>
 #include <pxr/usd/usdSkel/animQuery.h>
@@ -382,7 +386,21 @@ struct Context
     std::set<SdfPath> boundSkeletons;      // skeletons some skinned mesh is bound to
     size_t unboundSkeletonClips = 0;       // animations of skeletons no mesh uses: not imported (they would play nothing)
     double timeCodesPerSecond = 24.0; // the stage's effective timeCodesPerSecond
-    size_t clipsBuilt = 0, clipChannels = 0, clipFrames = 0;
+    size_t clipsBuilt = 0, clipChannels = 0, clipFrames = 0, clipJointChannels = 0, movingPrims = 0;
+    struct MovingNode
+    {
+        aiNode* node;
+        UsdPrim prim;
+    };
+    struct SkeletonInfo
+    {
+        UsdPrim prim;
+        std::vector<std::string> names;
+        std::vector<GfMatrix4d> staticLocal;
+    };
+    std::vector<MovingNode> movingNodes;          // nodes of prims whose transform has time samples
+    std::vector<SkeletonInfo> skeletons;          // skeletons some skinned mesh is bound to
+    std::set<std::string> animationVariantSets;   // "<holder>|<set>" of variant sets lowered to clips
     double clipSeconds = 0.0;
     std::map<std::string, size_t> skippedTypes;
 
@@ -1952,28 +1970,51 @@ void setMetadata(aiNode& node, const UsdPrim& prim)
     node.mMetaData->Set(1, "UsdPrimType", aiString(prim.GetTypeName().GetString()));
 }
 
-// ---- Skeleton animation (step U7c) ------------------------------------------------------------------------------------------------------
+// ---- Animation (steps U7c and U7e) ------------------------------------------------------------------------------------------------------
 //
-// The SkelAnimation bound to a skeleton becomes one aiAnimation, so the viewer's animation panel plays it like a glTF clip. The library does
-// the value work (AOUSD Core Specification, value resolution): ComputeJointLocalTransforms resolves splines, clips, time offsets and sparse
-// animations (joints the animation does not name keep their rest transform) at each authored time. Keys are written in the stage's time codes
-// with ticksPerSecond = the stage's effective timeCodesPerSecond, so the viewer's seconds are the file's seconds; the first authored time is
-// the clip's time 0. A joint whose transform never leaves its imported (bind pose) local transform gets no channel.
+// Animation becomes aiAnimations, so the viewer's animation panel plays it like a glTF clip. The library does the value work (AOUSD Core
+// Specification, value resolution): splines, clips, time offsets and sparse animations are resolved when a value is asked for at a time.
+//  - A skeleton bound to a skinned mesh: its SkelAnimation gives one channel per joint that ever leaves its imported (bind pose) local
+//    transform (ComputeJointLocalTransforms: joints the animation does not name keep their rest transform). When a variant set decides which
+//    SkelAnimation drives the skeleton (the Animation set of the seahorse), every variant becomes a clip, the file's own selection first.
+//  - A prim whose transform has time samples (what DCC exports write for moving objects): one channel on its node. These channels are added to
+//    every clip, so the objects move together with the skeleton; a file with only moving objects gets one clip of them.
+// Keys are written in the stage's time codes with ticksPerSecond = the stage's effective timeCodesPerSecond, so the viewer's seconds are the
+// file's seconds. All clips start at the earliest authored sample of the file (their time 0). Animated visibility is not imported.
 
-void buildSkelClip(const UsdSkelSkeletonQuery& query, const std::vector<std::string>& names, const std::vector<GfMatrix4d>& staticLocal, Context& ctx)
+using ChannelList = std::vector<std::unique_ptr<aiNodeAnim>>;
+
+// Fills the three key arrays of a channel (all of the same count).
+void setChannelKeys(aiNodeAnim& channel, const std::vector<aiVectorKey>& position, const std::vector<aiQuatKey>& rotation, const std::vector<aiVectorKey>& scaling)
+{
+    channel.mNumPositionKeys = static_cast<unsigned>(position.size());
+    channel.mPositionKeys = new aiVectorKey[position.size()];
+    std::copy(position.begin(), position.end(), channel.mPositionKeys);
+    channel.mNumRotationKeys = static_cast<unsigned>(rotation.size());
+    channel.mRotationKeys = new aiQuatKey[rotation.size()];
+    std::copy(rotation.begin(), rotation.end(), channel.mRotationKeys);
+    channel.mNumScalingKeys = static_cast<unsigned>(scaling.size());
+    channel.mScalingKeys = new aiVectorKey[scaling.size()];
+    std::copy(scaling.begin(), scaling.end(), channel.mScalingKeys);
+}
+
+// The joint channels of the animation bound to `query` (absolute times). Returns false when there is nothing to play.
+bool skelChannels(const UsdSkelSkeletonQuery& query, const std::vector<std::string>& names, const std::vector<GfMatrix4d>& staticLocal, Context& ctx,
+                  ChannelList& out, double& firstTime, double& lastTime, size_t& frames)
 {
     const UsdSkelAnimQuery anim = query.GetAnimQuery();
     if (!anim)
-        return;
+        return false;
     std::vector<double> times;
     if (!anim.GetJointTransformTimeSamples(&times) || times.size() < 2)
-        return; // a pose without time samples: nothing to play
+        return false; // a pose without time samples: nothing to play
     constexpr size_t MaxSamples = 100000;
-    const size_t n = names.size(), frames = times.size();
+    const size_t n = names.size();
+    frames = times.size();
     if (frames > MaxSamples || n == 0)
     {
         ctx.note("a skeleton animation with more than 100000 time samples is not imported");
-        return;
+        return false;
     }
 
     std::vector<GfVec3f> restT(n), T(n);
@@ -1981,7 +2022,7 @@ void buildSkelClip(const UsdSkelSkeletonQuery& query, const std::vector<std::str
     std::vector<GfVec3h> restS(n), S(n);
     if (!UsdSkelDecomposeTransforms(TfSpan<const GfMatrix4d>(staticLocal.data(), n), TfSpan<GfVec3f>(restT.data(), n),
                                     TfSpan<GfQuatf>(restR.data(), n), TfSpan<GfVec3h>(restS.data(), n)))
-        return;
+        return false;
 
     std::vector<std::vector<aiVectorKey>> positionKeys(n), scalingKeys(n);
     std::vector<std::vector<aiQuatKey>> rotationKeys(n);
@@ -1990,11 +2031,10 @@ void buildSkelClip(const UsdSkelSkeletonQuery& query, const std::vector<std::str
     for (size_t f = 0; f < frames; ++f)
     {
         if (!query.ComputeJointLocalTransforms(&xforms, UsdTimeCode(times[f]), false) || xforms.size() != n)
-            return;
+            return false;
         if (!UsdSkelDecomposeTransforms(TfSpan<const GfMatrix4d>(xforms.cdata(), n), TfSpan<GfVec3f>(T.data(), n), TfSpan<GfQuatf>(R.data(), n),
                                         TfSpan<GfVec3h>(S.data(), n)))
-            return;
-        const double time = times[f] - times.front();
+            return false;
         for (size_t i = 0; i < n; ++i)
         {
             GfQuatf q = R[i];
@@ -2011,50 +2051,230 @@ void buildSkelClip(const UsdSkelSkeletonQuery& query, const std::vector<std::str
             }
             const GfVec3f scale(static_cast<float>(S[i][0]), static_cast<float>(S[i][1]), static_cast<float>(S[i][2]));
             const GfVec3f restScale(static_cast<float>(restS[i][0]), static_cast<float>(restS[i][1]), static_cast<float>(restS[i][2]));
-            positionKeys[i].emplace_back(time, aiVector3D(T[i][0], T[i][1], T[i][2]));
-            rotationKeys[i].emplace_back(time, aiQuaternion(q.GetReal(), q.GetImaginary()[0], q.GetImaginary()[1], q.GetImaginary()[2]));
-            scalingKeys[i].emplace_back(time, aiVector3D(scale[0], scale[1], scale[2]));
+            positionKeys[i].emplace_back(times[f], aiVector3D(T[i][0], T[i][1], T[i][2]));
+            rotationKeys[i].emplace_back(times[f], aiQuaternion(q.GetReal(), q.GetImaginary()[0], q.GetImaginary()[1], q.GetImaginary()[2]));
+            scalingKeys[i].emplace_back(times[f], aiVector3D(scale[0], scale[1], scale[2]));
             const float rotationDot = std::fabs(q.GetReal() * restR[i].GetReal() + q.GetImaginary()[0] * restR[i].GetImaginary()[0]
                                                 + q.GetImaginary()[1] * restR[i].GetImaginary()[1] + q.GetImaginary()[2] * restR[i].GetImaginary()[2]);
             if ((T[i] - restT[i]).GetLength() > 1e-5f || (scale - restScale).GetLength() > 1e-5f || rotationDot < 1.0f - 1e-7f)
                 changed[i] = 1;
         }
     }
-
-    std::vector<size_t> joints;
+    bool any = false;
     for (size_t i = 0; i < n; ++i)
         if (changed[i])
-            joints.push_back(i);
-    if (joints.empty())
+        {
+            auto channel = std::make_unique<aiNodeAnim>();
+            channel->mNodeName = aiString(names[i]);
+            setChannelKeys(*channel, positionKeys[i], rotationKeys[i], scalingKeys[i]);
+            out.push_back(std::move(channel));
+            any = true;
+        }
+    firstTime = times.front();
+    lastTime = times.back();
+    return any;
+}
+
+// The channel of a prim whose transform has time samples (absolute times).
+std::unique_ptr<aiNodeAnim> primChannel(const aiNode& node, const UsdGeomXformable& xformable, const std::vector<double>& times)
+{
+    std::vector<aiVectorKey> position, scaling;
+    std::vector<aiQuatKey> rotation;
+    for (const double time : times)
+    {
+        GfMatrix4d local(1.0);
+        bool resets = false;
+        if (!xformable.GetLocalTransformation(&local, &resets, UsdTimeCode(time)))
+            continue;
+        // translate * rotate * scale: the translation is the last row, the scale the length of each basis row, the rotation what remains.
+        // (GfTransform would factor a non-uniform scale under a rotation into a scale orientation, which a node's TRS keys cannot hold.)
+        const GfVec3d t(local[3][0], local[3][1], local[3][2]);
+        GfVec3d s(GfVec3d(local[0][0], local[0][1], local[0][2]).GetLength(), GfVec3d(local[1][0], local[1][1], local[1][2]).GetLength(),
+                  GfVec3d(local[2][0], local[2][1], local[2][2]).GetLength());
+        if (local.GetDeterminant3() < 0.0)
+            s[0] = -s[0]; // a mirror: carried by the sign of one scale
+        GfMatrix4d rotationOnly(1.0);
+        for (int row = 0; row < 3; ++row)
+            for (int col = 0; col < 3; ++col)
+                rotationOnly[row][col] = s[row] != 0.0 ? local[row][col] / s[row] : (row == col ? 1.0 : 0.0);
+        const GfQuatd q = rotationOnly.ExtractRotationQuat();
+        aiQuaternion rotationValue(static_cast<float>(q.GetReal()), static_cast<float>(q.GetImaginary()[0]), static_cast<float>(q.GetImaginary()[1]),
+                                   static_cast<float>(q.GetImaginary()[2]));
+        if (!rotation.empty())
+        {
+            const aiQuaternion& previous = rotation.back().mValue;
+            if (previous.w * rotationValue.w + previous.x * rotationValue.x + previous.y * rotationValue.y + previous.z * rotationValue.z < 0.0f)
+                rotationValue = aiQuaternion(-rotationValue.w, -rotationValue.x, -rotationValue.y, -rotationValue.z);
+        }
+        position.emplace_back(time, aiVector3D(static_cast<float>(t[0]), static_cast<float>(t[1]), static_cast<float>(t[2])));
+        rotation.emplace_back(time, rotationValue);
+        scaling.emplace_back(time, aiVector3D(static_cast<float>(s[0]), static_cast<float>(s[1]), static_cast<float>(s[2])));
+    }
+    if (position.size() < 2)
+        return nullptr;
+    auto channel = std::make_unique<aiNodeAnim>();
+    channel->mNodeName = node.mName;
+    setChannelKeys(*channel, position, rotation, scaling);
+    return channel;
+}
+
+// Calls callback(variantName, skeletonQuery) for each animation state of a skeleton: one call per variant when a variant set (on the
+// skeleton or an ancestor) decides which SkelAnimation drives it, the file's own selection first; otherwise one call with an empty name.
+// The query is only valid inside the callback (the variant selection is put back afterwards).
+template <class Callback>
+void forEachAnimationState(const UsdPrim& skeletonPrim, Context& ctx, Callback callback)
+{
+    const UsdStageRefPtr stage = skeletonPrim.GetStage();
+    for (UsdPrim holder = skeletonPrim; holder && !holder.IsPseudoRoot(); holder = holder.GetParent())
+    {
+        if (!holder.HasVariantSets())
+            continue;
+        UsdVariantSets variantSets = holder.GetVariantSets();
+        for (const std::string& setName : variantSets.GetNames())
+        {
+            UsdVariantSet set = variantSets.GetVariantSet(setName);
+            const std::vector<std::string> names = set.GetVariantNames();
+            if (names.size() < 2)
+                continue;
+            const std::string original = set.GetVariantSelection();
+            const UsdEditContext editContext(stage, stage->GetSessionLayer());
+            auto restore = [&] {
+                if (original.empty())
+                    set.ClearVariantSelection();
+                else
+                    set.SetVariantSelection(original);
+            };
+            std::set<SdfPath> animations;
+            for (const std::string& name : names)
+            {
+                set.SetVariantSelection(name);
+                UsdSkelCache cache;
+                const UsdSkelSkeletonQuery query = cache.GetSkelQuery(UsdSkelSkeleton(skeletonPrim));
+                if (query && query.GetAnimQuery())
+                    animations.insert(query.GetAnimQuery().GetPrim().GetPath());
+            }
+            if (animations.size() < 2)
+            {
+                restore();
+                continue; // the set does not choose between animations
+            }
+            ctx.animationVariantSets.insert(holder.GetName().GetString() + "|" + setName);
+            std::vector<std::string> order = names;
+            std::stable_partition(order.begin(), order.end(), [&](const std::string& name) { return name == original; });
+            for (const std::string& name : order)
+            {
+                set.SetVariantSelection(name);
+                UsdSkelCache cache;
+                callback(name, cache.GetSkelQuery(UsdSkelSkeleton(skeletonPrim)));
+            }
+            restore();
+            return;
+        }
+    }
+    UsdSkelCache cache;
+    callback(std::string(), cache.GetSkelQuery(UsdSkelSkeleton(skeletonPrim)));
+}
+
+// After the node tree is built: the clips of all skeletons and moving prims. `root` is the scene's root node (names of moving prims'
+// nodes are made unique first, because the viewer finds a node by its name).
+void buildClips(aiNode* root, Context& ctx)
+{
+    // names of the moving prims' nodes
+    std::map<std::string, int> census;
+    std::function<void(const aiNode*)> count = [&](const aiNode* node) {
+        ++census[node->mName.C_Str()];
+        for (unsigned i = 0; i < node->mNumChildren; ++i)
+            count(node->mChildren[i]);
+    };
+    count(root);
+    struct Moving
+    {
+        aiNode* node;
+        UsdPrim prim;
+        std::vector<double> times;
+    };
+    std::vector<Moving> moving;
+    int renamed = 0;
+    for (const Context::MovingNode& m : ctx.movingNodes)
+    {
+        const UsdGeomXformable xformable(m.prim);
+        std::vector<double> times;
+        if (!xformable || !xformable.GetTimeSamples(&times) || times.size() < 2)
+            continue;
+        if (census[m.node->mName.C_Str()] > 1)
+        {
+            --census[m.node->mName.C_Str()];
+            m.node->mName = aiString(std::string(m.node->mName.C_Str()) + "#" + std::to_string(++renamed));
+            census[m.node->mName.C_Str()] = 1;
+        }
+        moving.push_back({ m.node, m.prim, std::move(times) });
+    }
+
+    struct Pending
+    {
+        std::string name;
+        ChannelList channels;
+        double first = 0, last = 0;
+    };
+    std::vector<Pending> pending;
+    for (const Context::SkeletonInfo& skeleton : ctx.skeletons)
+        forEachAnimationState(skeleton.prim, ctx, [&](const std::string& variantName, const UsdSkelSkeletonQuery& query) {
+            Pending clip;
+            size_t frames = 0;
+            if (!skelChannels(query, skeleton.names, skeleton.staticLocal, ctx, clip.channels, clip.first, clip.last, frames))
+                return;
+            clip.name = !variantName.empty() ? variantName : query.GetAnimQuery().GetPrim().GetName().GetString();
+            ctx.clipJointChannels += clip.channels.size();
+            ctx.clipFrames += frames;
+            pending.push_back(std::move(clip));
+        });
+    if (pending.empty() && !moving.empty())
+    {
+        Pending only;
+        only.name = "Animation";
+        only.first = only.last = moving.front().times.front();
+        pending.push_back(std::move(only));
+    }
+    if (pending.empty())
         return;
 
-    auto animation = std::make_unique<aiAnimation>();
-    animation->mName = aiString(anim.GetPrim().GetName().GetString());
-    animation->mTicksPerSecond = ctx.timeCodesPerSecond;
-    animation->mDuration = times.back() - times.front();
-    animation->mNumChannels = static_cast<unsigned>(joints.size());
-    animation->mChannels = new aiNodeAnim*[joints.size()]{};
-    for (size_t c = 0; c < joints.size(); ++c)
+    // the moving prims' channels join every clip; everything starts at the earliest sample
+    double origin = pending.front().first;
+    for (const Pending& clip : pending)
+        origin = std::min(origin, clip.first);
+    for (const Moving& m : moving)
+        origin = std::min(origin, m.times.front());
+    for (Pending& clip : pending)
     {
-        const size_t i = joints[c];
-        auto* channel = new aiNodeAnim;
-        channel->mNodeName = aiString(names[i]);
-        channel->mNumPositionKeys = static_cast<unsigned>(frames);
-        channel->mPositionKeys = new aiVectorKey[frames];
-        std::copy(positionKeys[i].begin(), positionKeys[i].end(), channel->mPositionKeys);
-        channel->mNumRotationKeys = static_cast<unsigned>(frames);
-        channel->mRotationKeys = new aiQuatKey[frames];
-        std::copy(rotationKeys[i].begin(), rotationKeys[i].end(), channel->mRotationKeys);
-        channel->mNumScalingKeys = static_cast<unsigned>(frames);
-        channel->mScalingKeys = new aiVectorKey[frames];
-        std::copy(scalingKeys[i].begin(), scalingKeys[i].end(), channel->mScalingKeys);
-        animation->mChannels[c] = channel;
+        for (const Moving& m : moving)
+            if (auto channel = primChannel(*m.node, UsdGeomXformable(m.prim), m.times))
+            {
+                clip.last = std::max(clip.last, m.times.back());
+                clip.channels.push_back(std::move(channel));
+            }
+        auto animation = std::make_unique<aiAnimation>();
+        animation->mName = aiString(clip.name);
+        animation->mTicksPerSecond = ctx.timeCodesPerSecond;
+        animation->mDuration = clip.last - origin;
+        animation->mNumChannels = static_cast<unsigned>(clip.channels.size());
+        animation->mChannels = new aiNodeAnim*[clip.channels.size()]{};
+        for (size_t c = 0; c < clip.channels.size(); ++c)
+        {
+            aiNodeAnim* channel = clip.channels[c].release();
+            for (unsigned k = 0; k < channel->mNumPositionKeys; ++k)
+                channel->mPositionKeys[k].mTime -= origin;
+            for (unsigned k = 0; k < channel->mNumRotationKeys; ++k)
+                channel->mRotationKeys[k].mTime -= origin;
+            for (unsigned k = 0; k < channel->mNumScalingKeys; ++k)
+                channel->mScalingKeys[k].mTime -= origin;
+            animation->mChannels[c] = channel;
+        }
+        ++ctx.clipsBuilt;
+        ctx.clipChannels += animation->mNumChannels;
+        ctx.clipSeconds = std::max(ctx.clipSeconds, animation->mDuration / ctx.timeCodesPerSecond);
+        ctx.animations.push_back(std::move(animation));
     }
-    ++ctx.clipsBuilt;
-    ctx.clipChannels += joints.size();
-    ctx.clipFrames += frames;
-    ctx.clipSeconds = std::max(ctx.clipSeconds, animation->mDuration / ctx.timeCodesPerSecond);
-    ctx.animations.push_back(std::move(animation));
+    ctx.movingPrims = moving.size();
 }
 
 // The joint nodes of a Skeleton prim: one node per joint in the joint hierarchy, placed at the bind pose (so the viewer's skinning gives the
@@ -2108,7 +2328,7 @@ std::vector<std::unique_ptr<aiNode>> buildJointNodes(const UsdPrim& prim, Contex
     ++ctx.skeletonNodes;
     ctx.jointNodeCount += count;
     if (ctx.boundSkeletons.count(prim.GetPath()))
-        buildSkelClip(query, names, staticLocal, ctx);
+        ctx.skeletons.push_back({ prim, names, staticLocal });
     else if (query.GetAnimQuery())
         ++ctx.unboundSkeletonClips;
     return roots;
@@ -2247,6 +2467,8 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
     }
     if (!visible)
         ctx.result.hiddenNodes.insert(node.get());
+    if (xformable && xformable.TransformMightBeTimeVarying())
+        ctx.movingNodes.push_back({ node.get(), prim });
     return node;
 }
 
@@ -2608,6 +2830,9 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
 
     ctx.check();
     collectMaterialVariants(stage, ctx); // may add materials: before they are handed to the scene
+    buildClips(root.get(), ctx);
+    ctx.bindingsCache.clear();
+    ctx.collectionCache.clear();
 
     // A unit that is none of the viewer's (mm, cm, m, in, ft) is carried by a scale on the root node, declaring metres.
     // The caller maps metersPerUnit; nothing is scaled here for the supported ones.
@@ -2656,9 +2881,19 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD variants: " + std::to_string(ctx.variantSetsMaterial) + " variant sets that only change material bindings are in the variant list ("
                     + std::to_string(ctx.variantsMaterial) + " variants; choose one at a time).");
     for (const std::string& reason : ctx.variantRejections)
-        w.push_back("USD note: variant not taken as a material set: " + reason + ".");
-    if (ctx.variantSetsOther)
-        w.push_back("USD note: " + std::to_string(ctx.variantSetsOther) + " variant sets change geometry, placement or other data, not only materials; the file's own selection is shown.");
+    {
+        bool animationSet = false; // a set that became clips is no rejection to report
+        for (const std::string& key : ctx.animationVariantSets)
+        {
+            const size_t bar = key.find('|');
+            if (reason.rfind("set '" + key.substr(bar + 1) + "' on '" + key.substr(0, bar) + "'", 0) == 0)
+                animationSet = true;
+        }
+        if (!animationSet)
+            w.push_back("USD note: variant not taken as a material set: " + reason + ".");
+    }
+    if (ctx.variantSetsOther > ctx.animationVariantSets.size())
+        w.push_back("USD note: " + std::to_string(ctx.variantSetsOther - ctx.animationVariantSets.size()) + " variant sets change geometry, placement or other data, not only materials; the file's own selection is shown.");
     if (ctx.sharedMeshUses)
         w.push_back("USD instancing: " + std::to_string(ctx.sharedMeshUses) + " mesh uses in native instances share already converted meshes ("
                     + std::to_string(ctx.sharedTriangles) + " triangles not converted again).");
@@ -2685,9 +2920,17 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
             + std::to_string(ctx.skinnedMeshes) + " skinned meshes are bound to them (most joints in one mesh: " + std::to_string(ctx.maxJointsPerMesh)
             + (ctx.clipsBuilt ? ")." : "). They are shown in their authored pose."));
     if (ctx.clipsBuilt)
-        w.push_back("USD animation: " + std::to_string(ctx.clipsBuilt) + " skeleton animations imported as clips (" + std::to_string(ctx.clipChannels) + " joint channels, "
-            + std::to_string(ctx.clipFrames) + " time samples, longest " + std::to_string(ctx.clipSeconds) + " s at " + std::to_string(ctx.timeCodesPerSecond)
-            + " time codes per second); a clip starts at the first authored time.");
+    {
+        std::string line = "USD animation: " + std::to_string(ctx.clipsBuilt) + " clips imported (" + std::to_string(ctx.clipJointChannels) + " joint channels, "
+            + std::to_string(ctx.clipFrames) + " skeleton time samples";
+        if (ctx.movingPrims)
+            line += ", " + std::to_string(ctx.movingPrims) + " moving prims in every clip";
+        line += "; longest " + std::to_string(ctx.clipSeconds) + " s at " + std::to_string(ctx.timeCodesPerSecond)
+            + " time codes per second); a clip starts at the earliest authored sample.";
+        w.push_back(line);
+        if (!ctx.animationVariantSets.empty())
+            w.push_back("USD note: " + std::to_string(ctx.animationVariantSets.size()) + " variant sets choose the skeleton animation; each variant is a clip (the file's own selection first).");
+    }
     else if (ctx.skinnedRoots)
         w.push_back("USD warning: " + std::to_string(ctx.skinnedRoots) + " skeleton roots without a readable skeleton; skinned meshes are shown in their authored points.");
     if (ctx.unboundSkeletonClips)
