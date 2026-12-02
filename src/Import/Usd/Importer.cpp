@@ -4,6 +4,7 @@
 // No Qt headers in this file (pxr and Qt keyword macros clash), see UsdRuntime.h.
 
 #include "Usd/Importer.h"
+#include "Usd/ColorSpace.h"
 #include "Usd/MaterialXBake.h"
 #include "Usd/UsdRuntime.h"
 
@@ -325,7 +326,7 @@ struct Context
     std::map<SdfPath, int> materialByPath;       // USD material prim -> index in `materials` (-1: not convertible)
     UsdShadeMaterialBindingAPI::BindingsCache bindingsCache;
     UsdShadeMaterialBindingAPI::CollectionQueryCache collectionCache;
-    size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0, texturesBaked = 0;
+    size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0, texturesBaked = 0, texturesConverted = 0;
     std::set<std::string> materialNotes;         // distinct notes about things in materials that are not carried over (capped)
 
     // Material variant sets (step V1): the meshes made from a USD mesh prim, as (material of the group of faces, index in `meshes`).
@@ -499,12 +500,13 @@ struct TextureUse
     bool hasTransform = false;
     aiUVTransform transform;
     int uvSet = 0;    // 0: the first UV set ("st"), 1: the second ("st1")
+    bool colour = false; // the image is a colour (base colour, emissive): a declared colour space other than sRGB is converted
     float scale[4] = { 1, 1, 1, 1 };
     float bias[4] = { 0, 0, 0, 0 };
 };
 
 // The bytes of a texture file (from disk or from inside a .usdz) become an embedded, still compressed, assimp texture "*N".
-int embedImage(Context& ctx, const SdfAssetPath& asset)
+int embedImage(Context& ctx, const SdfAssetPath& asset, const std::string& colourSpace = std::string())
 {
     const std::string authored = asset.GetAssetPath();
     const std::string resolved = asset.GetResolvedPath();
@@ -520,7 +522,10 @@ int embedImage(Context& ctx, const SdfAssetPath& asset)
         ++ctx.texturesFailed;
         return -1;
     }
-    const auto found = ctx.textureByKey.find(resolved);
+    const UsdImport::ColorSpaceInfo space = UsdImport::classifyColorSpace(colourSpace);
+    const bool convert = space.needsConversion();
+    const std::string cacheKey = convert ? resolved + "#cs:" + colourSpace : resolved;
+    const auto found = ctx.textureByKey.find(cacheKey);
     if (found != ctx.textureByKey.end())
         return found->second;
 
@@ -531,14 +536,14 @@ int embedImage(Context& ctx, const SdfAssetPath& asset)
     {
         ctx.note("a texture file could not be read or is larger than 64 MB: " + authored);
         ++ctx.texturesFailed;
-        ctx.textureByKey[resolved] = -1;
+        ctx.textureByKey[cacheKey] = -1;
         return -1;
     }
     const std::shared_ptr<const char> buffer = data->GetBuffer();
     if (!buffer)
     {
         ++ctx.texturesFailed;
-        ctx.textureByKey[resolved] = -1;
+        ctx.textureByKey[cacheKey] = -1;
         return -1;
     }
 
@@ -554,23 +559,41 @@ int embedImage(Context& ctx, const SdfAssetPath& asset)
         if (extension == "exr" || extension == "hdr" || extension == "tx" || extension == "tex" || extension == "dds")
             ctx.note("textures in the ." + extension + " format may not display");
     }
+    // A colour image in a declared space other than sRGB Rec.709 (Display P3, a linear space) is converted once, here; the viewer reads
+    // colour textures as sRGB. A failure keeps the original bytes and says so.
+    std::vector<unsigned char> converted;
+    const char* imageBytes = buffer.get();
+    size_t imageSize = size;
+    if (convert)
+    {
+        std::string convertedExtension, message;
+        if (UsdImport::convertImageToSrgb(space, reinterpret_cast<const unsigned char*>(buffer.get()), size, extension, converted, convertedExtension, message))
+        {
+            imageBytes = reinterpret_cast<const char*>(converted.data());
+            imageSize = converted.size();
+            extension = convertedExtension;
+            ++ctx.texturesConverted;
+        }
+        else
+            ctx.note("a texture in the colour space \"" + colourSpace + "\" could not be converted to sRGB (" + message + "); it is shown unconverted: " + authored);
+    }
     auto texture = std::make_unique<aiTexture>();
-    texture->mWidth = static_cast<unsigned>(size);
+    texture->mWidth = static_cast<unsigned>(imageSize);
     texture->mHeight = 0;
     std::memset(texture->achFormatHint, 0, sizeof(texture->achFormatHint));
     std::memcpy(texture->achFormatHint, extension.c_str(), std::min(extension.size(), sizeof(texture->achFormatHint) - 1));
-    const size_t texels = (size + sizeof(aiTexel) - 1) / sizeof(aiTexel);
+    const size_t texels = (imageSize + sizeof(aiTexel) - 1) / sizeof(aiTexel);
     texture->pcData = new aiTexel[texels]{};
-    std::memcpy(texture->pcData, buffer.get(), size);
+    std::memcpy(texture->pcData, imageBytes, imageSize);
     {
         const size_t slash = authored.find_last_of("/\\");
         texture->mFilename = aiString(slash == std::string::npos ? authored : authored.substr(slash + 1));
     }
     const int index = static_cast<int>(ctx.textures.size());
     ctx.textures.push_back(std::move(texture));
-    ctx.textureByKey[resolved] = index;
+    ctx.textureByKey[cacheKey] = index;
     ++ctx.texturesEmbedded;
-    ctx.textureBytes += size;
+    ctx.textureBytes += imageSize;
     return index;
 }
 
@@ -653,6 +676,27 @@ int mtlxWrapOf(const UsdShadeShader& node, const char* name, UsdTimeCode time)
     return aiTextureMapMode_Wrap; // "periodic" (the default)
 }
 
+// The colour space a texture declares for its image (AOUSD Core Specification, Color): the colorSpace metadata of the file attribute, else the
+// UsdUVTexture sourceColorSpace token. Empty for "auto", "raw" and nothing authored. A ColorSpaceAPI on an ancestor prim is not read yet.
+std::string declaredColourSpace(const UsdShadeShader& node, UsdTimeCode t)
+{
+    if (const UsdShadeInput file = node.GetInput(TfToken("file")))
+    {
+        const TfToken authored = file.GetAttr().GetColorSpace();
+        if (!authored.IsEmpty())
+            return authored.GetString();
+    }
+    const InputValue source = resolveInput(node, "sourceColorSpace", t);
+    if (source.present && !source.fromNode)
+    {
+        if (source.value.IsHolding<TfToken>())
+            return source.value.UncheckedGet<TfToken>().GetString();
+        if (source.value.IsHolding<std::string>())
+            return source.value.UncheckedGet<std::string>();
+    }
+    return std::string();
+}
+
 // A MaterialX image node (ND_image_color3, ND_image_float, ND_image_vector3, ...).
 bool readMtlxImage(Context& ctx, const InputValue& input, TextureUse& use)
 {
@@ -660,7 +704,7 @@ bool readMtlxImage(Context& ctx, const InputValue& input, TextureUse& use)
     const InputValue file = resolveInput(input.node, "file", t);
     if (!file.present || file.fromNode || !file.value.IsHolding<SdfAssetPath>())
         return false;
-    use.image = embedImage(ctx, file.value.UncheckedGet<SdfAssetPath>());
+    use.image = embedImage(ctx, file.value.UncheckedGet<SdfAssetPath>(), use.colour ? declaredColourSpace(input.node, t) : std::string());
     if (use.image < 0)
         return false;
     use.channel = -1;
@@ -712,7 +756,7 @@ bool readUsdTexture(Context& ctx, const InputValue& input, TextureUse& use)
     const InputValue file = resolveInput(input.node, "file", t);
     if (!file.present || file.fromNode || !file.value.IsHolding<SdfAssetPath>())
         return false;
-    use.image = embedImage(ctx, file.value.UncheckedGet<SdfAssetPath>());
+    use.image = embedImage(ctx, file.value.UncheckedGet<SdfAssetPath>(), use.colour ? declaredColourSpace(input.node, t) : std::string());
     if (use.image < 0)
         return false;
 
@@ -918,6 +962,7 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
         else if (in.present)
         {
             TextureUse use;
+            use.colour = true;
             const int baked = bakeColorGraph(ctx, in, materialName);
             if (baked >= 0)
                 use.image = baked;
@@ -978,6 +1023,7 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
         else if (in.present)
         {
             TextureUse use;
+            use.colour = true;
             if (readTexture(ctx, in, use))
             {
                 emissive = aiColor3D(std::min(1.0f, use.scale[0]), std::min(1.0f, use.scale[1]), std::min(1.0f, use.scale[2]));
@@ -2131,6 +2177,8 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
             line += ", " + std::to_string(ctx.splitMeshes) + " meshes split by GeomSubset material";
         if (ctx.texturesBaked)
             line += ", " + std::to_string(ctx.texturesBaked) + " MaterialX colour graphs evaluated into images";
+        if (ctx.texturesConverted)
+            line += ", " + std::to_string(ctx.texturesConverted) + " textures converted from their declared colour space to sRGB";
         w.push_back(line + ".");
         if (ctx.materialsUnsupported)
             w.push_back("USD warning: " + std::to_string(ctx.materialsUnsupported) + " materials have no supported surface shader; the display colour is used for them.");

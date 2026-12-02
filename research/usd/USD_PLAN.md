@@ -67,7 +67,7 @@ Design as agreed on 2 December: lower each non-material variant set to per-varia
 
 ### C1. Colour spaces (small, independent)
 
-F7: honour `srgb_p3d65_scene` (and other tokens) on texture inputs by converting to sRGB during the embed or baking step; write the exporter's colour space explicitly. **[Dec]** worth doing before the release or noted as a limit.
+**Written 2 December 2026, awaiting the owner's build and test (`out/usd/C1_RUNSHEET.md`):** `ColorSpace.h/.cpp` classify the declared space (file attribute `colorSpace`, else `sourceColorSpace`) and convert a colour texture (base colour, emissive) to sRGB Rec.709 at embed time: Display P3, linear Rec.709, ACEScg (matrices checked to sum to 1 per row). Not yet done: `ColorSpaceAPI` on ancestor prims, the MaterialX evaluator's own images (still read P3 as sRGB), exporter writing the space explicitly, 16-bit images (reduced to 8 bit on conversion). Original plan: F7: honour `srgb_p3d65_scene` (and other tokens) on texture inputs by converting to sRGB during the embed or baking step; write the exporter's colour space explicitly. **[Dec]** worth doing before the release or noted as a limit.
 
 ### M1. MaterialX follow-ups (small, as needed)
 
