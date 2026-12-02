@@ -102,7 +102,8 @@ void ModelViewerApplication::initializeSupportedImportExtensions()
 	importer.GetExtensionList(extList); // E.g. "*.obj;*.3ds;*.fbx;..."
 	QString allExtensions = QString::fromStdString(extList).replace(';', ' ');
 	if (!allExtensions.contains("*.3dxml", Qt::CaseInsensitive)) allExtensions += " *.3dxml";
-	if (!allExtensions.contains("*.usda", Qt::CaseInsensitive)) allExtensions += " *.usd *.usda *.usdc *.usdz";
+	const bool usdAvailable = UsdRuntime::available(); // the USD entries stay out of the Open dialog when the plug-in folder is missing
+	if (usdAvailable && !allExtensions.contains("*.usda", Qt::CaseInsensitive)) allExtensions += " *.usd *.usda *.usdc *.usdz";
 	if (!allExtensions.contains("*.jt", Qt::CaseInsensitive)) allExtensions += " *.jt";
 	if (!allExtensions.contains("*.x_t", Qt::CaseInsensitive)) allExtensions += " *.x_t *.xmt_txt";
 	if (!allExtensions.contains("*.ipt", Qt::CaseInsensitive)) allExtensions += " *.ipt";
@@ -157,6 +158,8 @@ void ModelViewerApplication::initializeSupportedImportExtensions()
 	};
 
 	// 5. Add all filters to dialog	
+	if (!usdAvailable)
+		commonFilters.removeAll(QStringLiteral("USD (*.usd *.usda *.usdc *.usdz)"));
 	_supportedExtensions << allSupportedFilter << commonFilters;
 }
 

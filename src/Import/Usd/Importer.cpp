@@ -715,6 +715,53 @@ void addTexture(aiMaterial& material, aiTextureType type, const TextureUse& use,
     }
 }
 
+// Tangents for a mesh with a normal map (what aiProcess_CalcTangentSpace does for the formats Assimp reads; the USD importer does
+// not go through Assimp's post-processing, and the ADS shader needs them to light a normal map). Degenerate triangles are skipped.
+void computeTangents(aiMesh& mesh)
+{
+    if (!mesh.HasNormals() || !mesh.HasTextureCoords(0) || mesh.mTangents || mesh.mNumVertices == 0)
+        return;
+    std::vector<aiVector3D> tan(mesh.mNumVertices, aiVector3D(0, 0, 0)), bitan(mesh.mNumVertices, aiVector3D(0, 0, 0));
+    for (unsigned f = 0; f < mesh.mNumFaces; ++f)
+    {
+        const aiFace& face = mesh.mFaces[f];
+        if (face.mNumIndices != 3)
+            continue;
+        const unsigned a = face.mIndices[0], b = face.mIndices[1], c = face.mIndices[2];
+        const aiVector3D e1 = mesh.mVertices[b] - mesh.mVertices[a], e2 = mesh.mVertices[c] - mesh.mVertices[a];
+        const float s1 = mesh.mTextureCoords[0][b].x - mesh.mTextureCoords[0][a].x, t1 = mesh.mTextureCoords[0][b].y - mesh.mTextureCoords[0][a].y;
+        const float s2 = mesh.mTextureCoords[0][c].x - mesh.mTextureCoords[0][a].x, t2 = mesh.mTextureCoords[0][c].y - mesh.mTextureCoords[0][a].y;
+        const float det = s1 * t2 - s2 * t1;
+        if (!std::isfinite(det) || std::fabs(det) < 1e-20f)
+            continue;
+        const aiVector3D t = (e1 * t2 - e2 * t1) / det, bt = (e2 * s1 - e1 * s2) / det;
+        for (unsigned i : { a, b, c })
+        {
+            tan[i] += t;
+            bitan[i] += bt;
+        }
+    }
+    mesh.mTangents = new aiVector3D[mesh.mNumVertices];
+    mesh.mBitangents = new aiVector3D[mesh.mNumVertices];
+    for (unsigned i = 0; i < mesh.mNumVertices; ++i)
+    {
+        const aiVector3D n = mesh.mNormals[i];
+        aiVector3D t = tan[i] - n * (n * tan[i]);
+        if (t.SquareLength() < 1e-20f)
+        {
+            // No usable UV direction: any vector perpendicular to the normal.
+            t = std::fabs(n.x) < 0.9f ? aiVector3D(1, 0, 0) ^ n : aiVector3D(0, 1, 0) ^ n;
+        }
+        t.NormalizeSafe();
+        aiVector3D b = n ^ t;
+        if (b * bitan[i] < 0.0f)
+            b = -b; // mirrored UV chart: keep the handedness the texture was authored with
+        b.NormalizeSafe();
+        mesh.mTangents[i] = t;
+        mesh.mBitangents[i] = b;
+    }
+}
+
 // Returns the index in ctx.materials, or -1 when the material has no UsdPreviewSurface.
 int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
 {
@@ -768,6 +815,7 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
 
     // Base colour.
     aiColor3D baseColor(0.18f, 0.18f, 0.18f);
+    int baseColorImage = -1;
     {
         const InputValue in = resolveInput(surface, "diffuseColor", t);
         if (in.present && !in.fromNode)
@@ -780,6 +828,7 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
                 const bool noBias = use.bias[0] == 0 && use.bias[1] == 0 && use.bias[2] == 0;
                 baseColor = noBias ? aiColor3D(std::min(1.0f, use.scale[0]), std::min(1.0f, use.scale[1]), std::min(1.0f, use.scale[2]))
                                    : aiColor3D(1, 1, 1);
+                baseColorImage = use.image;
                 addTexture(*material, aiTextureType_BASE_COLOR, use, false);
                 addTexture(*material, aiTextureType_DIFFUSE, use, false);
             }
@@ -799,7 +848,10 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
             if (readTexture(ctx, in, use))
             {
                 opacityTextured = true;
-                addTexture(*material, aiTextureType_OPACITY, use, true);
+                // Opacity read from the alpha of the base colour image (what glTF and our own export write): the base colour texture
+                // already carries it, as in a glTF material, so no separate opacity map (the ADS shader reads such a map from red only).
+                if (!(use.image == baseColorImage && use.channel == 3))
+                    addTexture(*material, aiTextureType_OPACITY, use, true);
             }
         }
         const InputValue th = resolveInput(surface, "opacityThreshold", t);
@@ -1582,6 +1634,13 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     result.scene->mMaterials = new aiMaterial*[ctx.materials.size()]{};
     for (size_t i = 0; i < ctx.materials.size(); ++i)
         result.scene->mMaterials[i] = ctx.materials[i].release();
+    for (unsigned i = 0; i < result.scene->mNumMeshes; ++i)
+    {
+        aiMesh* mesh = result.scene->mMeshes[i];
+        if (mesh->mMaterialIndex < result.scene->mNumMaterials
+            && result.scene->mMaterials[mesh->mMaterialIndex]->GetTextureCount(aiTextureType_NORMALS) > 0)
+            computeTangents(*mesh);
+    }
     if (!ctx.textures.empty())
     {
         result.scene->mNumTextures = static_cast<unsigned>(ctx.textures.size());
