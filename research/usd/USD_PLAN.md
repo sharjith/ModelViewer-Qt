@@ -48,6 +48,8 @@ Design **[Obs]** from F13 and F14: the viewer already skins from `aiMesh` bones 
 
 **Status 2 December 2026:** U7b is done and committed (`6b32758`; viewer confirmed, bind-pose property verified to 3e-6 by `tools/usd/import_check`). U7c is written (clips per skeleton animation, loader hook), checked outside the viewer against OpenUSD's own skinned points at several frames (exact for drummer, robot, biplane, chameleon; about 0.5 percent off for hummingbird and seahorse because of the 4-influence cut, U7d), and awaits the owner's build (`out/usd/U7C_RUNSHEET.md`).
 
+**U7d part 1 (2 December 2026):** the 128-joint limit is lifted without touching the shaders by cutting such a mesh into parts of at most 128 joints at import (seahorse body: 2 parts); verified outside the viewer, awaiting the owner's build (`out/usd/U7D_RUNSHEET.md`). Part 2, the 4-influence limit, is an open owner question: measured cost of keeping 4 is 0.3 to 0.5 percent of model size; lifting it costs +32 bytes on every vertex and changes in six shaders, the path tracer, MVF and the exporter.
+
 Sizes: U7b medium, U7c medium, U7d large (shared shaders), U7e small, U7f medium.
 
 ### V2. General variant sets (geometry, placement, visibility)

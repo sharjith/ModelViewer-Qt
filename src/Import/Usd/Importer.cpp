@@ -375,6 +375,7 @@ struct Context
     std::set<std::string> usedJointNames;
     size_t skeletonNodes = 0, jointNodeCount = 0, skinnedMeshes = 0, skinnedTooManyJoints = 0, skinnedCutPoints = 0;
     size_t skinnedUnweightedPoints = 0, skinnedFailed = 0, maxJointsPerMesh = 0, maxJointsRejected = 0;
+    size_t skinnedSplitMeshes = 0, skinnedSplitParts = 0; // meshes cut into parts of at most 128 joints, and the parts they became
 
     // Skeleton animation (step U7c).
     std::vector<std::unique_ptr<aiAnimation>> animations;
@@ -1411,6 +1412,76 @@ void attachBones(aiMesh& mesh, size_t vertexCount, const SkinPoints& skin, Point
     ctx.maxJointsPerMesh = std::max(ctx.maxJointsPerMesh, joints.size());
 }
 
+// Cuts the triangles of one mesh into parts that each use at most MaxJointsPerMesh joints (greedy, first fit from the most recent part, so
+// neighbouring triangles tend to stay together). A mesh within the limit stays whole. `tris` are the corner indices into `vertices`.
+std::vector<std::vector<unsigned>> partitionByJoints(const std::vector<unsigned>& selected, const std::vector<unsigned>& tris,
+                                                     const std::vector<VertexData>& vertices, const SkinPoints& skin)
+{
+    const size_t jointCount = skin.jointName.size();
+    std::vector<int> triJoints;
+    auto jointsOfTriangle = [&](unsigned tri) {
+        triJoints.clear();
+        for (unsigned k = 0; k < 3; ++k)
+            for (const int j : skin.joint[static_cast<size_t>(vertices[tris[tri * 3 + k]].point)])
+                if (j >= 0 && std::find(triJoints.begin(), triJoints.end(), j) == triJoints.end())
+                    triJoints.push_back(j);
+    };
+    {
+        std::vector<char> seen(jointCount, 0);
+        size_t distinct = 0;
+        for (const unsigned tri : selected)
+        {
+            jointsOfTriangle(tri);
+            for (const int j : triJoints)
+                if (!seen[static_cast<size_t>(j)])
+                {
+                    seen[static_cast<size_t>(j)] = 1;
+                    ++distinct;
+                }
+        }
+        if (distinct <= MaxJointsPerMesh)
+            return { selected };
+    }
+    struct Part
+    {
+        std::vector<char> has;
+        size_t count = 0;
+        std::vector<unsigned> triangles;
+    };
+    std::vector<Part> parts;
+    for (const unsigned tri : selected)
+    {
+        jointsOfTriangle(tri);
+        Part* target = nullptr;
+        for (size_t i = parts.size(); i-- > 0 && !target;)
+        {
+            size_t added = 0;
+            for (const int j : triJoints)
+                if (!parts[i].has[static_cast<size_t>(j)])
+                    ++added;
+            if (parts[i].count + added <= MaxJointsPerMesh)
+                target = &parts[i];
+        }
+        if (!target)
+        {
+            parts.emplace_back();
+            parts.back().has.assign(jointCount, 0);
+            target = &parts.back();
+        }
+        for (const int j : triJoints)
+            if (!target->has[static_cast<size_t>(j)])
+            {
+                target->has[static_cast<size_t>(j)] = 1;
+                ++target->count;
+            }
+        target->triangles.push_back(tri);
+    }
+    std::vector<std::vector<unsigned>> result;
+    for (Part& part : parts)
+        result.push_back(std::move(part.triangles));
+    return result;
+}
+
 // The indices in ctx.meshes of the meshes made from the prim: one per material (GeomSubsets), none when it holds nothing usable.
 std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ctx, bool allowSkin = true)
 {
@@ -1713,16 +1784,36 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
     }
 
     // One mesh per material: the triangles are grouped by the material of their face.
-    std::map<int, std::vector<unsigned>> groups; // material index (-1: the display-colour material) -> triangle numbers
+    std::map<int, std::vector<unsigned>> materialGroups; // material index (-1: the display-colour material) -> triangle numbers
     for (size_t i = 0; i < triFace.size(); ++i)
     {
         int m = boundMaterial;
         if (!faceMaterial.empty() && faceMaterial[triFace[i]] >= 0)
             m = faceMaterial[triFace[i]];
-        groups[m].push_back(static_cast<unsigned>(i));
+        materialGroups[m].push_back(static_cast<unsigned>(i));
+    }
+    const bool splitByMaterial = materialGroups.size() > 1;
+    // A skinned group that uses more joints than the viewer's palette holds is cut into parts of at most MaxJointsPerMesh joints each
+    // (every part keeps its material and gets its own bones). A part is a mesh of its own.
+    std::vector<std::pair<int, std::vector<unsigned>>> groups;
+    for (auto& entry : materialGroups)
+    {
+        if (skin.valid)
+        {
+            std::vector<std::vector<unsigned>> pieces = partitionByJoints(entry.second, tris, vertices, skin);
+            if (pieces.size() > 1)
+            {
+                ++ctx.skinnedSplitMeshes;
+                ctx.skinnedSplitParts += pieces.size();
+            }
+            for (auto& piece : pieces)
+                groups.emplace_back(entry.first, std::move(piece));
+        }
+        else
+            groups.emplace_back(entry.first, std::move(entry.second));
     }
     const bool whole = groups.size() == 1;
-    if (!whole)
+    if (splitByMaterial)
         ++ctx.splitMeshes;
 
     // The display colour stands in where no material is bound: the constant colour, or white under vertex colours.
@@ -2601,9 +2692,12 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD warning: " + std::to_string(ctx.skinnedRoots) + " skeleton roots without a readable skeleton; skinned meshes are shown in their authored points.");
     if (ctx.unboundSkeletonClips)
         w.push_back("USD note: " + std::to_string(ctx.unboundSkeletonClips) + " skeleton animations belong to skeletons no mesh is bound to; they are not imported (they would move nothing).");
+    if (ctx.skinnedSplitMeshes)
+        w.push_back("USD note: " + std::to_string(ctx.skinnedSplitMeshes) + " skinned meshes use more than 128 joints; each is cut into parts of at most 128 joints ("
+            + std::to_string(ctx.skinnedSplitParts) + " parts in all), because the viewer's skinning palette holds 128.");
     if (ctx.skinnedTooManyJoints)
-        w.push_back("USD warning: " + std::to_string(ctx.skinnedTooManyJoints) + " skinned meshes use more than 128 joints (up to " + std::to_string(ctx.maxJointsRejected)
-            + "); they are shown without skinning.");
+        w.push_back("USD warning: " + std::to_string(ctx.skinnedTooManyJoints) + " skinned meshes could not be cut into parts of at most 128 joints (up to "
+            + std::to_string(ctx.maxJointsRejected) + "); they are shown without skinning.");
     if (ctx.skinnedCutPoints)
         w.push_back("USD note: " + std::to_string(ctx.skinnedCutPoints) + " points have more than 4 joint influences; the 4 largest are kept.");
     if (ctx.skinnedUnweightedPoints)
