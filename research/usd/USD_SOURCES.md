@@ -115,6 +115,10 @@ The design document O4 describes `geomBindTransform` as "the inverse of the tran
 
 **[Obs]** The library resolves everything F4 describes: `UsdSkelCache` finds the skeleton and the skinned primitives under a `UsdSkelRoot`; `UsdSkelSkeletonQuery` gives joint local and skeleton-space transforms at a time (rest or animated) and the skinning transforms; `UsdSkelSkinningQuery` gives the primitive's joint indices, weights, `geomBindTransform` and the mapping from the primitive's joint order to the skeleton's. **Consequence:** the importer uses these queries and does not decode the primvars itself, so sparse animations, inheritance and joint subsets are handled by the library.
 
+### F15. Skinning arithmetic as the library states it (O3, linked 26.5 headers `skinningQuery.h`, `skeletonQuery.h`)
+
+**[Obs]** `ComputeSkinnedPoints` takes points and joint transforms in _skeleton space_; the skinning transform of a joint is `inverse(bindTransform) * jointTransform` (row vectors), the `geomBindTransform` is applied to the points first, and joint indices follow the primitive's own joint order when it authors `skel:joints`. `GetJointWorldBindTransforms` returns the bind transforms in the skeleton's coordinate system, whatever its name suggests. **Consequence (U7b):** the offset matrix of a joint is `geomBindTransform * inverse(bindTransform)` (column-vector form by transposition), the joint nodes are placed at the bind pose below the Skeleton prim's node, and at the bind pose the viewer's `jointWorld * offset * p` equals the authored position whatever the bind transforms are in absolute terms. `tools/usd/import_check.cpp` tests this property per vertex **[Open: not run yet, needs the owner's build]**.
+
 ## 4. Still open
 
 - Read on 2 December 2026 (second pass, prose; code examples and the USDA and USDC grammar and byte-layout chapters skipped): A1 Introduction, Compliance, Composition (arcs, strength ordering, namespace mapping, time codes per second, instancing), Stage Population, Value Resolution (attribute resolution, interpolation), Color, Package. O3 API introduction in outline (the queries named in F14).

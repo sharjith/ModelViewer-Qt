@@ -58,6 +58,13 @@
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/primvar.h>
+#include <pxr/usd/usdSkel/binding.h>
+#include <pxr/usd/usdSkel/cache.h>
+#include <pxr/usd/usdSkel/root.h>
+#include <pxr/usd/usdSkel/skeleton.h>
+#include <pxr/usd/usdSkel/skeletonQuery.h>
+#include <pxr/usd/usdSkel/skinningQuery.h>
+#include <pxr/usd/usdSkel/topology.h>
 #include <pxr/usd/usdGeom/primvarsAPI.h>
 #include <pxr/usd/usdGeom/subset.h>
 #include <pxr/usd/usdGeom/tokens.h>
@@ -350,6 +357,19 @@ struct Context
     size_t triangles = 0;
     size_t invalidMeshes = 0, emptyMeshes = 0, subdividedMeshes = 0, normalsComputed = 0, collapsedTriangles = 0, holeFaces = 0;
     size_t proxyOrGuide = 0, resetXforms = 0, skinnedRoots = 0, droppedChannels = 0;
+
+    // Skeletons and skinning (step U7b).
+    UsdSkelCache skelCache;
+    struct SkinTarget
+    {
+        SdfPath skeleton;
+        UsdSkelSkinningQuery query;
+    };
+    std::map<SdfPath, SkinTarget> skinTargets;          // skinned mesh prim -> its skeleton and its skinning query
+    std::map<std::string, std::string> jointNodeNames;  // skeleton path + "|" + joint token -> unique node name
+    std::set<std::string> usedJointNames;
+    size_t skeletonNodes = 0, jointNodeCount = 0, skinnedMeshes = 0, skinnedTooManyJoints = 0, skinnedCutPoints = 0;
+    size_t skinnedUnweightedPoints = 0, skinnedFailed = 0, maxJointsPerMesh = 0, maxJointsRejected = 0;
     std::map<std::string, size_t> skippedTypes;
 
     Context(const Options& o, ImportResult& r) : options(o), result(r) {}
@@ -1185,8 +1205,201 @@ void faceMaterialsOf(const UsdGeomMesh& usdMesh, size_t nFaces, Context& ctx, in
 
 // ---- Mesh conversion ------------------------------------------------------------------------------------------------------------------
 
+aiMatrix4x4 toAssimp(const GfMatrix4d& m);
+
+// ---- Skeletons and skinning (step U7b) --------------------------------------------------------------------------------------------------
+//
+// A USD skeleton becomes a node (the Skeleton prim) with one child node per joint, in the joint hierarchy, placed at the bind pose. A skinned
+// mesh gets aiBones that name those nodes, so the viewer's skinning, animation panel and glTF export work as for a glTF file. Skinning of a
+// point in USD (row vectors, skeleton space): p * geomBindTransform * inverse(bindTransform) * jointTransform. The viewer computes
+// jointWorld * offsetMatrix * p; with the joint nodes at the skeleton's transform times the joint transform, the offset matrix of a joint is
+// geomBindTransform * inverse(bindTransform) (written for column vectors by toAssimp). At the bind pose every joint then gives the authored points.
+
+constexpr size_t MaxJointsPerMesh = 128; // jointMatrices[128] in the viewer's vertex shaders (step U7d lifts it)
+
+// Unique node names for the joints of one skeleton: "<skeleton prim>:<joint leaf>", or the whole joint path when two joints share a leaf. A colon
+// cannot occur in a prim name, so a joint node never collides with a prim node (the viewer finds joints by node name).
+std::vector<std::string> jointNodeNamesOf(Context& ctx, const UsdPrim& skeletonPrim, const VtTokenArray& joints)
+{
+    std::vector<std::string> names(joints.size());
+    const std::string skeletonKey = skeletonPrim.GetPath().GetString() + "|";
+    if (!joints.empty() && ctx.jointNodeNames.count(skeletonKey + joints[0].GetString()))
+    {
+        for (size_t i = 0; i < joints.size(); ++i)
+            names[i] = ctx.jointNodeNames[skeletonKey + joints[i].GetString()];
+        return names;
+    }
+    const auto leafOf = [](const std::string& path) {
+        const size_t slash = path.find_last_of('/');
+        return slash == std::string::npos ? path : path.substr(slash + 1);
+    };
+    std::map<std::string, int> leafCount;
+    for (const TfToken& joint : joints)
+        ++leafCount[leafOf(joint.GetString())];
+    for (size_t i = 0; i < joints.size(); ++i)
+    {
+        const std::string path = joints[i].GetString();
+        const std::string leaf = leafOf(path);
+        const std::string base = skeletonPrim.GetName().GetString() + ":" + (leafCount[leaf] == 1 ? leaf : path);
+        std::string name = base;
+        int number = 2;
+        while (!ctx.usedJointNames.insert(name).second)
+            name = base + "#" + std::to_string(number++);
+        ctx.jointNodeNames[skeletonKey + path] = name;
+        names[i] = name;
+    }
+    return names;
+}
+
+// The influences of one skinned prim, per point (the 4 largest) and per joint of the primitive's own joint order.
+struct SkinPoints
+{
+    bool valid = false;
+    std::vector<std::array<int, 4>> joint;   // per point: index into jointName, -1 for none
+    std::vector<std::array<float, 4>> weight;
+    std::vector<std::string> jointName;      // node name of each joint of the primitive's joint order
+    std::vector<aiMatrix4x4> offset;         // aiBone offset matrix of each of those joints
+};
+
+SkinPoints prepareSkin(const UsdGeomMesh& usdMesh, size_t pointCount, Context& ctx)
+{
+    SkinPoints skin;
+    const auto target = ctx.skinTargets.find(usdMesh.GetPath());
+    if (target == ctx.skinTargets.end())
+        return skin;
+    const UsdSkelSkinningQuery& query = target->second.query;
+    const UsdPrim skeletonPrim = usdMesh.GetPrim().GetStage()->GetPrimAtPath(target->second.skeleton);
+    const UsdSkelSkeletonQuery skeletonQuery = ctx.skelCache.GetSkelQuery(UsdSkelSkeleton(skeletonPrim));
+    if (!skeletonQuery)
+    {
+        ++ctx.skinnedFailed;
+        return skin;
+    }
+    const VtTokenArray skeletonJoints = skeletonQuery.GetJointOrder();
+    VtTokenArray order;
+    if (!query.GetJointOrder(&order))
+        order = skeletonJoints; // no joint list of its own: the indices refer to the skeleton's joints
+    VtArray<GfMatrix4d> bind;
+    VtIntArray indices;
+    VtFloatArray weights;
+    if (!skeletonQuery.GetJointWorldBindTransforms(&bind) || bind.size() != skeletonJoints.size()
+        || !query.ComputeVaryingJointInfluences(pointCount, &indices, &weights, ctx.time))
+    {
+        ++ctx.skinnedFailed;
+        return skin;
+    }
+    const size_t perPoint = pointCount ? indices.size() / pointCount : 0;
+    if (perPoint == 0 || indices.size() != perPoint * pointCount || weights.size() != indices.size())
+    {
+        ++ctx.skinnedFailed;
+        return skin;
+    }
+
+    const std::vector<std::string> nodeNames = jointNodeNamesOf(ctx, skeletonPrim, skeletonJoints);
+    std::map<TfToken, size_t> skeletonIndex;
+    for (size_t i = 0; i < skeletonJoints.size(); ++i)
+        skeletonIndex[skeletonJoints[i]] = i;
+    const GfMatrix4d geomBind = query.GetGeomBindTransform(ctx.time);
+    skin.jointName.resize(order.size());
+    skin.offset.resize(order.size());
+    std::vector<char> known(order.size(), 0);
+    for (size_t k = 0; k < order.size(); ++k)
+    {
+        const auto found = skeletonIndex.find(order[k]);
+        if (found == skeletonIndex.end())
+            continue;
+        known[k] = 1;
+        skin.jointName[k] = nodeNames[found->second];
+        skin.offset[k] = toAssimp(geomBind * bind[found->second].GetInverse());
+    }
+
+    skin.joint.assign(pointCount, std::array<int, 4>{ -1, -1, -1, -1 });
+    skin.weight.assign(pointCount, std::array<float, 4>{ 0, 0, 0, 0 });
+    std::vector<std::pair<float, int>> candidates;
+    for (size_t p = 0; p < pointCount; ++p)
+    {
+        candidates.clear();
+        for (size_t s = 0; s < perPoint; ++s)
+        {
+            const int k = indices[p * perPoint + s];
+            const float w = weights[p * perPoint + s];
+            if (w > 0.0f && k >= 0 && static_cast<size_t>(k) < order.size() && known[static_cast<size_t>(k)])
+                candidates.emplace_back(w, k);
+        }
+        std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        if (candidates.size() > 4)
+        {
+            ++ctx.skinnedCutPoints; // the viewer's vertex format holds 4 influences (step U7d lifts it)
+            candidates.resize(4);
+        }
+        float total = 0.0f;
+        for (const auto& c : candidates)
+            total += c.first;
+        if (total <= 0.0f)
+            continue;
+        for (size_t s = 0; s < candidates.size(); ++s)
+        {
+            skin.joint[p][s] = candidates[s].second;
+            skin.weight[p][s] = candidates[s].first / total;
+        }
+    }
+    skin.valid = true;
+    return skin;
+}
+
+// Adds the aiBones of a mesh made from a skinned prim; pointOf(i) is the USD point of mesh vertex i.
+template <class PointOf>
+void attachBones(aiMesh& mesh, size_t vertexCount, const SkinPoints& skin, PointOf pointOf, Context& ctx)
+{
+    std::map<int, size_t> boneOf; // joint of the primitive's order -> bone number
+    std::vector<int> joints;
+    for (size_t i = 0; i < vertexCount; ++i)
+        for (const int k : skin.joint[pointOf(i)])
+            if (k >= 0 && boneOf.emplace(k, joints.size()).second)
+                joints.push_back(k);
+    if (joints.empty())
+        return;
+    if (joints.size() > MaxJointsPerMesh)
+    {
+        ++ctx.skinnedTooManyJoints;
+        ctx.maxJointsRejected = std::max(ctx.maxJointsRejected, joints.size());
+        return; // shown unskinned until the viewer takes more joints
+    }
+    std::vector<std::vector<aiVertexWeight>> perBone(joints.size());
+    for (size_t i = 0; i < vertexCount; ++i)
+    {
+        const size_t p = pointOf(i);
+        bool any = false;
+        for (size_t s = 0; s < 4; ++s)
+            if (skin.joint[p][s] >= 0)
+            {
+                perBone[boneOf[skin.joint[p][s]]].emplace_back(static_cast<unsigned>(i), skin.weight[p][s]);
+                any = true;
+            }
+        if (!any)
+        {
+            perBone[0].emplace_back(static_cast<unsigned>(i), 1.0f); // a point without influences must not collapse to the origin
+            ++ctx.skinnedUnweightedPoints;
+        }
+    }
+    mesh.mNumBones = static_cast<unsigned>(joints.size());
+    mesh.mBones = new aiBone*[joints.size()]{};
+    for (size_t b = 0; b < joints.size(); ++b)
+    {
+        auto* bone = new aiBone;
+        bone->mName = aiString(skin.jointName[static_cast<size_t>(joints[b])]);
+        bone->mOffsetMatrix = skin.offset[static_cast<size_t>(joints[b])];
+        bone->mNumWeights = static_cast<unsigned>(perBone[b].size());
+        bone->mWeights = new aiVertexWeight[perBone[b].size()];
+        std::copy(perBone[b].begin(), perBone[b].end(), bone->mWeights);
+        mesh.mBones[b] = bone;
+    }
+    ++ctx.skinnedMeshes;
+    ctx.maxJointsPerMesh = std::max(ctx.maxJointsPerMesh, joints.size());
+}
+
 // The indices in ctx.meshes of the meshes made from the prim: one per material (GeomSubsets), none when it holds nothing usable.
-std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ctx)
+std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name, Context& ctx, bool allowSkin = true)
 {
     const UsdTimeCode t = ctx.time;
     VtVec3fArray points;
@@ -1199,6 +1412,9 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
     usdMesh.GetFaceVertexCountsAttr().Get(&counts, t);
     usdMesh.GetFaceVertexIndicesAttr().Get(&indices, t);
     const size_t np = points.size(), nFaces = counts.size(), nCorners = indices.size();
+    SkinPoints skin;
+    if (allowSkin)
+        skin = prepareSkin(usdMesh, np, ctx);
     if (nFaces == 0 || nCorners == 0)
     {
         ++ctx.emptyMeshes;
@@ -1577,6 +1793,8 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
             for (size_t i = 0; i < vertexCount; ++i)
                 mesh->mColors[0][i] = vertexAt(i).color;
         }
+        if (skin.valid)
+            attachBones(*mesh, vertexCount, skin, [&](size_t i) { return static_cast<size_t>(vertexAt(i).point); }, ctx);
         mesh->mNumFaces = static_cast<unsigned>(selected.size());
         mesh->mFaces = new aiFace[mesh->mNumFaces];
         for (size_t i = 0; i < selected.size(); ++i)
@@ -1618,7 +1836,7 @@ bool isSkippedType(const std::string& type)
     static const std::unordered_set<std::string> skipped = {
         "Material", "Shader", "NodeGraph", "Camera", "DistantLight", "DomeLight", "SphereLight", "RectLight", "DiskLight",
         "CylinderLight", "GeometryLight", "PortalLight", "SkelAnimation", "BlendShape", "RenderSettings", "RenderProduct",
-        "RenderVar", "GeomSubset", "PhysicsScene", "Skeleton"
+        "RenderVar", "GeomSubset", "PhysicsScene"
     };
     return skipped.count(type) != 0;
 }
@@ -1628,6 +1846,70 @@ void setMetadata(aiNode& node, const UsdPrim& prim)
     node.mMetaData = aiMetadata::Alloc(2);
     node.mMetaData->Set(0, "UsdPrimPath", aiString(prim.GetPath().GetString()));
     node.mMetaData->Set(1, "UsdPrimType", aiString(prim.GetTypeName().GetString()));
+}
+
+// The joint nodes of a Skeleton prim: one node per joint in the joint hierarchy, placed at the bind pose (so the viewer's skinning gives the
+// authored points until an animation moves them). Returns the root joints.
+std::vector<std::unique_ptr<aiNode>> buildJointNodes(const UsdPrim& prim, Context& ctx)
+{
+    std::vector<std::unique_ptr<aiNode>> roots;
+    const UsdSkelSkeletonQuery query = ctx.skelCache.GetSkelQuery(UsdSkelSkeleton(prim));
+    if (!query)
+        return roots;
+    const VtTokenArray joints = query.GetJointOrder();
+    VtArray<GfMatrix4d> bind;
+    if (joints.empty() || !query.GetJointWorldBindTransforms(&bind) || bind.size() != joints.size())
+    {
+        ++ctx.skinnedFailed;
+        return roots;
+    }
+    const std::vector<std::string> names = jointNodeNamesOf(ctx, prim, joints);
+    const UsdSkelTopology& topology = query.GetTopology();
+    const size_t count = joints.size();
+    std::vector<std::unique_ptr<aiNode>> nodes(count);
+    std::vector<std::vector<size_t>> kids(count);
+    std::vector<size_t> rootIndex;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const int parent = topology.GetParent(i);
+        nodes[i] = std::make_unique<aiNode>(names[i]);
+        const bool hasParent = parent >= 0 && static_cast<size_t>(parent) < i; // the joints are ordered parent before child
+        nodes[i]->mTransformation = toAssimp(hasParent ? bind[i] * bind[static_cast<size_t>(parent)].GetInverse() : bind[i]);
+        if (hasParent)
+            kids[static_cast<size_t>(parent)].push_back(i);
+        else
+            rootIndex.push_back(i);
+    }
+    for (size_t i = count; i-- > 0;) // children have the higher index, so each is complete before it is handed to its parent
+    {
+        if (kids[i].empty())
+            continue;
+        nodes[i]->mNumChildren = static_cast<unsigned>(kids[i].size());
+        nodes[i]->mChildren = new aiNode*[kids[i].size()]{};
+        for (size_t c = 0; c < kids[i].size(); ++c)
+        {
+            nodes[kids[i][c]]->mParent = nodes[i].get();
+            nodes[i]->mChildren[c] = nodes[kids[i][c]].release();
+        }
+    }
+    for (const size_t i : rootIndex)
+        roots.push_back(std::move(nodes[i]));
+    ++ctx.skeletonNodes;
+    ctx.jointNodeCount += count;
+    return roots;
+}
+
+// A SkelRoot: the skeleton bindings below it say which meshes are skinned by which skeleton.
+void registerSkelRoot(const UsdPrim& prim, Context& ctx)
+{
+    const UsdSkelRoot root(prim);
+    const auto predicate = UsdTraverseInstanceProxies(UsdPrimDefaultPredicate);
+    std::vector<UsdSkelBinding> bindings;
+    if (!ctx.skelCache.Populate(root, predicate) || !ctx.skelCache.ComputeSkelBindings(root, &bindings, predicate))
+        return;
+    for (const UsdSkelBinding& binding : bindings)
+        for (const UsdSkelSkinningQuery& target : binding.GetSkinningTargets())
+            ctx.skinTargets[target.GetPrim().GetPath()] = Context::SkinTarget{ binding.GetSkeleton().GetPath(), target };
 }
 
 std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parentVisible, int depth)
@@ -1661,7 +1943,10 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
         visible = imageable.ComputeVisibility(ctx.time) != UsdGeomTokens->invisible;
     }
     if (type == "SkelRoot")
+    {
         ++ctx.skinnedRoots;
+        registerSkelRoot(prim, ctx);
+    }
 
     auto node = std::make_unique<aiNode>(prim.GetName().GetString());
     setMetadata(*node, prim);
@@ -1703,7 +1988,7 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
         }
         if (!reused)
         {
-            indices = convertMesh(usdMesh, prim.GetName().GetString(), ctx);
+            indices = convertMesh(usdMesh, prim.GetName().GetString(), ctx, !shareable); // a mesh shared between instances keeps one set of bones: it is not skinned
             if (shareable && !prototypePath.IsEmpty())
                 ctx.meshesByPrototypePrim[prototypePath] = indices;
         }
@@ -1716,6 +2001,9 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
         ++ctx.skippedTypes[type];
 
     std::vector<std::unique_ptr<aiNode>> children;
+    if (type == "Skeleton")
+        for (auto& joint : buildJointNodes(prim, ctx))
+            children.push_back(std::move(joint));
     for (const UsdPrim& child : prim.GetFilteredChildren(UsdTraverseInstanceProxies(UsdPrimDefaultPredicate)))
         if (auto built = buildNode(child, ctx, visible, depth + 1))
             children.push_back(std::move(built));
@@ -2166,8 +2454,21 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD warning: " + std::to_string(ctx.droppedChannels) + " normal, UV or colour arrays did not match their mesh and were ignored.");
     if (ctx.resetXforms)
         w.push_back("USD warning: " + std::to_string(ctx.resetXforms) + " prims reset their parent's transform stack; that is not applied yet.");
-    if (ctx.skinnedRoots)
-        w.push_back("USD warning: " + std::to_string(ctx.skinnedRoots) + " skeleton roots; skinned meshes are shown in their authored (rest) points, without animation.");
+    if (ctx.skeletonNodes)
+        w.push_back("USD skeletons: " + std::to_string(ctx.skeletonNodes) + " skeletons with " + std::to_string(ctx.jointNodeCount) + " joints imported as nodes; "
+            + std::to_string(ctx.skinnedMeshes) + " skinned meshes are bound to them (most joints in one mesh: " + std::to_string(ctx.maxJointsPerMesh)
+            + "). They are shown in their authored pose; animation is not imported yet.");
+    else if (ctx.skinnedRoots)
+        w.push_back("USD warning: " + std::to_string(ctx.skinnedRoots) + " skeleton roots without a readable skeleton; skinned meshes are shown in their authored points.");
+    if (ctx.skinnedTooManyJoints)
+        w.push_back("USD warning: " + std::to_string(ctx.skinnedTooManyJoints) + " skinned meshes use more than 128 joints (up to " + std::to_string(ctx.maxJointsRejected)
+            + "); they are shown without skinning.");
+    if (ctx.skinnedCutPoints)
+        w.push_back("USD note: " + std::to_string(ctx.skinnedCutPoints) + " points have more than 4 joint influences; the 4 largest are kept.");
+    if (ctx.skinnedUnweightedPoints)
+        w.push_back("USD note: " + std::to_string(ctx.skinnedUnweightedPoints) + " skinned points have no joint influence; they follow the first joint of their mesh.");
+    if (ctx.skinnedFailed)
+        w.push_back("USD warning: " + std::to_string(ctx.skinnedFailed) + " skinned meshes or skeletons could not be read; they are shown without skinning.");
     for (const auto& entry : ctx.skippedTypes)
         w.push_back("USD note: " + std::to_string(entry.second) + " prims of type " + entry.first + " are not imported yet.");
     {
