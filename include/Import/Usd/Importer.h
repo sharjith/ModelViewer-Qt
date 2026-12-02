@@ -9,6 +9,7 @@
 #include <assimp/scene.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_set>
@@ -30,6 +31,11 @@ struct ImportResult
     char upAxis = 'Y';                             // the stage's up axis: 'Y' or 'Z'. The geometry is not rotated.
     double metersPerUnit = 0.01;                   // the stage's metersPerUnit (0.01 when the file does not author it)
     bool unitAuthored = false;                     // whether the file authors metersPerUnit
+
+    // Material variant sets (step V1): variant sets that change nothing but material bindings. variantNames is the flat list the viewer's
+    // variant panel shows; variantMaterialsByMesh gives, per scene mesh, which scene material each variant (index into variantNames) uses.
+    std::vector<std::string> variantNames;
+    std::map<unsigned, std::map<unsigned, std::vector<int>>> variantMaterialsByMesh;
 };
 
 class Importer

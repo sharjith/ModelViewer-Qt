@@ -163,6 +163,9 @@ struct AssImpMeshData
 	// (including the default material at key originalMaterialIndex).
 	// Populated during processMesh() so variant switching requires no I/O.
 	QMap<int, Material> allVariantMaterials;
+	// Textures of the variant materials that have image data but no file of their own (embedded, e.g. USDZ); the builder uploads them under their
+	// path key so that switching the variant finds them in the texture cache.
+	std::vector<Material::Texture> variantTextures;
 
 	// Skinning support for animated glTF meshes.
 	QVector<GltfSkinJoint> skinJoints;

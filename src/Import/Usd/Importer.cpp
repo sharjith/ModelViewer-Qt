@@ -4,6 +4,7 @@
 // No Qt headers in this file (pxr and Qt keyword macros clash), see UsdRuntime.h.
 
 #include "Usd/Importer.h"
+#include "Usd/MaterialXBake.h"
 #include "Usd/UsdRuntime.h"
 
 #include <assimp/GltfMaterial.h>
@@ -33,6 +34,7 @@
 #include <pxr/base/gf/vec3d.h>
 #include <pxr/base/gf/vec3f.h>
 #include <pxr/base/gf/vec4f.h>
+#include <pxr/base/tf/stringUtils.h>
 #include <pxr/base/tf/token.h>
 #include <pxr/base/vt/array.h>
 #include <pxr/base/vt/value.h>
@@ -43,6 +45,9 @@
 #include <pxr/usd/sdf/path.h>
 #include <pxr/usd/sdf/valueTypeName.h>
 #include <pxr/usd/usd/attribute.h>
+#include <pxr/usd/usd/editContext.h>
+#include <pxr/usd/usd/relationship.h>
+#include <pxr/usd/usd/variantSets.h>
 #include <pxr/usd/usd/prim.h>
 #include <pxr/usd/usd/primFlags.h>
 #include <pxr/usd/usd/primRange.h>
@@ -320,8 +325,13 @@ struct Context
     std::map<SdfPath, int> materialByPath;       // USD material prim -> index in `materials` (-1: not convertible)
     UsdShadeMaterialBindingAPI::BindingsCache bindingsCache;
     UsdShadeMaterialBindingAPI::CollectionQueryCache collectionCache;
-    size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0;
+    size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0, texturesBaked = 0;
     std::set<std::string> materialNotes;         // distinct notes about things in materials that are not carried over (capped)
+
+    // Material variant sets (step V1): the meshes made from a USD mesh prim, as (material of the group of faces, index in `meshes`).
+    std::map<SdfPath, std::vector<std::pair<int, int>>> meshGroups;
+    size_t variantSetsMaterial = 0, variantSetsOther = 0, variantsMaterial = 0;
+    std::vector<std::string> variantRejections; // why a set was not taken as a material set (first few)
 
     // Native instancing (step U4): a mesh inside an instanced prototype is converted once; every instance's node refers to the same aiMesh
     // entries (assimp allows several nodes to use one mesh). The viewer's loader still places each occurrence separately.
@@ -394,6 +404,31 @@ struct InputValue
     VtValue value;
 };
 
+InputValue resolveInput(const UsdShadeShader& shader, const char* name, UsdTimeCode time);
+
+// MaterialX graphs (Apple's tools write them next to or instead of a UsdPreviewSurface): pass-through nodes are followed and the normal
+// decode (image * 2 - 1) leaves the image. Colour graphs are evaluated by MaterialXBake (see convertMaterial).
+void seeThroughMaterialX(InputValue& r, UsdTimeCode time)
+{
+    for (int guard = 0; r.fromNode && guard < 8; ++guard)
+    {
+        TfToken id;
+        r.node.GetShaderId(&id);
+        const std::string text = id.GetString();
+        const char* follow = nullptr;
+        if (text.rfind("ND_dot_", 0) == 0)
+            follow = "in";
+        else if (text == "ND_subtract_vector3FA" || text == "ND_multiply_vector3FA")
+            follow = "in1";
+        else
+            break;
+        InputValue next = resolveInput(r.node, follow, time);
+        if (!next.present)
+            break;
+        r = next;
+    }
+}
+
 InputValue resolveInput(const UsdShadeShader& shader, const char* name, UsdTimeCode time)
 {
     InputValue r;
@@ -414,6 +449,7 @@ InputValue resolveInput(const UsdShadeShader& shader, const char* name, UsdTimeC
     }
     else
         r.present = attribute.Get(&r.value, time) && !r.value.IsEmpty();
+    seeThroughMaterialX(r, time);
     return r;
 }
 
@@ -535,6 +571,53 @@ int embedImage(Context& ctx, const SdfAssetPath& asset)
     ctx.textureByKey[resolved] = index;
     ++ctx.texturesEmbedded;
     ctx.textureBytes += size;
+    return index;
+}
+
+// An image made by the importer itself (a baked MaterialX graph) becomes an embedded texture "*N" like the files do.
+int embedBytes(Context& ctx, const std::string& key, const std::vector<unsigned char>& bytes, const std::string& extension, const std::string& fileName)
+{
+    auto texture = std::make_unique<aiTexture>();
+    texture->mWidth = static_cast<unsigned>(bytes.size());
+    texture->mHeight = 0;
+    std::memset(texture->achFormatHint, 0, sizeof(texture->achFormatHint));
+    std::memcpy(texture->achFormatHint, extension.c_str(), std::min(extension.size(), sizeof(texture->achFormatHint) - 1));
+    const size_t texels = (bytes.size() + sizeof(aiTexel) - 1) / sizeof(aiTexel);
+    texture->pcData = new aiTexel[texels]{};
+    std::memcpy(texture->pcData, bytes.data(), bytes.size());
+    texture->mFilename = aiString(fileName);
+    const int index = static_cast<int>(ctx.textures.size());
+    ctx.textures.push_back(std::move(texture));
+    ctx.textureByKey[key] = index;
+    ++ctx.texturesEmbedded;
+    ctx.textureBytes += bytes.size();
+    return index;
+}
+
+// A colour input fed by a MaterialX graph (hue shift, tint, mask, ...) is evaluated per pixel into one image (MaterialXBake). Returns the
+// index of the embedded image, or -1 when the graph holds something the evaluator does not support (a note says what).
+int bakeColorGraph(Context& ctx, const InputValue& input, const std::string& materialName)
+{
+    if (!input.fromNode || !UsdImport::MaterialXBake::isGraphNode(shaderIdOf(input.node)))
+        return -1;
+    const std::string key = "mtlx-bake:" + input.node.GetPath().GetString() + "." + input.outputName.GetString();
+    const auto found = ctx.textureByKey.find(key);
+    if (found != ctx.textureByKey.end())
+        return found->second;
+    UsdImport::MaterialXBake bake;
+    UsdImport::MaterialXBake::Image image;
+    std::string message;
+    int index = -1;
+    if (bake.bakeColor(input.node, input.outputName, ctx.time, image, message))
+    {
+        index = embedBytes(ctx, key, image.bytes, "jpg", materialName + "_mtlx_baked.jpg");
+        ++ctx.texturesBaked;
+    }
+    else
+    {
+        ctx.note("material " + materialName + ": the MaterialX colour graph could not be evaluated (" + message + "); its base image is used");
+        ctx.textureByKey[key] = -1;
+    }
     return index;
 }
 
@@ -772,7 +855,11 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
 {
     const UsdTimeCode t = ctx.time;
     const std::string materialName = usdMaterial.GetPrim().GetName().GetString();
-    UsdShadeShader surface = usdMaterial.ComputeSurfaceSource();
+    // A material may carry both a plain UsdPreviewSurface (the universal output) and a MaterialX graph (outputs:mtlx:surface); the default
+    // lookup can pick the graph, whose inputs are nodes the importer cannot evaluate. The universal surface is tried first.
+    UsdShadeShader surface = usdMaterial.ComputeSurfaceSource(std::vector<TfToken>{ UsdShadeTokens->universalRenderContext });
+    if (!surface || shaderIdOf(surface) != "UsdPreviewSurface")
+        surface = usdMaterial.ComputeSurfaceSource();
     if (!surface)
     {
         // Some files author the surface only on a render-context output (outputs:<context>:surface), or leave it
@@ -809,7 +896,10 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
     }
     const std::string id = shaderIdOf(surface);
     // ND_UsdPreviewSurface_surfaceshader is MaterialX's UsdPreviewSurface; it has the same input names.
-    if (id != "UsdPreviewSurface" && id != "ND_UsdPreviewSurface_surfaceshader")
+    // RealityKit's unlit surface (Apple's tools write it for flat-coloured parts such as eyes): carried as a rough, non-metallic material
+    // of its "color" input; the viewer has no unlit mode.
+    const bool unlit = (id == "ND_realitykit_unlit_surfaceshader");
+    if (!unlit && id != "UsdPreviewSurface" && id != "ND_UsdPreviewSurface_surfaceshader")
     {
         ctx.note("surface shaders of type " + (id.empty() ? std::string("(unknown)") : id) + " are not supported (only UsdPreviewSurface); the display colour is used");
         ++ctx.materialsUnsupported;
@@ -822,13 +912,28 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
     aiColor3D baseColor(0.18f, 0.18f, 0.18f);
     int baseColorImage = -1;
     {
-        const InputValue in = resolveInput(surface, "diffuseColor", t);
+        InputValue in = resolveInput(surface, unlit ? "color" : "diffuseColor", t);
         if (in.present && !in.fromNode)
             asColor(in.value, baseColor);
         else if (in.present)
         {
             TextureUse use;
-            if (readTexture(ctx, in, use))
+            const int baked = bakeColorGraph(ctx, in, materialName);
+            if (baked >= 0)
+                use.image = baked;
+            bool have = baked >= 0;
+            if (!have)
+            {
+                // Not evaluable: a colour mix falls back to the image it starts from (the base colour without the grading).
+                if (in.fromNode && shaderIdOf(in.node) == "ND_mix_color3")
+                {
+                    const InputValue base = resolveInput(in.node, "bg", t);
+                    if (base.present)
+                        in = base;
+                }
+                have = readTexture(ctx, in, use);
+            }
+            if (have)
             {
                 const bool noBias = use.bias[0] == 0 && use.bias[1] == 0 && use.bias[2] == 0;
                 baseColor = noBias ? aiColor3D(std::min(1.0f, use.scale[0]), std::min(1.0f, use.scale[1]), std::min(1.0f, use.scale[2]))
@@ -882,7 +987,8 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
     }
 
     // Metallic and roughness (single-value inputs, each its own texture).
-    float metallic = 0.0f, roughness = 0.5f;
+    float metallic = 0.0f, roughness = unlit ? 1.0f : 0.5f;
+    if (!unlit)
     {
         const InputValue in = resolveInput(surface, "metallic", t);
         if (in.present && !in.fromNode)
@@ -1005,6 +1111,32 @@ int materialFor(const UsdPrim& prim, Context& ctx)
     return index;
 }
 
+// The material of a mesh as the importer reads it: the bound material, and per face the material of a GeomSubset that overrides it
+// (faceMaterial stays empty when no subset does). Used by the mesh conversion and by the material variant sets (step V1).
+void faceMaterialsOf(const UsdGeomMesh& usdMesh, size_t nFaces, Context& ctx, int& boundMaterial, std::vector<int>& faceMaterial, bool& subsetMaterials)
+{
+    boundMaterial = materialFor(usdMesh.GetPrim(), ctx);
+    faceMaterial.clear();
+    subsetMaterials = false;
+    for (const UsdGeomSubset& subset : UsdGeomSubset::GetGeomSubsets(usdMesh, UsdGeomTokens->face, UsdShadeTokens->materialBind))
+    {
+        const int m = materialFor(subset.GetPrim(), ctx);
+        if (m < 0 || m == boundMaterial)
+            continue;
+        VtIntArray faces;
+        if (!subset.GetIndicesAttr().Get(&faces, ctx.time))
+            continue;
+        if (faceMaterial.empty())
+            faceMaterial.assign(nFaces, -1);
+        for (int f : faces)
+            if (f >= 0 && static_cast<size_t>(f) < nFaces && faceMaterial[static_cast<size_t>(f)] < 0)
+            {
+                faceMaterial[static_cast<size_t>(f)] = m;
+                subsetMaterials = true;
+            }
+    }
+}
+
 // ---- Mesh conversion ------------------------------------------------------------------------------------------------------------------
 
 // The indices in ctx.meshes of the meshes made from the prim: one per material (GeomSubsets), none when it holds nothing usable.
@@ -1059,26 +1191,10 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
     }
 
     // Materials: the mesh's bound material and the materials of its GeomSubsets.
-    const int boundMaterial = materialFor(usdMesh.GetPrim(), ctx);
+    int boundMaterial = -1;
     std::vector<int> faceMaterial; // per face; -1: the mesh-level material
     bool subsetMaterials = false;
-    for (const UsdGeomSubset& subset : UsdGeomSubset::GetGeomSubsets(usdMesh, UsdGeomTokens->face, UsdShadeTokens->materialBind))
-    {
-        const int m = materialFor(subset.GetPrim(), ctx);
-        if (m < 0 || m == boundMaterial)
-            continue;
-        VtIntArray faces;
-        if (!subset.GetIndicesAttr().Get(&faces, t))
-            continue;
-        if (faceMaterial.empty())
-            faceMaterial.assign(nFaces, -1);
-        for (int f : faces)
-            if (f >= 0 && static_cast<size_t>(f) < nFaces && faceMaterial[static_cast<size_t>(f)] < 0)
-            {
-                faceMaterial[static_cast<size_t>(f)] = m;
-                subsetMaterials = true;
-            }
-    }
+    faceMaterialsOf(usdMesh, nFaces, ctx, boundMaterial, faceMaterial, subsetMaterials);
     const bool hasMaterial = boundMaterial >= 0 || subsetMaterials;
 
     // Channels: normals, first UV set, display colour and opacity.
@@ -1433,6 +1549,7 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
 
         ctx.meshes.push_back(std::move(mesh));
         result.push_back(static_cast<int>(ctx.meshes.size() - 1));
+        ctx.meshGroups[usdMesh.GetPath()].emplace_back(group.first, static_cast<int>(ctx.meshes.size() - 1));
         ++part;
     }
     return result;
@@ -1581,6 +1698,292 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
     return node;
 }
 
+// ---- Material variant sets (step V1) ----------------------------------------------------------------------------------------------------
+//
+// A variant set whose variants change nothing but the material bindings below its prim becomes entries of the viewer's variant list (the
+// same structure KHR_materials_variants and the JT level variants use): per mesh, which material each variant binds. Everything else a variant
+// set can change (geometry, placement, other data) is not imported yet (V2); the default selection is shown. The survey that classified the
+// sets of the sample files is research/usd (usd_spike variants).
+
+std::uint64_t fnv(const void* data, size_t size, std::uint64_t seed = 1469598103934665603ull)
+{
+    const unsigned char* bytes = static_cast<const unsigned char*>(data);
+    std::uint64_t hash = seed;
+    for (size_t i = 0; i < size; ++i)
+    {
+        hash ^= bytes[i];
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
+std::uint64_t fnvText(const std::string& text, std::uint64_t seed = 1469598103934665603ull)
+{
+    return fnv(text.data(), text.size(), seed);
+}
+
+// Every authored attribute's name and connections; the values too when asked for, and always for transform ops and visibility.
+std::uint64_t hashAttributes(const UsdPrim& prim, bool allValues, UsdTimeCode time)
+{
+    std::uint64_t hash = 1469598103934665603ull;
+    for (const UsdAttribute& attribute : prim.GetAuthoredAttributes())
+    {
+        const std::string name = attribute.GetName().GetString();
+        hash = fnvText(name, hash);
+        SdfPathVector connections;
+        attribute.GetConnections(&connections);
+        for (const SdfPath& connection : connections)
+            hash = fnvText(connection.GetString(), hash);
+        if (!allValues && name.rfind("xformOp", 0) != 0 && name != "visibility")
+            continue;
+        VtValue value;
+        if (attribute.Get(&value, time))
+            hash = fnvText(TfStringify(value), hash);
+    }
+    return hash;
+}
+
+// What a variant could change about one prim, as hashes.
+struct PrimSignature
+{
+    std::string type;
+    std::uint64_t geometry = 0;        // a mesh's points, face counts and indices
+    std::uint64_t other = 0;           // all other attributes (a mesh: only names, transform ops and visibility) and relationships except material bindings
+    std::string material;              // the bound material's path
+    std::uint64_t materialContent = 0; // every authored value below the bound material
+};
+
+using SignatureMap = std::map<std::string, PrimSignature>;
+
+SignatureMap signaturesBelow(const UsdPrim& root, Context& ctx)
+{
+    SignatureMap signatures;
+    std::map<std::string, std::uint64_t> materialContent;
+    for (const UsdPrim& prim : UsdPrimRange(root))
+    {
+        PrimSignature sig;
+        sig.type = prim.GetTypeName().GetString();
+        const bool isMesh = prim.IsA<UsdGeomMesh>();
+        if (isMesh)
+        {
+            const UsdGeomMesh mesh(prim);
+            VtVec3fArray points;
+            VtIntArray counts, indices;
+            mesh.GetPointsAttr().Get(&points, ctx.time);
+            mesh.GetFaceVertexCountsAttr().Get(&counts, ctx.time);
+            mesh.GetFaceVertexIndicesAttr().Get(&indices, ctx.time);
+            std::uint64_t hash = fnv(points.data(), points.size() * sizeof(GfVec3f));
+            hash = fnv(counts.data(), counts.size() * sizeof(int), hash);
+            sig.geometry = fnv(indices.data(), indices.size() * sizeof(int), hash);
+        }
+        sig.other = hashAttributes(prim, !isMesh, ctx.time);
+        for (const UsdRelationship& relationship : prim.GetAuthoredRelationships())
+        {
+            if (relationship.GetName().GetString().rfind("material:binding", 0) == 0)
+                continue;
+            SdfPathVector targets;
+            relationship.GetTargets(&targets);
+            sig.other = fnvText(relationship.GetName().GetString(), sig.other);
+            for (const SdfPath& target : targets)
+                sig.other = fnvText(target.GetString(), sig.other);
+        }
+        if (isMesh || prim.HasAPI<UsdShadeMaterialBindingAPI>())
+        {
+            const UsdShadeMaterial material = UsdShadeMaterialBindingAPI(prim).ComputeBoundMaterial(&ctx.bindingsCache, &ctx.collectionCache);
+            if (material)
+            {
+                sig.material = material.GetPath().GetString();
+                auto cached = materialContent.find(sig.material);
+                if (cached == materialContent.end())
+                {
+                    std::uint64_t hash = 1469598103934665603ull;
+                    for (const UsdPrim& p : UsdPrimRange(material.GetPrim()))
+                        hash = hashAttributes(p, true, ctx.time) ^ (hash * 1099511628211ull);
+                    cached = materialContent.emplace(sig.material, hash).first;
+                }
+                sig.materialContent = cached->second;
+            }
+        }
+        signatures[prim.GetPath().GetString()] = std::move(sig);
+    }
+    return signatures;
+}
+
+// True when the two states differ in material bindings and in nothing else.
+bool onlyBindingsDiffer(const SignatureMap& base, const SignatureMap& variant, bool& anyBinding)
+{
+    if (base.size() != variant.size())
+        return false;
+    for (const auto& entry : variant)
+    {
+        const auto found = base.find(entry.first);
+        if (found == base.end())
+            return false;
+        const PrimSignature& a = found->second;
+        const PrimSignature& b = entry.second;
+        if (a.type != b.type || a.geometry != b.geometry || a.other != b.other)
+            return false;
+        if (a.material != b.material)
+            anyBinding = true;
+        else if (a.materialContent != b.materialContent)
+            return false;
+    }
+    return true;
+}
+
+struct MaterialVariantSet
+{
+    std::string holder, setName;
+    std::vector<std::string> variantNames;
+    std::map<unsigned, std::map<unsigned, std::vector<int>>> materialsByMesh; // aiMesh -> material -> indices into variantNames
+};
+
+void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
+{
+    std::vector<UsdPrim> holders;
+    for (const UsdPrim& prim : stage->Traverse())
+        if (prim.HasVariantSets())
+            holders.push_back(prim);
+    if (holders.empty())
+        return;
+
+    std::vector<MaterialVariantSet> accepted;
+    const UsdEditContext editContext(stage, stage->GetSessionLayer()); // selections are switched in the session layer and put back
+    for (const UsdPrim& holder : holders)
+    {
+        ctx.check();
+        // The converted meshes below the prim; a set that holds none (on a material, a skeleton) is of no interest.
+        std::vector<UsdGeomMesh> meshes;
+        for (const UsdPrim& prim : UsdPrimRange(holder))
+            if (prim.IsA<UsdGeomMesh>() && ctx.meshGroups.count(prim.GetPath()))
+                meshes.emplace_back(prim);
+        UsdVariantSets variantSets = holder.GetVariantSets();
+        for (const std::string& setName : variantSets.GetNames())
+        {
+            if (meshes.empty())
+                continue;
+            UsdVariantSet set = variantSets.GetVariantSet(setName);
+            const std::string original = set.GetVariantSelection();
+            const std::vector<std::string> names = set.GetVariantNames();
+            auto restore = [&] {
+                if (original.empty())
+                    set.ClearVariantSelection();
+                else
+                    set.SetVariantSelection(original);
+                ctx.bindingsCache.clear();
+                ctx.collectionCache.clear();
+            };
+
+            // The default state: per mesh the material of every face.
+            struct MeshState { UsdGeomMesh mesh; size_t faces = 0; std::vector<int> perFace; };
+            std::vector<MeshState> states;
+            bool ok = true;
+            for (const UsdGeomMesh& mesh : meshes)
+            {
+                MeshState state{ mesh };
+                VtIntArray counts;
+                mesh.GetFaceVertexCountsAttr().Get(&counts, ctx.time);
+                state.faces = counts.size();
+                int bound = -1;
+                std::vector<int> faceMaterial;
+                bool subsetMaterials = false;
+                faceMaterialsOf(mesh, state.faces, ctx, bound, faceMaterial, subsetMaterials);
+                state.perFace.assign(state.faces, bound);
+                for (size_t f = 0; f < faceMaterial.size(); ++f)
+                    if (faceMaterial[f] >= 0)
+                        state.perFace[f] = faceMaterial[f];
+                states.push_back(std::move(state));
+            }
+            const SignatureMap base = signaturesBelow(holder, ctx);
+
+            MaterialVariantSet found;
+            found.holder = holder.GetName().GetString();
+            found.setName = setName;
+            found.variantNames = names;
+            bool anyBinding = false;
+            std::string why;
+            for (size_t v = 0; ok && v < names.size(); ++v)
+            {
+                set.SetVariantSelection(names[v]);
+                ctx.bindingsCache.clear();
+                ctx.collectionCache.clear();
+                if (!onlyBindingsDiffer(base, signaturesBelow(holder, ctx), anyBinding))
+                {
+                    ok = false;
+                    why = "variant '" + names[v] + "' changes more than material bindings";
+                    break;
+                }
+                for (const MeshState& state : states)
+                {
+                    const auto& groups = ctx.meshGroups[state.mesh.GetPath()];
+                    int bound = -1;
+                    std::vector<int> faceMaterial;
+                    bool subsetMaterials = false;
+                    faceMaterialsOf(state.mesh, state.faces, ctx, bound, faceMaterial, subsetMaterials);
+                    for (const auto& group : groups)
+                    {
+                        int chosen = -2;
+                        if (names[v] == original)
+                            chosen = static_cast<int>(ctx.meshes[static_cast<size_t>(group.second)]->mMaterialIndex);
+                        else
+                            for (size_t f = 0; ok && f < state.faces; ++f)
+                            {
+                                if (state.perFace[f] != group.first)
+                                    continue;
+                                const int m = (!faceMaterial.empty() && faceMaterial[f] >= 0) ? faceMaterial[f] : bound;
+                                if (chosen == -2)
+                                    chosen = m;
+                                else if (chosen != m)
+                                {
+                                    ok = false; // the variant splits one group of faces: the mesh would have to be cut differently
+                                    why = "variant '" + names[v] + "' splits the faces of mesh '" + state.mesh.GetPath().GetName() + "' into different materials";
+                                }
+                            }
+                        if (!ok || chosen < 0)
+                        {
+                            ok = false; // no material under this variant (the display colour would stand in): not carried yet
+                            if (why.empty())
+                                why = "variant '" + names[v] + "' leaves mesh '" + state.mesh.GetPath().GetName() + "' without a converted material";
+                            break;
+                        }
+                        found.materialsByMesh[static_cast<unsigned>(group.second)][static_cast<unsigned>(chosen)].push_back(static_cast<int>(v));
+                    }
+                    if (!ok)
+                        break;
+                }
+            }
+            restore();
+            if (ok && anyBinding)
+                accepted.push_back(std::move(found));
+            else
+            {
+                ++ctx.variantSetsOther;
+                if (ctx.variantRejections.size() < 5)
+                    ctx.variantRejections.push_back("set '" + setName + "' on '" + holder.GetName().GetString() + "': " + (why.empty() ? std::string("no variant changes a material binding") : why));
+            }
+        }
+    }
+
+    // Name the variants (with their set when the file has more than one such set) and drop meshes the set does not change.
+    const bool several = accepted.size() > 1;
+    for (const MaterialVariantSet& set : accepted)
+    {
+        const int base = static_cast<int>(ctx.result.variantNames.size());
+        for (const std::string& name : set.variantNames)
+            ctx.result.variantNames.push_back(several ? set.holder + " (" + set.setName + "): " + name : name);
+        for (const auto& mesh : set.materialsByMesh)
+        {
+            if (mesh.second.size() < 2)
+                continue; // every variant binds the same material to it
+            for (const auto& material : mesh.second)
+                for (const int v : material.second)
+                    ctx.result.variantMaterialsByMesh[mesh.first][material.first].push_back(base + v);
+        }
+        ++ctx.variantSetsMaterial;
+        ctx.variantsMaterial += set.variantNames.size();
+    }
+}
+
 } // namespace
 
 ImportResult Importer::read(const std::string& utf8Path, const Options& options)
@@ -1650,6 +2053,9 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         throw std::runtime_error(why);
     }
 
+    ctx.check();
+    collectMaterialVariants(stage, ctx); // may add materials: before they are handed to the scene
+
     // A unit that is none of the viewer's (mm, cm, m, in, ft) is carried by a scale on the root node, declaring metres.
     // The caller maps metersPerUnit; nothing is scaled here for the supported ones.
     result.scene->mRootNode = root.release();
@@ -1686,6 +2092,13 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     if (ctx.prototypeCount || ctx.instanceProxyMeshes)
         w.push_back("USD instancing: " + std::to_string(ctx.prototypeCount) + " prototypes in the stage, " + std::to_string(ctx.instanceProxyMeshes)
                     + " meshes inside instances" + (ctx.shareInstances ? "." : " (sharing switched off)."));
+    if (ctx.variantSetsMaterial)
+        w.push_back("USD variants: " + std::to_string(ctx.variantSetsMaterial) + " variant sets that only change material bindings are in the variant list ("
+                    + std::to_string(ctx.variantsMaterial) + " variants; choose one at a time).");
+    for (const std::string& reason : ctx.variantRejections)
+        w.push_back("USD note: variant not taken as a material set: " + reason + ".");
+    if (ctx.variantSetsOther)
+        w.push_back("USD note: " + std::to_string(ctx.variantSetsOther) + " variant sets change geometry, placement or other data, not only materials; the file's own selection is shown.");
     if (ctx.sharedMeshUses)
         w.push_back("USD instancing: " + std::to_string(ctx.sharedMeshUses) + " mesh uses in native instances share already converted meshes ("
                     + std::to_string(ctx.sharedTriangles) + " triangles not converted again).");
@@ -1716,6 +2129,8 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
             + std::to_string(ctx.texturesEmbedded) + " texture files embedded (" + std::to_string(ctx.textureBytes / 1024) + " KB)";
         if (ctx.splitMeshes)
             line += ", " + std::to_string(ctx.splitMeshes) + " meshes split by GeomSubset material";
+        if (ctx.texturesBaked)
+            line += ", " + std::to_string(ctx.texturesBaked) + " MaterialX colour graphs evaluated into images";
         w.push_back(line + ".");
         if (ctx.materialsUnsupported)
             w.push_back("USD warning: " + std::to_string(ctx.materialsUnsupported) + " materials have no supported surface shader; the display colour is used for them.");

@@ -14,6 +14,13 @@ SceneMesh* AssImpMeshBuilder::build(AssImpMeshData meshData,
                                     ViewportWidget* viewportWidget)
 {
     MeshBuildProfile::Lap builderPre(MeshBuildProfile::BuilderPre);
+    // Embedded textures of the variant materials: uploaded under their path key, so resolving a variant's material finds them.
+    for (const Material::Texture& texture : meshData.variantTextures)
+    {
+        TextureSamplerSettings samplers{ texture.wrapS, texture.wrapT, texture.minFilter, texture.magFilter };
+        viewportWidget->getOrCreateTextureCached(QString::fromStdString(texture.path), texture.imageData, samplers);
+    }
+    meshData.variantTextures.clear();
     std::vector<Material::Texture> textures = std::move(meshData.textures);
     for (Material::Texture& texture : textures)
     {

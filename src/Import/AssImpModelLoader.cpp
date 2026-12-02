@@ -1562,6 +1562,24 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 				_declaredLengthUnit = LengthUnit::Meter;
 				_usd.warnings.push_back("USD note: metersPerUnit " + std::to_string(metersPerUnit) + " is not one of the viewer's units; the scene was scaled to metres.");
 			}
+			// Material variant sets (V1): the same structure KHR_materials_variants and the JT level variants use. The prebuilt variant
+			// materials and the scene-graph registration are the ones the glTF path uses.
+			_variantData = GltfVariantData();
+			if (!_usd.variantNames.empty())
+			{
+				_variantData.sourceFile = QString::fromStdString(_path);
+				for (const std::string& name : _usd.variantNames)
+					_variantData.variantNames.append(QString::fromStdString(name));
+				for (const auto& mesh : _usd.variantMaterialsByMesh)
+					for (const auto& material : mesh.second)
+					{
+						GltfVariantMapping mapping;
+						mapping.materialIndex = static_cast<int>(material.first);
+						for (const int variant : material.second)
+							mapping.variantIndices.append(variant);
+						_variantData.meshVariantMappings[static_cast<int>(mesh.first)].append(mapping);
+					}
+			}
 			for (const std::string& warning : _usd.warnings) qWarning().noquote() << QString::fromStdString(warning);
 		} catch (const std::exception& e) {
 			_errorMessage = QString::fromUtf8(e.what());
@@ -3144,6 +3162,9 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 			{
 				_materialProcessor.processAssimpTextureMaps(
 					scene->mMaterials[matIdx], varTextures, varMat, scene);
+				for (const Material::Texture& texture : varTextures)
+					if (!texture.imageData.isNull() && !texture.path.empty())
+						meshData.variantTextures.push_back(texture);
 			}
 
 			meshData.allVariantMaterials[matIdx] = varMat;
