@@ -168,12 +168,13 @@ struct VertexData
     int point = 0;
     aiVector3D normal;
     aiVector3D uv;
+    aiVector3D uv1; // the second UV set ("st1")
     aiColor4D color;
 };
 
 struct CornerKey
 {
-    uint32_t w[10];
+    uint32_t w[12];
     bool operator==(const CornerKey& other) const { return std::memcmp(w, other.w, sizeof(w)) == 0; }
 };
 
@@ -211,6 +212,8 @@ CornerKey keyOf(const VertexData& v)
     key.w[7] = bitsOf(v.color.g);
     key.w[8] = bitsOf(v.color.b);
     key.w[9] = bitsOf(v.color.a);
+    key.w[10] = bitsOf(v.uv1.x);
+    key.w[11] = bitsOf(v.uv1.y);
     return key;
 }
 
@@ -459,6 +462,7 @@ struct TextureUse
     int wrapU = aiTextureMapMode_Wrap, wrapV = aiTextureMapMode_Wrap;
     bool hasTransform = false;
     aiUVTransform transform;
+    int uvSet = 0;    // 0: the first UV set ("st"), 1: the second ("st1")
     float scale[4] = { 1, 1, 1, 1 };
     float bias[4] = { 0, 0, 0, 0 };
 };
@@ -662,15 +666,14 @@ bool readUsdTexture(Context& ctx, const InputValue& input, TextureUse& use)
             const InputValue tr = resolveInput(st.node, "translation", t);
             if (tr.present && !tr.fromNode && tr.value.IsHolding<GfVec2f>())
                 translation = tr.value.UncheckedGet<GfVec2f>();
-            if (std::fabs(rotation) > 1e-6f)
-                ctx.note("a texture coordinate rotation is not carried over");
-            else
-            {
-                use.hasTransform = true;
-                use.transform.mScaling = aiVector2D(scale[0], scale[1]);
-                use.transform.mTranslation = aiVector2D(translation[0], translation[1]);
-                use.transform.mRotation = 0;
-            }
+            // UsdTransform2d: scale, then rotation (degrees, counter-clockwise), then translation, with V up. The viewer applies the glTF
+            // KHR_texture_transform to (u, 1 - v) in image space. The two agree when the rotation and scale carry over and the translation is
+            // (x - sin(r) * scale.y, 1 - y - cos(r) * scale.y): the inverse of what the exporter writes.
+            const float radians = rotation * 3.14159265358979f / 180.0f, sr = std::sin(radians), cr = std::cos(radians);
+            use.hasTransform = true;
+            use.transform.mScaling = aiVector2D(scale[0], scale[1]);
+            use.transform.mRotation = radians;
+            use.transform.mTranslation = aiVector2D(translation[0] - sr * scale[1], 1.0f - translation[1] - cr * scale[1]);
             const InputValue inner = resolveInput(st.node, "in", t);
             if (inner.fromNode)
                 reader = inner.node;
@@ -689,7 +692,9 @@ bool readUsdTexture(Context& ctx, const InputValue& input, TextureUse& use)
             else if (name.value.IsHolding<TfToken>())
                 varname = name.value.UncheckedGet<TfToken>().GetString();
         }
-        if (!varname.empty() && varname != "st")
+        if (varname == "st1")
+            use.uvSet = 1;
+        else if (!varname.empty() && varname != "st")
             ctx.note("textures read the UV set \"" + varname + "\"; the first UV set of the mesh is used");
     }
     return true;
@@ -699,7 +704,7 @@ void addTexture(aiMaterial& material, aiTextureType type, const TextureUse& use,
 {
     const aiString path("*" + std::to_string(use.image));
     material.AddProperty(&path, AI_MATKEY_TEXTURE(type, 0));
-    const int uvIndex = 0, wrapU = use.wrapU, wrapV = use.wrapV, magFilter = 9729, minFilter = 9987;
+    const int uvIndex = use.uvSet, wrapU = use.wrapU, wrapV = use.wrapV, magFilter = 9729, minFilter = 9987;
     material.AddProperty(&uvIndex, 1, AI_MATKEY_UVWSRC(type, 0));
     material.AddProperty(&wrapU, 1, AI_MATKEY_MAPPINGMODE_U(type, 0));
     material.AddProperty(&wrapV, 1, AI_MATKEY_MAPPINGMODE_V(type, 0));
@@ -1105,6 +1110,12 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
         }
         loadPrimvar(uvPrimvar, t, uvs);
     }
+    Channel<GfVec2f> uvs1; // the second UV set, primvar "st1"
+    {
+        const UsdGeomPrimvar second = primvars.FindPrimvarWithInheritance(TfToken("st1"));
+        if (second && second.HasValue() && second.GetTypeName() == SdfValueTypeNames->TexCoord2fArray)
+            loadPrimvar(second, t, uvs1);
+    }
     Channel<GfVec3f> colours;
     loadPrimvar(primvars.FindPrimvarWithInheritance(TfToken("displayColor")), t, colours);
     Channel<float> opacities;
@@ -1126,11 +1137,13 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
     };
     drop(normals);
     drop(uvs);
+    drop(uvs1);
     drop(colours);
     drop(opacities);
 
     const bool needsCorners = (normals.present && (normals.mode == Uniform || normals.mode == FaceVarying))
         || (uvs.present && (uvs.mode == Uniform || uvs.mode == FaceVarying))
+        || (uvs1.present && (uvs1.mode == Uniform || uvs1.mode == FaceVarying))
         || (colours.present && (colours.mode == Uniform || colours.mode == FaceVarying))
         || (opacities.present && (opacities.mode == Uniform || opacities.mode == FaceVarying));
     const bool vertexColours = (colours.present && colours.mode != Constant) || (opacities.present && opacities.mode != Constant);
@@ -1141,6 +1154,7 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
         v.point = point;
         v.normal = aiVector3D(0, 0, 0);
         v.uv = aiVector3D(0, 0, 0);
+        v.uv1 = aiVector3D(0, 0, 0);
         v.color = aiColor4D(1, 1, 1, 1);
         if (normals.present)
         {
@@ -1153,6 +1167,12 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
             const int i = uvs.at(face, corner, point);
             if (i >= 0)
                 v.uv = aiVector3D(uvs.values[i][0], uvs.values[i][1], 0);
+        }
+        if (uvs1.present)
+        {
+            const int i = uvs1.at(face, corner, point);
+            if (i >= 0)
+                v.uv1 = aiVector3D(uvs1.values[i][0], uvs1.values[i][1], 0);
         }
         if (vertexColours)
         {
@@ -1381,6 +1401,13 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
             mesh->mNumUVComponents[0] = 2;
             for (size_t i = 0; i < vertexCount; ++i)
                 mesh->mTextureCoords[0][i] = vertexAt(i).uv;
+        }
+        if (uvs.present && uvs1.present) // a second set is only meaningful next to the first
+        {
+            mesh->mTextureCoords[1] = new aiVector3D[vertexCount];
+            mesh->mNumUVComponents[1] = 2;
+            for (size_t i = 0; i < vertexCount; ++i)
+                mesh->mTextureCoords[1][i] = vertexAt(i).uv1;
         }
         if (vertexColours)
         {

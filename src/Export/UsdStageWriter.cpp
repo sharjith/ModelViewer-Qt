@@ -142,8 +142,8 @@ bool flatMaterialColour(const aiMaterial* material, GfVec3f& colour, float& opac
 struct MaterialContext
 {
     SdfPath path;
-    UsdShadeOutput st;       // the primvar reader's result, created with the first texture
-    bool hasSt = false;
+    UsdShadeOutput st[2];    // the primvar readers' results ("st", "st1"), created with the first texture that uses the set
+    bool hasSt[2] = { false, false };
 };
 
 bool validImage(const Run& run, const TextureRef& t)
@@ -165,20 +165,21 @@ bool isIdentityUv(const TextureRef& t)
 // A UsdUVTexture node for the texture; the output is the channel it feeds (or the rgb triple).
 UsdShadeOutput textureOutput(Run& run, MaterialContext& ctx, const std::string& nodeName, const TextureRef& t)
 {
-    if (!ctx.hasSt)
+    const int set = t.uvSet == 1 ? 1 : 0;
+    if (!ctx.hasSt[set])
     {
-        UsdShadeShader reader = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken("stReader")));
+        UsdShadeShader reader = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken(set ? "st1Reader" : "stReader")));
         reader.CreateIdAttr(VtValue(TfToken("UsdPrimvarReader_float2")));
-        reader.CreateInput(TfToken("varname"), SdfValueTypeNames->String).Set(std::string("st"));
-        ctx.st = reader.CreateOutput(TfToken("result"), SdfValueTypeNames->Float2);
-        ctx.hasSt = true;
+        reader.CreateInput(TfToken("varname"), SdfValueTypeNames->String).Set(std::string(set ? "st1" : "st"));
+        ctx.st[set] = reader.CreateOutput(TfToken("result"), SdfValueTypeNames->Float2);
+        ctx.hasSt[set] = true;
     }
-    UsdShadeOutput st = ctx.st;
+    UsdShadeOutput st = ctx.st[set];
     if (!isIdentityUv(t))
     {
         UsdShadeShader transform = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken(nodeName + "_uv")));
         transform.CreateIdAttr(VtValue(TfToken("UsdTransform2d")));
-        transform.CreateInput(TfToken("in"), SdfValueTypeNames->Float2).ConnectToSource(ctx.st);
+        transform.CreateInput(TfToken("in"), SdfValueTypeNames->Float2).ConnectToSource(ctx.st[set]);
         transform.CreateInput(TfToken("scale"), SdfValueTypeNames->Float2).Set(GfVec2f(t.uvScale[0], t.uvScale[1]));
         transform.CreateInput(TfToken("rotation"), SdfValueTypeNames->Float).Set(t.uvRotationDegrees);
         transform.CreateInput(TfToken("translation"), SdfValueTypeNames->Float2).Set(GfVec2f(t.uvTranslation[0], t.uvTranslation[1]));
@@ -251,10 +252,17 @@ SdfPath materialFor(Run& run, unsigned index)
     if (validImage(run, m.normalTexture))
         pbr.CreateInput(TfToken("normal"), SdfValueTypeNames->Normal3f).ConnectToSource(textureOutput(run, ctx, "normalTex", m.normalTexture));
     colourInput("emissiveColor", m.emissiveTexture, m.emissive, m.emissive[0] != 0.0f || m.emissive[1] != 0.0f || m.emissive[2] != 0.0f);
-    if (m.clearcoat > 0.0f)
+    if (m.clearcoat > 0.0f || validImage(run, m.clearcoatTexture))
     {
-        pbr.CreateInput(TfToken("clearcoat"), SdfValueTypeNames->Float).Set(m.clearcoat);
-        pbr.CreateInput(TfToken("clearcoatRoughness"), SdfValueTypeNames->Float).Set(m.clearcoatRoughness);
+        if (validImage(run, m.clearcoatTexture))
+            pbr.CreateInput(TfToken("clearcoat"), SdfValueTypeNames->Float).ConnectToSource(textureOutput(run, ctx, "clearcoatTex", m.clearcoatTexture));
+        else
+            pbr.CreateInput(TfToken("clearcoat"), SdfValueTypeNames->Float).Set(m.clearcoat);
+        if (validImage(run, m.clearcoatRoughnessTexture))
+            pbr.CreateInput(TfToken("clearcoatRoughness"), SdfValueTypeNames->Float)
+                .ConnectToSource(textureOutput(run, ctx, "clearcoatRoughnessTex", m.clearcoatRoughnessTexture));
+        else
+            pbr.CreateInput(TfToken("clearcoatRoughness"), SdfValueTypeNames->Float).Set(m.clearcoatRoughness);
     }
     if (std::fabs(m.ior - 1.5f) > 1e-6f && m.ior > 0.0f)
         pbr.CreateInput(TfToken("ior"), SdfValueTypeNames->Float).Set(m.ior);
@@ -332,8 +340,17 @@ void writeMesh(Run& run, const aiMesh* mesh, const SdfPath& path)
         for (unsigned v = 0; v < mesh->mNumVertices; ++v)
             st.push_back(GfVec2f(finite(mesh->mTextureCoords[0][v].x, run.nonFiniteValues), finite(mesh->mTextureCoords[0][v].y, run.nonFiniteValues)));
         UsdGeomPrimvarsAPI(usdMesh.GetPrim()).CreatePrimvar(TfToken("st"), SdfValueTypeNames->TexCoord2fArray, UsdGeomTokens->vertex).Set(st);
-        if (mesh->GetNumUVChannels() > 1)
-            run.note("only the first texture coordinate set is written");
+        // Second UV set as "st1" (textures that name it read it).
+        if (mesh->HasTextureCoords(1))
+        {
+            VtVec2fArray st1;
+            st1.reserve(mesh->mNumVertices);
+            for (unsigned v = 0; v < mesh->mNumVertices; ++v)
+                st1.push_back(GfVec2f(finite(mesh->mTextureCoords[1][v].x, run.nonFiniteValues), finite(mesh->mTextureCoords[1][v].y, run.nonFiniteValues)));
+            UsdGeomPrimvarsAPI(usdMesh.GetPrim()).CreatePrimvar(TfToken("st1"), SdfValueTypeNames->TexCoord2fArray, UsdGeomTokens->vertex).Set(st1);
+        }
+        if (mesh->GetNumUVChannels() > 2)
+            run.note("only the first two texture coordinate sets are written");
     }
 
     // Colours: the vertex colours when the mesh has them, else the material's flat colour as one constant value.

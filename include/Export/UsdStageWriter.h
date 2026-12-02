@@ -30,8 +30,9 @@ struct TextureRef
     float bias[4] = { 0, 0, 0, 0 };
     bool srgb = false;                    // colour data (sRGB); false: raw data
     char wrapS = 'r', wrapT = 'r';        // 'r' repeat, 'c' clamp, 'm' mirror
-    float uvScale[2] = { 1, 1 };          // a texture coordinate transform (UsdTransform2d); the identity writes no node
-    float uvTranslation[2] = { 0, 0 };
+    int uvSet = 0;                        // 0: the primvar "st" (first UV set); 1: "st1" (second UV set)
+    float uvScale[2] = { 1, 1 };          // a texture coordinate transform in UsdTransform2d terms (scale, then CCW rotation, then translation, in V-up
+    float uvTranslation[2] = { 0, 0 };    // texture space); the identity writes no node
     float uvRotationDegrees = 0;
 };
 
@@ -50,6 +51,7 @@ struct Material
     float ior = 1.5f;
     bool doubleSided = false;
     TextureRef diffuseTexture, opacityTexture, metallicTexture, roughnessTexture, occlusionTexture, normalTexture, emissiveTexture;
+    TextureRef clearcoatTexture, clearcoatRoughnessTexture; // clear coat intensity (red) and roughness (green)
 };
 
 struct Options

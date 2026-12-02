@@ -125,6 +125,25 @@ public:
 
         d.clearcoat = material.clearcoat();
         d.clearcoatRoughness = material.clearcoatRoughness();
+        // glTF clearcoat textures: the intensity in the red channel, the roughness in the green channel (times the factors).
+        const auto clearcoatChannel = [this](const Material::Texture& t, char channel, float factor) {
+            UsdExport::TextureRef ref = texture(t, 0, false);
+            ref.channel = channel;
+            for (int i = 0; i < 4; ++i)
+            {
+                ref.scale[i] = factor;
+                ref.bias[i] = 0.0f;
+            }
+            return ref;
+        };
+        const Material::Texture& clearcoatTexture = material.texture(Material::TextureType::ClearcoatColor);
+        if (hasTexture(clearcoatTexture))
+            d.clearcoatTexture = clearcoatChannel(clearcoatTexture, 'r', d.clearcoat == 0.0f ? 1.0f : d.clearcoat);
+        const Material::Texture& clearcoatRoughnessTexture = material.texture(Material::TextureType::ClearcoatRoughness);
+        if (hasTexture(clearcoatRoughnessTexture))
+            d.clearcoatRoughnessTexture = clearcoatChannel(clearcoatRoughnessTexture, 'g', d.clearcoatRoughness == 0.0f ? 1.0f : d.clearcoatRoughness);
+        if (hasTexture(material.texture(Material::TextureType::ClearcoatNormal)))
+            _features.insert(QStringLiteral("clear coat normal map"));
         d.ior = material.ior();
         d.doubleSided = material.twoSided();
 
@@ -166,15 +185,20 @@ private:
         ref.srgb = srgb;
         ref.wrapS = wrapChar(t.wrapS);
         ref.wrapT = wrapChar(t.wrapT);
+        // The viewer keeps the glTF KHR_texture_transform values: the texture sample position is offset + R(rotation) * scale * (u, 1 - v) in
+        // image space (V down). UsdTransform2d works on (u, v) with V up: scale, then rotation counter-clockwise, then translation. Both are
+        // the same map when the rotation and the scale carry over and the translation becomes
+        // (offset.x + sin(r) * scale.y, 1 - offset.y - cos(r) * scale.y).
+        const float r = t.rotation, s = std::sin(r), c = std::cos(r);
         ref.uvScale[0] = t.scale.x;
         ref.uvScale[1] = t.scale.y;
-        ref.uvTranslation[0] = t.offset.x;
-        ref.uvTranslation[1] = t.offset.y;
-        ref.uvRotationDegrees = -t.rotation * 180.0f / 3.14159265358979f; // V is flipped between glTF and USD; not verified against a sample
-        if (std::fabs(t.rotation) > 1e-6f)
-            _features.insert(QStringLiteral("texture coordinate rotation (written, orientation not verified)"));
-        if (t.texCoordIndex != 0)
-            _features.insert(QStringLiteral("textures on a second UV set (read from the first set)"));
+        ref.uvTranslation[0] = t.offset.x + s * t.scale.y;
+        ref.uvTranslation[1] = 1.0f - t.offset.y - c * t.scale.y;
+        ref.uvRotationDegrees = r * 180.0f / 3.14159265358979f;
+        if (t.texCoordIndex == 1)
+            ref.uvSet = 1;
+        else if (t.texCoordIndex > 1)
+            _features.insert(QStringLiteral("textures on a UV set beyond the second (read from the first set)"));
         return ref;
     }
 
