@@ -6,6 +6,8 @@ Labels used: **[Obs]** read in a primary source or observed in this repository, 
 
 ## 1. Sources and their limits
 
+Update of 2 December 2026: the authoritative documents (AOUSD Core Specification 1.1.0, MaterialX 1.39.4, the OpenUSD UsdSkel pages, Apple ShaderGraph pages) were retrieved in full and are recorded in [USD_SOURCES.md](USD_SOURCES.md), with what each settles and what is still open. The list below is the first-round reading of 30 November.
+
 All pages are from the OpenUSD documentation site (header "Universal Scene Description 26.11 documentation"), read on 30 November 2026 through an automated page reader. A plain fetch of the long specification pages is cut off before the spec text, so the parts below were re-read with character offsets. The figures marked *(verbatim)* come from text the reader returned unsummarised; *(summary)* means only a model-made summary of that part was available.
 
 | Source | URL | What was used |
@@ -101,7 +103,7 @@ New folder `include/Import/Usd/` + `src/Import/Usd/` (mirrored, files named like
 | `UsdUVTexture` + `UsdPrimvarReader_float2` (+ `UsdTransform2d`) | texture slots with transform; wrap modes; `r`/`g`/`b` channel selection (an ORM image is shared by occlusion, roughness, metallic); normal-map scale and bias handled | Blender, Apple |
 | image bytes | read through the library's resolver (works inside a `.usdz`), decoded by the existing texture loader; unknown or unsupported entries (Blender's `.hdr`, M6) are ignored | Blender usdz |
 | MaterialX (`ND_*`) and RealityKit nodes | not interpreted; the `UsdPreviewSurface` network beside them is used and one warning per material says so | glove, chameleon, pancakes |
-| `Skeleton`, `SkelAnimation` | first release: the authored (bind or rest) points are imported as a static mesh with one warning; **the goal is to play the animation like the glTF ones** (owner, 1 December 2026), see U9 | 6 of the Apple files |
+| `Skeleton`, `SkelAnimation` | first release: the authored (bind or rest) points are imported as a static mesh with one warning; **the goal is to play the animation like the glTF ones** (owner, 1 December 2026), see U7 | 6 of the Apple files |
 | native instances (`instanceable`) | **[Rec]** shared meshes where the metadata allows it (owner, 1 December 2026: more memory efficient): an `instanceable` prim has a prototype (`GetPrototype()`) and every instance of one prototype uses the same scene mesh data with its own node transform, through the viewer's existing instancing; instances that cannot share (different material binding or overrides on the instance) get a copy. The first slice (U2, U3) imports copies, U4 switches to sharing and is measured on the 425-instance Kitchen file | Kitchen instanced |
 | `Camera`, lights, `Scope` | cameras and lights skipped with a count in the import report | Blender |
 | `Points`, `BasisCurves`, subdivision | not imported in the first version; a subdivision mesh is imported as its control mesh with a warning | not in the samples |
@@ -144,21 +146,21 @@ Each step ends at a build and test gate for the owner (AGENTS.md); no step start
 | U4 | Importer: shared-mesh instancing, skeleton rest pose handling, large-file performance and memory | Kitchen instanced, the 1.5-million-triangle file |
 | U5 | Exporter: `usda`, `usdc` (geometry, normals, UVs, colours, units, up axis), dialog entries | Blender and `usd_spike info` |
 | U6 | Exporter: materials, textures, `usdz` packaging, validator | the helmet, K02, round trip |
-| U7 | Installer and `.deb` packaging of the DLLs and the plug-in folder; Linux build | clean installation on Windows; a Linux build |
-| U8 | Test sheet, user documentation, release notes, plan update | final run |
-| U9 | Animation: `UsdSkel` skinning and `SkelAnimation` (and transform time samples) mapped to the viewer's existing glTF animation and skin support, so the Apple characters play like the glTF ones; export of animation follows once import works | the Apple animated files against the glTF behaviour |
+| U7 | Animation: `UsdSkel` skinning and `SkelAnimation` (and transform time samples) mapped to the viewer's existing glTF animation and skin support, so the Apple characters play like the glTF ones; export of animation follows once import works | the Apple animated files against the glTF behaviour |
+| U8 | Installer and `.deb` packaging of the DLLs and the plug-in folder; Linux build | clean installation on Windows; a Linux build |
+| U9 | Test sheet, user documentation, release notes, plan update | final run |
 | later | lights and cameras, MaterialX, `Points` and curves | separate decisions |
 
 ## 5. Decisions and open questions
 
 Owner, 1 December 2026: "use your defaults for now", with two additions.
 
-1. **[Decided, default]** Linux: the `.deb` bundles the OpenUSD libraries and the plug-in folder. Revisit when U7 is done if a system package turns out to be practical.
+1. **[Decided, default]** Linux: the `.deb` bundles the OpenUSD libraries and the plug-in folder. Revisit when U8 is done if a system package turns out to be practical.
 2. **[Decided]** Instancing: shared meshes where the USD metadata allows it (more memory efficient), copies otherwise. Import slices U2 and U3 use copies; U4 introduces the sharing (see 4.3).
-3. **[Decided]** Animation: shown eventually like the glTF animations. The first release imports the rest pose with a warning; U9 adds playback through the viewer's existing glTF animation and skin support.
+3. **[Decided]** Animation: shown eventually like the glTF animations. The first release imports the rest pose with a warning; U7 adds playback through the viewer's existing glTF animation and skin support.
 4. **[Decided, default]** Default Up axis for USD export: "as in the scene" (USD can declare it).
 5. **[Closed]** Size of 27 MB accepted; go on the OpenUSD library; import and export together.
-6. **[Open]** Whether the existing animation system can take `UsdSkel` data as it is (joint hierarchy, bind transforms, skin weights per point, time samples) or needs an intermediate form: to be answered by reading the glTF animation code at the start of U9, not now.
+6. **[Open]** Whether the existing animation system can take `UsdSkel` data as it is (joint hierarchy, bind transforms, skin weights per point, time samples) or needs an intermediate form: to be answered by reading the glTF animation code at the start of U7, not now. **Answered on 2 December 2026:** yes, through `aiBone` and `aiAnimation` (the generic path of the loader); see [USD_PLAN.md](USD_PLAN.md) step U7.
 
 ## 6. Regenerating the evidence
 

@@ -1,0 +1,97 @@
+# USD import and export: implementation plan after the full read
+
+Status: written 2 December 2026 after the second reading pass recorded in [USD_SOURCES.md](USD_SOURCES.md) (findings F1 to F14). Proposal for the owner's decision; nothing here is accepted until the owner says so. It replaces the rows U7 to U9 of the table in [USD_RESEARCH.md](USD_RESEARCH.md) section 4.6 and answers its open question 6.
+
+Labels: **[Obs]** read in a source or in this repository, **[Hyp]** not confirmed, **[Rec]** recommendation, **[Dec]** needs the owner.
+
+## 1. Where the work stands
+
+| Done and committed on `feature/usd` | U1 to U6 (import and export of geometry, materials, textures, `.usda`/`.usdc`/`.usdz`), import fixes, texture transform, second UV set, clear coat textures |
+|---|---|
+| Written, uncommitted, **awaiting the owner's build and test** | V1 (material variant sets, glTF-style variant list); embedded-texture fix for variant materials; unlit shader support; MaterialX colour-graph evaluator `MaterialXBake`; the spike tool's `survey`, `variants`, `usda`, `bake` commands; the source register and this plan |
+| Confirmed by the owner in the viewer | glove and seahorse variants with textures; chameleon variant list. **Not yet seen:** Blue and Camo with the baked textures |
+| Not started | U7 animation, V2 to V4 (further variants), lazy loading, U8 packaging, U9 test sheet and release notes |
+
+## 2. Principles
+
+1. **Lower USD onto the viewer's existing glTF-shaped constructs** (the owner's rule of 1 December): skeletons become joint nodes, bones and an animation clip; material variant sets become the variant list; visibility becomes node visibility. The panels (Variants, Animations, Cameras) and the glTF exporter then work without change.
+2. **Ask the library, do not decode.** All value reading goes through `UsdSkelCache`, the queries, `Get(time)` and the variant API, so composition, retiming, splines, clips and inheritance are honoured (F3, F11, F14).
+3. **Read the primary source before each step** (section 5 of USD_SOURCES.md), add a finding there, then implement.
+4. **Gates:** every step ends at a build and test for the owner. I run only syntax-only checks and the spike tool (AGENTS.md).
+5. **Say what is not carried over** in the import report, as now.
+
+## 3. Steps
+
+### R0. Robustness corpus and package checker (no viewer build; corpus run done)
+
+- Run `usd_spike info` over the supplemental compliance assets (about 1,200 `.usd`, 40 `.usda`, 43 `.usdc`; F12) and the sample folders; list files the library cannot open or that crash the tool. Output under `out/usd/corpus/`.
+- Extend `tools/usd/usdz_check.py` with the package rules of F8 (32-bit ZIP, root layer first, comment length zero, end of file is the end record).
+- Exporter: refuse a `.usdz` that would exceed 4 GB with a clear message (F8).
+- **Result of the corpus run (2 December 2026, done):** 1,283 assets were opened through the linked library (OpenUSD 26.5) with `usd_spike info`. 1,275 opened; 8 were rejected with a parse error and none crashed the tool. The 8 are test cases of the supplemental material that probe behaviour the 26.5 text parser does not accept: an animation-spline file (`splines.usda`, errors about undefined knot values and negative tangent widths), inherit paths that contain variant selections, connection lists set to `None`, and a clip file. The core specification's own compliance rules say a disagreement between the specification and the OpenUSD reference is an error in one of them (A1, Compliance Disagreements); for the importer it means these constructs cannot appear in files the application can open. Commands: `out/usd/corpus/run_corpus.sh`; per-file codes in `out/usd/corpus/results.txt`. The package-checker extension and the 4 GB refusal are still to do (small).
+- **Gate:** none needed for the corpus run; the remaining two items are small code changes. Size: small.
+
+### V1. Close the material variants (needs the owner's test)
+
+The owner builds and runs the six tests of `out/usd/V1_RUNSHEET.md`, chiefly the chameleon (Blue and Camo with baked textures), then says commit. Two commits are proposed: one for V1 with the texture fix and unlit support, one for `MaterialXBake` (separate, as AGENTS.md asks for unrelated changes). **[Dec]** whether to commit the research files in the same pass.
+
+### U7. Animation (the Apple characters play like the glTF ones)
+
+Design **[Obs]** from F13 and F14: the viewer already skins from `aiMesh` bones and plays `aiAnimation` node channels by node name; only the call to `parseSceneAnimations` is limited to glTF-like files. Open question 6 of USD_RESEARCH.md is therefore answered: no intermediate form is needed.
+
+| Slice | Content | Source to read first | Files | Gate (owner) |
+|---|---|---|---|---|
+| U7b | Skeleton and skinning at rest. Joints become `aiNode`s under the skeleton node, with unique names built from the joint path. Per skinned mesh: `aiBone`s with offset matrix = inverse of the bind transform, weights from `UsdSkelSkinningQuery`; the `geomBindTransform` is applied to the points once at import. Influences above 4 are cut to the 4 largest and renormalised; a mesh with more than 128 joints is reported and left unskinned (until U7d). Replaces the warning "shown in their authored (rest) points". | F4, F14 (re-read the UsdSkel API pages on `ComputeSkinningTransforms`, `GetJointMapper`) | `Importer.cpp` (skeleton pass), `Importer.h` | the biplane, drummer, robot, chameleon look **exactly as before** (bind pose), select and export normally |
+| U7c | `SkelAnimation` clips. For each animation: sample at the union of the authored times (`GetTimeSamples`), joint local transforms through `UsdSkelSkeletonQuery` (rest fallback for sparse animations), decomposed to translation, rotation, scale keys; ticks per second = the stage's effective `timeCodesPerSecond` (F11). Clip name = the animation prim's name. Extend the `isGltfLike` condition so `parseSceneAnimations` runs for USD. Root transform of the animation prim applied (F4). | F3, F11, F4 | `Importer.cpp`, `AssImpModelLoader.cpp` (one condition and the animation hand-over) | Animations panel plays all four files; speed matches the file's frame rate; loop and scrub like a glTF clip |
+| U7d | Lift the limits found by the survey: more than 128 joints (the seahorse subset has 193, the hummingbird 192) and more than 4 influences per point (chameleon, seahorse, hummingbird up to 11 to 15). | viewer shader code, glTF `JOINTS_1`/`WEIGHTS_1` | the three vertex shaders using `jointMatrices[128]` (`main_scene.vert`, `main_scene_flat.vert`, `clipped_mesh.vert`), vertex layout, the path tracer's skinning if it has one | the glTF sample assets that use skinning must look unchanged (a regression run, since the shaders are shared) and the two animal files must deform correctly. **[Dec]** accept the shared-shader change, or keep U7b's cut as the permanent limit |
+| U7e | Seahorse's `Animation` variant set (Idle1/Idle2): both `SkelAnimation`s become clips of the panel, not variants. Time-sampled transforms and visibility on plain prims (none in the samples, but Kitchen-like files may carry them): node channels. | F3, F10 | `Importer.cpp` | seahorse shows two clips; a synthetic file with an animated Xform |
+| U7f | Export of animation: `UsdSkelAnimation` written from `GltfAnimationData` (after the import is confirmed). | UsdSkel schema pages, `schema.usda` of usdSkel (O6) | `src/Export/Usd*.cpp` | round trip of the drummer |
+
+Sizes: U7b medium, U7c medium, U7d large (shared shaders), U7e small, U7f medium.
+
+### V2. General variant sets (geometry, placement, visibility)
+
+Design as agreed on 2 December: lower each non-material variant set to per-variant nodes carrying their own geometry and transform, with a visibility table (the viewer already supports `KHR_node_visibility`); the Variants panel gets a set level so that independent sets are chosen separately; selecting a variant of one set no longer resets the others. Variant selection semantics are those of F10 (the library applies them; the importer only switches and reads).
+
+- **Size problem [Obs]:** the Kitchen has 392 sets and 954 variants and about 692 extra meshes beside 488 (about 2.4 times); extracting them all at load is too costly. This is where lazy loading (L1) matters: extract a variant's subtree only when it is first chosen.
+- **Source to read first:** O5 (UsdShade/UsdMtlx), A1 composition (re-check instancing, because variants inside native-instance prototypes are skipped today).
+- **Gate:** Kitchen load time and memory not worse than the current run; a small hand-made file with a placement variant and a geometry variant.
+
+### L1. Lazy loading foundation (separate branch, per the owner's earlier decision on large assemblies)
+
+**[Obs]** F9: stage population may be partial (population mask, payload-load flag), and the specification names lazy population as an allowed strategy. **[Hyp]** the library calls (`UsdStage::LoadNone`, `Load`, `Unload`, `UsdStagePopulationMask`) must be checked in the linked headers first. Proposed first slice: open the stage with payloads unloaded, list the top-level model hierarchy (the `component` prims; the Kitchen's assembly kinds), import each component's payload on demand (when made visible or selected), and keep the importer's hand-over per component, not per file. This is also the base for the on-demand JT assembly loading designed in `research/assembly-loading/ON_DEMAND_ASSEMBLY_LOADING.md`: the viewer needs a "component not loaded yet" state in the scene tree, which both formats can share. **[Dec]** start this after U7, as its own branch and design review; V2's lazy variant extraction would then reuse it.
+
+### V3 and V4. Further variants and persistence
+
+- V3: variant sets that change only `displayColor` become variant materials built from the colour (reuses the V1 structure).
+- V4: save and restore of the chosen variants in MVF and scene states; export of variants (as glTF `KHR_materials_variants` already works; USD `VariantSet` export later).
+
+### C1. Colour spaces (small, independent)
+
+F7: honour `srgb_p3d65_scene` (and other tokens) on texture inputs by converting to sRGB during the embed or baking step; write the exporter's colour space explicitly. **[Dec]** worth doing before the release or noted as a limit.
+
+### M1. MaterialX follow-ups (small, as needed)
+
+Evaluate roughness, metallic, occlusion and opacity graphs with the same evaluator; the `texcoord`/`place2d` nodes; read `stdlib_defs.mtlx` for the type names; a standalone `.mtlx` import is a separate decision. Camo's result is an approximation (F1); revisit only if the owner wants it exact.
+
+### U8 and U9. Packaging and release
+
+U8: installer, `.deb` and Linux build of the library and plug-in folder (unchanged from the earlier plan; the Linux build has never been tried). U9: test sheet, user documentation, release notes, plan update.
+
+## 4. Order and dependencies
+
+R0 now, in parallel with the owner's V1 test. Then V1 commit, then U7b, U7c, U7e (the useful core), then the owner's decision on U7d. L1 and V2 follow as their own pieces; C1 and M1 slot in where the owner wants them. U7f after U7c is confirmed. U8 and U9 last.
+
+## 5. Evidence and tests
+
+- Files: the Apple samples (neutral IDs in tracked documents), Pixar's Kitchen set, the Blender files, the supplemental compliance corpus (F12), and the glTF sample assets for regression of anything that touches shared code (U7d).
+- Per step: the import report must agree with `usd_spike info`/`survey`; comparison against Blender for pose, orientation and colour; round trip (export, import, compare) for the exporter steps.
+- Regenerating the evidence: the commands are in USD_SOURCES.md section 1, `usd_spike` in SPIKE.md, and the survey outputs under `out/usd/survey/`.
+
+## 6. Decisions of the owner (2 December 2026)
+
+1. **[Owner]** Commit V1 and `MaterialXBake` as two separate commits, only when the owner signals after the test.
+2. **[Owner]** U7d goes ahead: lift the 128-joint and 4-influence limits, accepting the change to the shared skinning shaders. Consequence: the glTF skinning sample assets become a mandatory regression run at that gate.
+3. **[Owner]** L1 (lazy loading) and V2 (general variants) start after U7, each on its own.
+4. **[Owner]** C1 (colour spaces) is implemented as early as appropriate. **[Rec]** Slot it right after the V1 commit and before U7b: it is small, independent of skinning, and touches the same texture embed code as V1, so doing it on top of an untested V1 would muddy the owner's test.
+
+Resulting order: V1 test and commits, C1, U7b, U7c, U7d, U7e, U7f, then L1 and V2 as separate designs, then M1, U8, U9.
