@@ -8,10 +8,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(pxr CONFIG REQUIRED)
 
-add_executable(usd_spike usd_spike.cpp)
+add_executable(usd_spike usd_spike.cpp ../../src/Import/Usd/MaterialXBake.cpp ../../src/ThirdParty/stb_image.cpp)
+target_include_directories(usd_spike PRIVATE ../../include ../../include/Import ../../vcpkg_installed/x64-windows/include)
 target_compile_definitions(usd_spike PRIVATE NOMINMAX)
 if(MSVC)
     target_compile_options(usd_spike PRIVATE /utf-8 /Zc:__cplusplus /wd4244 /wd4267 /wd4305 /wd4996)
 endif()
 # The USD libraries the spike uses (the names are the targets the pxr package exports).
-target_link_libraries(usd_spike PRIVATE ar arch gf js kind pcp plug sdf tf trace usd usdGeom usdShade usdUtils vt work)
+target_link_libraries(usd_spike PRIVATE ar arch gf js kind pcp plug sdf tf trace usd usdGeom usdShade usdSkel usdUtils vt work)
