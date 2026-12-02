@@ -25,7 +25,7 @@ const IModelWriter* ExportFormatRegistry::ownWriterFor(const QString& formatId)
         return &plyWriter;
     if (formatId == QLatin1String("3mf"))
         return &threeMfWriter;
-    if (formatId == QLatin1String("usda") || formatId == QLatin1String("usdc"))
+    if (formatId == QLatin1String("usda") || formatId == QLatin1String("usdc") || formatId == QLatin1String("usdz"))
         return &usdWriter;
     return nullptr;
 }

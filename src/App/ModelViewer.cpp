@@ -6293,7 +6293,8 @@ void ModelViewer::exportModelDialog()
 	// USD is written by our own writer (OpenUSD), not by Assimp; offered when the OpenUSD plug-in folder was found at start-up.
 	if (UsdRuntime::available())
 	{
-		const QList<std::pair<QString, QString>> usdFormats = { { tr("USD text (*.usda)"), QStringLiteral("usda") }, { tr("USD binary (*.usdc)"), QStringLiteral("usdc") } };
+		const QList<std::pair<QString, QString>> usdFormats = { { tr("USD text (*.usda)"), QStringLiteral("usda") }, { tr("USD binary (*.usdc)"), QStringLiteral("usdc") },
+				{ tr("USD package with textures (*.usdz)"), QStringLiteral("usdz") } };
 		for (const auto& usdFormat : usdFormats)
 		{
 			filters.append(usdFormat.first);
@@ -6333,9 +6334,9 @@ void ModelViewer::exportModelDialog()
 	const auto isGltfFormat = [](const QString& id) { return id == QLatin1String("glb2") || id == QLatin1String("gltf2"); };
 	const auto isConvertibleFormat = [](const QString& id) {
 		return id == QLatin1String("obj") || id == QLatin1String("objnomtl") || id == QLatin1String("stl") || id == QLatin1String("stlb")
-			|| id == QLatin1String("ply") || id == QLatin1String("plyb") || id == QLatin1String("3mf") || id == QLatin1String("usda") || id == QLatin1String("usdc");
+			|| id == QLatin1String("ply") || id == QLatin1String("plyb") || id == QLatin1String("3mf") || id == QLatin1String("usda") || id == QLatin1String("usdc") || id == QLatin1String("usdz");
 	};
-	const auto isUsdFormat = [](const QString& id) { return id == QLatin1String("usda") || id == QLatin1String("usdc"); };
+	const auto isUsdFormat = [](const QString& id) { return id == QLatin1String("usda") || id == QLatin1String("usdc") || id == QLatin1String("usdz"); };
 	// The up axis each format is normally read with (the viewer's own importer assumes the same): Y for glTF and OBJ, Z for STL, PLY and 3MF.
 	const auto formatIsYUp = [](const QString& id) {
 		return id == QLatin1String("glb2") || id == QLatin1String("gltf2") || id == QLatin1String("obj") || id == QLatin1String("objnomtl");

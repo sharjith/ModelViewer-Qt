@@ -21,9 +21,11 @@
 #include <pxr/base/gf/range3f.h>
 #include <pxr/base/gf/vec2f.h>
 #include <pxr/base/gf/vec3f.h>
+#include <pxr/base/gf/vec4f.h>
 #include <pxr/base/tf/stringUtils.h>
 #include <pxr/base/tf/token.h>
 #include <pxr/base/vt/array.h>
+#include <pxr/usd/sdf/assetPath.h>
 #include <pxr/usd/sdf/layer.h>
 #include <pxr/usd/sdf/path.h>
 #include <pxr/usd/sdf/valueTypeName.h>
@@ -32,10 +34,15 @@
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/pointBased.h>
+#include <pxr/usd/usdGeom/scope.h>
 #include <pxr/usd/usdGeom/primvarsAPI.h>
 #include <pxr/usd/usdGeom/tokens.h>
 #include <pxr/usd/usdGeom/xform.h>
 #include <pxr/usd/usdGeom/xformable.h>
+#include <pxr/usd/usdShade/material.h>
+#include <pxr/usd/usdShade/materialBindingAPI.h>
+#include <pxr/usd/usdShade/shader.h>
+#include <pxr/usd/usdUtils/usdzPackage.h>
 
 PXR_NAMESPACE_USING_DIRECTIVE
 #endif
@@ -64,6 +71,9 @@ struct Run
     Result result;
     size_t linesAndPointsSkipped = 0, facesSkipped = 0, nonFiniteValues = 0;
     std::set<std::string> notes;
+    SdfPath looksPath;                       // the Scope that holds the materials
+    std::vector<SdfPath> materialPaths;      // per scene material: its Material prim once written (empty: not yet)
+    std::unordered_set<std::string> materialNames;
 
     Run(const aiScene* s, const Options& o) : scene(s), options(o) {}
 
@@ -125,6 +135,134 @@ bool flatMaterialColour(const aiMaterial* material, GfVec3f& colour, float& opac
     if (material->Get(AI_MATKEY_OPACITY, o) == AI_SUCCESS)
         opacity = std::min(opacity, static_cast<float>(o));
     return found;
+}
+
+// ---- Materials (step U6) ----------------------------------------------------------------------------------------------------------------
+
+struct MaterialContext
+{
+    SdfPath path;
+    UsdShadeOutput st;       // the primvar reader's result, created with the first texture
+    bool hasSt = false;
+};
+
+bool validImage(const Run& run, const TextureRef& t)
+{
+    return t.image >= 0 && static_cast<size_t>(t.image) < run.options.imageAssetPaths.size();
+}
+
+const char* wrapToken(char w)
+{
+    return w == 'c' ? "clamp" : (w == 'm' ? "mirror" : "repeat");
+}
+
+bool isIdentityUv(const TextureRef& t)
+{
+    return std::fabs(t.uvScale[0] - 1.0f) < 1e-6f && std::fabs(t.uvScale[1] - 1.0f) < 1e-6f && std::fabs(t.uvTranslation[0]) < 1e-6f
+        && std::fabs(t.uvTranslation[1]) < 1e-6f && std::fabs(t.uvRotationDegrees) < 1e-6f;
+}
+
+// A UsdUVTexture node for the texture; the output is the channel it feeds (or the rgb triple).
+UsdShadeOutput textureOutput(Run& run, MaterialContext& ctx, const std::string& nodeName, const TextureRef& t)
+{
+    if (!ctx.hasSt)
+    {
+        UsdShadeShader reader = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken("stReader")));
+        reader.CreateIdAttr(VtValue(TfToken("UsdPrimvarReader_float2")));
+        reader.CreateInput(TfToken("varname"), SdfValueTypeNames->String).Set(std::string("st"));
+        ctx.st = reader.CreateOutput(TfToken("result"), SdfValueTypeNames->Float2);
+        ctx.hasSt = true;
+    }
+    UsdShadeOutput st = ctx.st;
+    if (!isIdentityUv(t))
+    {
+        UsdShadeShader transform = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken(nodeName + "_uv")));
+        transform.CreateIdAttr(VtValue(TfToken("UsdTransform2d")));
+        transform.CreateInput(TfToken("in"), SdfValueTypeNames->Float2).ConnectToSource(ctx.st);
+        transform.CreateInput(TfToken("scale"), SdfValueTypeNames->Float2).Set(GfVec2f(t.uvScale[0], t.uvScale[1]));
+        transform.CreateInput(TfToken("rotation"), SdfValueTypeNames->Float).Set(t.uvRotationDegrees);
+        transform.CreateInput(TfToken("translation"), SdfValueTypeNames->Float2).Set(GfVec2f(t.uvTranslation[0], t.uvTranslation[1]));
+        st = transform.CreateOutput(TfToken("result"), SdfValueTypeNames->Float2);
+    }
+
+    UsdShadeShader tex = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken(nodeName)));
+    tex.CreateIdAttr(VtValue(TfToken("UsdUVTexture")));
+    tex.CreateInput(TfToken("file"), SdfValueTypeNames->Asset).Set(SdfAssetPath(run.options.imageAssetPaths[static_cast<size_t>(t.image)]));
+    tex.CreateInput(TfToken("st"), SdfValueTypeNames->Float2).ConnectToSource(st);
+    tex.CreateInput(TfToken("wrapS"), SdfValueTypeNames->Token).Set(TfToken(wrapToken(t.wrapS)));
+    tex.CreateInput(TfToken("wrapT"), SdfValueTypeNames->Token).Set(TfToken(wrapToken(t.wrapT)));
+    tex.CreateInput(TfToken("sourceColorSpace"), SdfValueTypeNames->Token).Set(TfToken(t.srgb ? "sRGB" : "raw"));
+    bool defaultScaleBias = true;
+    for (int i = 0; i < 4; ++i)
+        defaultScaleBias = defaultScaleBias && std::fabs(t.scale[i] - 1.0f) < 1e-6f && std::fabs(t.bias[i]) < 1e-6f;
+    if (!defaultScaleBias)
+    {
+        tex.CreateInput(TfToken("scale"), SdfValueTypeNames->Float4).Set(GfVec4f(t.scale[0], t.scale[1], t.scale[2], t.scale[3]));
+        tex.CreateInput(TfToken("bias"), SdfValueTypeNames->Float4).Set(GfVec4f(t.bias[0], t.bias[1], t.bias[2], t.bias[3]));
+    }
+    if (t.channel)
+        return tex.CreateOutput(TfToken(std::string(1, t.channel)), SdfValueTypeNames->Float);
+    return tex.CreateOutput(TfToken("rgb"), SdfValueTypeNames->Float3);
+}
+
+// The Material prim of scene material `index` (written on first use); an empty path when the material was not described.
+SdfPath materialFor(Run& run, unsigned index)
+{
+    const Options& o = run.options;
+    if (index >= o.materials.size() || index >= o.materialDescribed.size() || !o.materialDescribed[index] || index >= run.materialPaths.size())
+        return SdfPath();
+    if (!run.materialPaths[index].IsEmpty())
+        return run.materialPaths[index];
+    const Material& m = o.materials[index];
+
+    if (run.looksPath.IsEmpty())
+        return SdfPath();
+    UsdGeomScope::Define(run.stage, run.looksPath);
+    MaterialContext ctx;
+    ctx.path = run.looksPath.AppendChild(TfToken(primName(m.name, "Material", run.materialNames)));
+    UsdShadeMaterial material = UsdShadeMaterial::Define(run.stage, ctx.path);
+    UsdShadeShader pbr = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken("PreviewSurface")));
+    pbr.CreateIdAttr(VtValue(TfToken("UsdPreviewSurface")));
+
+    // A colour input: the texture when there is one, else the constant.
+    const auto colourInput = [&](const char* name, const TextureRef& t, const float* c, bool writeConstant) {
+        UsdShadeInput in = pbr.CreateInput(TfToken(name), SdfValueTypeNames->Color3f);
+        if (validImage(run, t))
+            in.ConnectToSource(textureOutput(run, ctx, std::string(name) + "Tex", t));
+        else if (writeConstant)
+            in.Set(GfVec3f(c[0], c[1], c[2]));
+    };
+    // A scalar input: the texture when there is one, else the constant (left out when it equals the UsdPreviewSurface default).
+    const auto scalarInput = [&](const char* name, const TextureRef& t, float value, float usdDefault) {
+        if (validImage(run, t))
+            pbr.CreateInput(TfToken(name), SdfValueTypeNames->Float).ConnectToSource(textureOutput(run, ctx, std::string(name) + "Tex", t));
+        else if (std::fabs(value - usdDefault) > 1e-6f)
+            pbr.CreateInput(TfToken(name), SdfValueTypeNames->Float).Set(value);
+    };
+
+    colourInput("diffuseColor", m.diffuseTexture, m.diffuse, true);
+    scalarInput("opacity", m.opacityTexture, m.opacity, 1.0f);
+    if (m.opacityThreshold > 0.0f)
+        pbr.CreateInput(TfToken("opacityThreshold"), SdfValueTypeNames->Float).Set(m.opacityThreshold);
+    scalarInput("metallic", m.metallicTexture, m.metallic, 0.0f);
+    scalarInput("roughness", m.roughnessTexture, m.roughness, 0.5f);
+    if (validImage(run, m.occlusionTexture))
+        pbr.CreateInput(TfToken("occlusion"), SdfValueTypeNames->Float).ConnectToSource(textureOutput(run, ctx, "occlusionTex", m.occlusionTexture));
+    if (validImage(run, m.normalTexture))
+        pbr.CreateInput(TfToken("normal"), SdfValueTypeNames->Normal3f).ConnectToSource(textureOutput(run, ctx, "normalTex", m.normalTexture));
+    colourInput("emissiveColor", m.emissiveTexture, m.emissive, m.emissive[0] != 0.0f || m.emissive[1] != 0.0f || m.emissive[2] != 0.0f);
+    if (m.clearcoat > 0.0f)
+    {
+        pbr.CreateInput(TfToken("clearcoat"), SdfValueTypeNames->Float).Set(m.clearcoat);
+        pbr.CreateInput(TfToken("clearcoatRoughness"), SdfValueTypeNames->Float).Set(m.clearcoatRoughness);
+    }
+    if (std::fabs(m.ior - 1.5f) > 1e-6f && m.ior > 0.0f)
+        pbr.CreateInput(TfToken("ior"), SdfValueTypeNames->Float).Set(m.ior);
+
+    material.CreateSurfaceOutput().ConnectToSource(pbr.CreateOutput(TfToken("surface"), SdfValueTypeNames->Token));
+    run.materialPaths[index] = ctx.path;
+    ++run.result.materials;
+    return ctx.path;
 }
 
 void writeMesh(Run& run, const aiMesh* mesh, const SdfPath& path)
@@ -243,7 +381,14 @@ void writeMesh(Run& run, const aiMesh* mesh, const SdfPath& path)
                 usdMesh.CreateDisplayOpacityPrimvar(UsdGeomTokens->constant).Set(VtFloatArray(1, opacity));
         }
     }
-    usdMesh.CreateDoubleSidedAttr().Set(false);
+    bool doubleSided = false;
+    const SdfPath materialPath = materialFor(run, mesh->mMaterialIndex);
+    if (!materialPath.IsEmpty())
+    {
+        UsdShadeMaterialBindingAPI::Apply(usdMesh.GetPrim()).Bind(UsdShadeMaterial(run.stage->GetPrimAtPath(materialPath)));
+        doubleSided = run.options.materials[mesh->mMaterialIndex].doubleSided;
+    }
+    usdMesh.CreateDoubleSidedAttr().Set(doubleSided);
     ++run.result.meshes;
 }
 
@@ -303,6 +448,8 @@ Result write(const aiScene* scene, const Options& options)
         std::unordered_set<std::string> top;
         std::string rootName = primName(scene->mRootNode->mName.C_Str(), "Scene", top);
         const SdfPath rootPath = SdfPath::AbsoluteRootPath().AppendChild(TfToken(rootName));
+        run.looksPath = rootPath.AppendChild(TfToken("Looks"));
+        run.materialPaths.assign(scene->mNumMaterials, SdfPath());
         writeNode(run, scene->mRootNode, rootPath, options.worldTransform);
         run.stage->SetDefaultPrim(run.stage->GetPrimAtPath(rootPath));
         if (run.result.meshes == 0)
@@ -313,6 +460,11 @@ Result write(const aiScene* scene, const Options& options)
         if (!run.stage->GetRootLayer()->Save())
         {
             run.result.message = "OpenUSD could not save the file";
+            return run.result;
+        }
+        if (!options.usdzPath.empty() && !UsdUtilsCreateNewUsdzPackage(SdfAssetPath(options.path), options.usdzPath))
+        {
+            run.result.message = "OpenUSD could not create the .usdz package (is the folder writable and the file not in use?)";
             return run.result;
         }
     }
