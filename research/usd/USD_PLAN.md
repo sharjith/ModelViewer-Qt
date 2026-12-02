@@ -46,6 +46,8 @@ Design **[Obs]** from F13 and F14: the viewer already skins from `aiMesh` bones 
 | U7e | Seahorse's `Animation` variant set (Idle1/Idle2): both `SkelAnimation`s become clips of the panel, not variants. Time-sampled transforms and visibility on plain prims (none in the samples, but Kitchen-like files may carry them): node channels. | F3, F10 | `Importer.cpp` | seahorse shows two clips; a synthetic file with an animated Xform |
 | U7f | Export of animation: `UsdSkelAnimation` written from `GltfAnimationData` (after the import is confirmed). | UsdSkel schema pages, `schema.usda` of usdSkel (O6) | `src/Export/Usd*.cpp` | round trip of the drummer |
 
+**Status 2 December 2026:** U7b is done and committed (`6b32758`; viewer confirmed, bind-pose property verified to 3e-6 by `tools/usd/import_check`). U7c is written (clips per skeleton animation, loader hook), checked outside the viewer against OpenUSD's own skinned points at several frames (exact for drummer, robot, biplane, chameleon; about 0.5 percent off for hummingbird and seahorse because of the 4-influence cut, U7d), and awaits the owner's build (`out/usd/U7C_RUNSHEET.md`).
+
 Sizes: U7b medium, U7c medium, U7d large (shared shaders), U7e small, U7f medium.
 
 ### V2. General variant sets (geometry, placement, visibility)

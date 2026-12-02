@@ -11,10 +11,23 @@
 
 #include <assimp/scene.h>
 
+#include <pxr/pxr.h>
+#include <pxr/usd/usd/primRange.h>
+#include <pxr/usd/usd/stage.h>
+#include <pxr/usd/usdGeom/mesh.h>
+#include <pxr/usd/usdGeom/xformable.h>
+#include <pxr/usd/usdSkel/animQuery.h>
+#include <pxr/usd/usdSkel/binding.h>
+#include <pxr/usd/usdSkel/cache.h>
+#include <pxr/usd/usdSkel/root.h>
+#include <pxr/usd/usdSkel/skeletonQuery.h>
+#include <pxr/usd/usdSkel/skinningQuery.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -46,6 +59,200 @@ void collect(const aiNode* node, const aiMatrix4x4& parent, std::map<std::string
 aiVector3D transformPoint(const aiMatrix4x4& m, const aiVector3D& p)
 {
     return m * p;
+}
+} // namespace
+
+
+// ---- Animation check (step U7c) ------------------------------------------------------------------------------------------------------------
+// For some frames of each clip: the viewer's skinning (joint nodes at the keyed local transforms, jointWorld * offsetMatrix * position, weights)
+// against OpenUSD's own skinned points (UsdSkelSkinningQuery::ComputeSkinnedPoints on the skinning transforms the library computes), moved to
+// world space by the skeleton's local-to-world transform.
+
+namespace
+{
+struct Pose
+{
+    aiVector3D t, s;
+    aiQuaternion r;
+};
+
+aiMatrix4x4 composePose(const Pose& p)
+{
+    return aiMatrix4x4(p.s, p.r, p.t);
+}
+
+void worldsOf(const aiNode* node, const aiMatrix4x4& parent, const std::map<std::string, Pose>& poses, std::map<std::string, aiMatrix4x4>& out)
+{
+    const auto pose = poses.find(node->mName.C_Str());
+    const aiMatrix4x4 local = pose != poses.end() ? composePose(pose->second) : node->mTransformation;
+    const aiMatrix4x4 world = parent * local;
+    out[node->mName.C_Str()] = world;
+    for (unsigned i = 0; i < node->mNumChildren; ++i)
+        worldsOf(node->mChildren[i], world, poses, out);
+}
+
+aiMatrix4x4 toAi(const PXR_NS::GfMatrix4d& m)
+{
+    aiMatrix4x4 r;
+    for (int row = 0; row < 4; ++row)
+        for (int col = 0; col < 4; ++col)
+            r[row][col] = static_cast<ai_real>(m[col][row]);
+    return r;
+}
+
+struct Key3
+{
+    size_t x, y, z;
+    bool operator<(const Key3& o) const { return x != o.x ? x < o.x : y != o.y ? y < o.y : z < o.z; }
+};
+
+Key3 keyOfPoint(const aiVector3D& p)
+{
+    union { float f; size_t u; } a{}, b{}, c{};
+    a.f = p.x;
+    b.f = p.y;
+    c.f = p.z;
+    return { a.u, b.u, c.u };
+}
+
+// Returns the number of frame checks that failed (0 is a pass).
+size_t checkAnimation(const std::string& path, const aiScene* scene, const std::map<unsigned, std::vector<aiMatrix4x4>>& meshWorlds,
+                      const aiNode* root)
+{
+    using namespace PXR_NS;
+    size_t failures = 0;
+    if (scene->mNumAnimations == 0)
+        return 0;
+    UsdStageRefPtr stage = UsdStage::Open(path, UsdStage::LoadAll);
+    if (!stage)
+        return 1;
+    UsdSkelCache cache;
+    for (const UsdPrim& prim : stage->Traverse())
+    {
+        if (!prim.IsA<UsdSkelRoot>())
+            continue;
+        const UsdSkelRoot skelRoot(prim);
+        const auto predicate = UsdTraverseInstanceProxies(UsdPrimDefaultPredicate);
+        std::vector<UsdSkelBinding> bindings;
+        cache.Populate(skelRoot, predicate);
+        cache.ComputeSkelBindings(skelRoot, &bindings, predicate);
+        for (const UsdSkelBinding& binding : bindings)
+        {
+            const UsdSkelSkeletonQuery skelQuery = cache.GetSkelQuery(binding.GetSkeleton());
+            const UsdSkelAnimQuery anim = skelQuery.GetAnimQuery();
+            if (!anim)
+                continue;
+            std::vector<double> times;
+            if (!anim.GetJointTransformTimeSamples(&times) || times.size() < 2)
+                continue;
+            // the clip of this skeleton: the one that animates the joints this skeleton's meshes are bound to (two skeletons may have
+            // animations of the same name, and even the same joint names, told apart by the unique node names)
+            std::set<std::string> boneNames;
+            for (const UsdSkelSkinningQuery& target : binding.GetSkinningTargets())
+                for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+                    if (scene->mMeshes[m]->HasBones() && std::string(scene->mMeshes[m]->mName.C_Str()).rfind(target.GetPrim().GetName().GetString(), 0) == 0)
+                        for (unsigned bn = 0; bn < scene->mMeshes[m]->mNumBones; ++bn)
+                            boneNames.insert(scene->mMeshes[m]->mBones[bn]->mName.C_Str());
+            const aiAnimation* clip = nullptr;
+            for (unsigned a = 0; a < scene->mNumAnimations && !clip; ++a)
+                for (unsigned c = 0; c < scene->mAnimations[a]->mNumChannels && !clip; ++c)
+                    if (std::string(scene->mAnimations[a]->mName.C_Str()) == anim.GetPrim().GetName().GetString()
+                        && boneNames.count(scene->mAnimations[a]->mChannels[c]->mNodeName.C_Str()))
+                        clip = scene->mAnimations[a];
+            if (!clip)
+            {
+                std::printf("  no clip named '%s'\n", anim.GetPrim().GetName().GetString().c_str());
+                ++failures;
+                continue;
+            }
+            std::printf("clip '%s': %u channels, %.6g ticks at %.6g per second (%zu samples)\n", clip->mName.C_Str(), clip->mNumChannels, clip->mDuration,
+                        clip->mTicksPerSecond, times.size());
+            const GfMatrix4d skelToWorld = UsdGeomXformable(binding.GetSkeleton().GetPrim()).ComputeLocalToWorldTransform(UsdTimeCode::EarliestTime());
+            const aiMatrix4x4 skelWorldAi = toAi(skelToWorld);
+            (void)skelWorldAi;
+            const VtTokenArray skeletonJoints = skelQuery.GetJointOrder();
+            for (const size_t frame : { size_t(0), times.size() / 3, times.size() / 2, times.size() - 1 })
+            {
+                // the viewer's side: joint poses from the keys of this frame
+                std::map<std::string, Pose> poses;
+                for (unsigned c = 0; c < clip->mNumChannels; ++c)
+                {
+                    const aiNodeAnim* ch = clip->mChannels[c];
+                    if (frame >= ch->mNumPositionKeys)
+                        continue;
+                    poses[ch->mNodeName.C_Str()] = { ch->mPositionKeys[frame].mValue, ch->mScalingKeys[frame].mValue, ch->mRotationKeys[frame].mValue };
+                }
+                std::map<std::string, aiMatrix4x4> worlds;
+                worldsOf(root, aiMatrix4x4(), poses, worlds);
+
+                // the library's side
+                VtArray<GfMatrix4d> skinningXforms;
+                if (!skelQuery.ComputeSkinningTransforms(&skinningXforms, UsdTimeCode(times[frame])))
+                    continue;
+                double frameWorst = 0.0, frameScale = 1e-6;
+                size_t frameMeshes = 0, frameVertices = 0;
+                for (const UsdSkelSkinningQuery& target : binding.GetSkinningTargets())
+                {
+                    const UsdGeomMesh usdMesh(target.GetPrim());
+                    VtVec3fArray points, skinned;
+                    usdMesh.GetPointsAttr().Get(&points, UsdTimeCode::EarliestTime());
+                    skinned = points;
+                    if (!target.ComputeSkinnedPoints(skinningXforms, &skinned, UsdTimeCode::EarliestTime()))
+                        continue;
+                    const GfMatrix4d skelLocalToWorld = UsdGeomXformable(binding.GetSkeleton().GetPrim()).ComputeLocalToWorldTransform(UsdTimeCode(times[frame]));
+                    std::map<Key3, size_t> byPosition;
+                    for (size_t i = 0; i < points.size(); ++i)
+                        byPosition.emplace(keyOfPoint(aiVector3D(points[i][0], points[i][1], points[i][2])), i);
+                    // find the imported meshes of this prim: same name
+                    for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+                    {
+                        const aiMesh* mesh = scene->mMeshes[m];
+                        if (!mesh->HasBones() || std::string(mesh->mName.C_Str()).rfind(usdMesh.GetPrim().GetName().GetString(), 0) != 0)
+                            continue;
+                        std::vector<aiMatrix4x4> jointMatrix(mesh->mNumBones);
+                        for (unsigned b = 0; b < mesh->mNumBones; ++b)
+                        {
+                            const auto w = worlds.find(mesh->mBones[b]->mName.C_Str());
+                            jointMatrix[b] = (w != worlds.end() ? w->second : aiMatrix4x4()) * mesh->mBones[b]->mOffsetMatrix;
+                        }
+                        std::vector<aiMatrix4x4> sum(mesh->mNumVertices, aiMatrix4x4(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+                        for (unsigned b = 0; b < mesh->mNumBones; ++b)
+                            for (unsigned w = 0; w < mesh->mBones[b]->mNumWeights; ++w)
+                            {
+                                const aiVertexWeight& vw = mesh->mBones[b]->mWeights[w];
+                                for (int r = 0; r < 4; ++r)
+                                    for (int cc = 0; cc < 4; ++cc)
+                                        sum[vw.mVertexId][r][cc] += vw.mWeight * jointMatrix[b][r][cc];
+                            }
+                        double worst = 0.0, scale = 1e-6;
+                        size_t compared = 0, cut = 0;
+                        for (unsigned v = 0; v < mesh->mNumVertices; ++v)
+                        {
+                            const auto found = byPosition.find(keyOfPoint(mesh->mVertices[v]));
+                            if (found == byPosition.end())
+                                continue;
+                            const GfVec3d ref = skelLocalToWorld.Transform(GfVec3d(skinned[found->second]));
+                            const aiVector3D ours = sum[v] * mesh->mVertices[v];
+                            worst = std::max(worst, static_cast<double>((aiVector3D(ref[0], ref[1], ref[2]) - ours).Length()));
+                            scale = std::max(scale, static_cast<double>(ours.Length()));
+                            ++compared;
+                        }
+                        (void)cut;
+                        frameWorst = std::max(frameWorst, worst);
+                        frameScale = std::max(frameScale, scale);
+                        frameVertices += compared;
+                        ++frameMeshes;
+                    }
+                }
+                const bool ok = frameMeshes > 0 && frameWorst <= 2e-3 * std::max(1.0, frameScale);
+                std::printf("  frame %zu: %zu meshes, %zu vertices, worst distance %.5g (largest coordinate %.5g) %s\n", frame, frameMeshes, frameVertices, frameWorst,
+                            frameScale, ok ? "ok" : "DIFFERS");
+                if (!ok)
+                    ++failures;
+            }
+        }
+    }
+    return failures;
 }
 } // namespace
 
@@ -149,5 +356,9 @@ int main(int argc, char** argv)
                 missingNodes, zeroWeight);
     std::printf("bind-pose check: %zu vertices, worst distance %.6g (largest coordinate %.6g), %zu beyond 1e-3 relative\n", checkedVertices, worstError, worstScale,
                 badVertices);
-    return badVertices == 0 && missingNodes == 0 ? 0 : 4;
+    std::printf("animations: %u\n", scene->mNumAnimations);
+    const size_t animationFailures = checkAnimation(argv[1], scene, meshWorlds, scene->mRootNode);
+    if (animationFailures)
+        std::printf("animation check: %zu frame checks differ from OpenUSD\n", animationFailures);
+    return badVertices == 0 && missingNodes == 0 && animationFailures == 0 ? 0 : 4;
 }

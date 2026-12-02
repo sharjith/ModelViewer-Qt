@@ -2131,6 +2131,10 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 	{
 		_animationData = GltfAnimationData();
 		_cameraData    = GltfCameraData();
+		// USD skeleton animations arrive as aiAnimation node channels (one per joint, keyed by the unique joint node names); the
+		// generic part of parseSceneAnimations turns them into clips and returns before its glTF-JSON part.
+		if (_usd.scene && _usd.scene.get() == _scene && _scene->mNumAnimations > 0)
+			parseSceneAnimations();
 	}
 
 	_sceneStats = collectSceneMeshInfo(_scene);
@@ -4316,6 +4320,16 @@ void AssImpModelLoader::parseSceneAnimations()
 		}
 
 		_animationData.clips.append(clip);
+	}
+
+	// Only glTF carries the JSON part below (node bindings, visibility, lights, pointers); other formats stop at the aiAnimation clips.
+	const QString lowerPath = QString::fromStdString(_path).toLower();
+	if (!lowerPath.endsWith(QLatin1String(".gltf")) && !lowerPath.endsWith(QLatin1String(".glb")))
+	{
+		_animationData.hasNodeAnimations = false;
+		for (const GltfAnimationClip& clip : std::as_const(_animationData.clips))
+			_animationData.hasNodeAnimations |= clip.hasNodeTransforms;
+		return;
 	}
 
 	QJsonDocument doc;
