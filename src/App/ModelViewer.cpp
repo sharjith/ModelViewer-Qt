@@ -1463,6 +1463,32 @@ void ModelViewer::applyVariantInSet(const QString& sourceFile, int setIndex, int
 			for (const QUuid& uuid : meshesOf(data.shownMeshes.value(variantIndex)))
 				visible.insert(uuid);
 		}
+		// Two sets may control the same mesh. The meshes this change touches take the effect of the active variants of all sets, the later
+		// set winning, whichever set was clicked last.
+		if (severalSets)
+		{
+			QSet<QUuid> touched;
+			for (const int v : { previous, variantIndex })
+				if (v >= 0)
+				{
+					for (const QUuid& uuid : meshesOf(data.hiddenMeshes.value(v)))
+						touched.insert(uuid);
+					for (const QUuid& uuid : meshesOf(data.shownMeshes.value(v)))
+						touched.insert(uuid);
+				}
+			for (int set = 0; set < data.sets.size(); ++set)
+			{
+				const int chosen = set == setIndex ? variantIndex : _sceneGraph->activeVariantInSet(sourceFile, set);
+				if (chosen < 0)
+					continue;
+				for (const QUuid& uuid : meshesOf(data.hiddenMeshes.value(chosen)))
+					if (touched.contains(uuid))
+						visible.remove(uuid);
+				for (const QUuid& uuid : meshesOf(data.shownMeshes.value(chosen)))
+					if (touched.contains(uuid))
+						visible.insert(uuid);
+			}
+		}
 		if (visible != before)
 			setVisibilityWithoutUndo(visible);
 	}
