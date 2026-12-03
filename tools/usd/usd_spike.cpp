@@ -832,6 +832,42 @@ int main(int argc, char** argv)
         std::cout << "material not found\n";
         return 5;
     }
+    if (argc == 4 && std::string(argv[1]) == "colors")
+    {
+        // colors <file> <prim path>: per variant set of the prim and per variant, the display colour and opacity of every mesh below it
+        const UsdStageRefPtr stage = UsdStage::Open(argv[2], UsdStage::LoadAll);
+        if (!stage)
+            return 1;
+        const SdfPath path(argv[3]);
+        for (const std::string& setName : stage->GetPrimAtPath(path).GetVariantSets().GetNames())
+        {
+            UsdVariantSet set = stage->GetPrimAtPath(path).GetVariantSets().GetVariantSet(setName);
+            const std::string original = set.GetVariantSelection();
+            for (const std::string& name : set.GetVariantNames())
+            {
+                set.SetVariantSelection(name);
+                std::cout << setName << " = " << name << (name == original ? " (selected)" : "") << '\n';
+                for (const UsdPrim& prim : UsdPrimRange(stage->GetPrimAtPath(path)))
+                {
+                    if (!prim.IsA<UsdGeomMesh>())
+                        continue;
+                    const UsdGeomPrimvarsAPI primvars(prim);
+                    for (const char* pv : { "displayColor", "displayOpacity" })
+                    {
+                        const UsdGeomPrimvar primvar = primvars.FindPrimvarWithInheritance(TfToken(pv));
+                        VtValue value;
+                        std::cout << "  " << prim.GetPath() << " " << pv << ": ";
+                        if (primvar && primvar.ComputeFlattened(&value))
+                            std::cout << TfStringify(value).substr(0, 80) << " [" << primvar.GetInterpolation().GetString() << "]" << '\n';
+                        else
+                            std::cout << "none" << '\n';
+                    }
+                }
+            }
+            set.SetVariantSelection(original);
+        }
+        return 0;
+    }
     if (argc == 3 && std::string(argv[1]) == "usda")
     {
         const UsdStageRefPtr stage = UsdStage::Open(argv[2], UsdStage::LoadAll);

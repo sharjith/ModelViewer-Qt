@@ -141,7 +141,9 @@ void MaterialVariantsPanel::refresh()
                 setItem->setFlags(setItem->flags() & ~Qt::ItemIsSelectable);
                 fileItem->addChild(setItem);
                 const int activeInSet = _sceneGraph->activeVariantInSet(sourceFile, s);
-                QTreeWidgetItem* def = makeVariantItem(tr("Default"), -1, activeInSet == -1);
+                // Not "Default": USD files often have a variant of that name, which would show up twice.
+                QTreeWidgetItem* def = makeVariantItem(tr("As Authored"), -1, activeInSet == -1);
+                def->setToolTip(0, tr("Back to the variant this set has when the file is opened"));
                 def->setData(0, SetIndexRole, s);
                 setItem->addChild(def);
                 const QString prefix = set.label + QStringLiteral(": ");

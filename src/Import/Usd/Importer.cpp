@@ -1294,6 +1294,38 @@ std::vector<std::string> jointNodeNamesOf(Context& ctx, const UsdPrim& skeletonP
     return names;
 }
 
+// The material the display colour stands in with when no material is bound: the constant colour (the default grey without any). -1 when the
+// colour is not constant: it is then the mesh's vertex colours, which a variant cannot change.
+int constantColourMaterial(const UsdGeomMesh& mesh, Context& ctx)
+{
+    const UsdGeomPrimvarsAPI primvars(mesh.GetPrim());
+    float r = 0.7f, g = 0.7f, b = 0.7f, a = 1.0f;
+    const UsdGeomPrimvar colour = primvars.FindPrimvarWithInheritance(TfToken("displayColor"));
+    if (colour && colour.HasValue())
+    {
+        if (colour.GetInterpolation() != UsdGeomTokens->constant)
+            return -1;
+        VtValue value;
+        if (colour.ComputeFlattened(&value, ctx.time) && value.IsHolding<VtVec3fArray>() && !value.UncheckedGet<VtVec3fArray>().empty())
+        {
+            const GfVec3f c = value.UncheckedGet<VtVec3fArray>()[0];
+            r = c[0];
+            g = c[1];
+            b = c[2];
+        }
+    }
+    const UsdGeomPrimvar opacity = primvars.FindPrimvarWithInheritance(TfToken("displayOpacity"));
+    if (opacity && opacity.HasValue())
+    {
+        if (opacity.GetInterpolation() != UsdGeomTokens->constant)
+            return -1;
+        VtValue value;
+        if (opacity.ComputeFlattened(&value, ctx.time) && value.IsHolding<VtFloatArray>() && !value.UncheckedGet<VtFloatArray>().empty())
+            a = value.UncheckedGet<VtFloatArray>()[0];
+    }
+    return static_cast<int>(ctx.colourMaterial(r, g, b, a));
+}
+
 // The influences of one skinned prim, per point (the 4 largest) and per joint of the primitive's own joint order.
 struct SkinPoints
 {
@@ -2516,6 +2548,9 @@ std::uint64_t hashAttributes(const UsdPrim& prim, bool allValues, UsdTimeCode ti
     for (const UsdAttribute& attribute : prim.GetAuthoredAttributes())
     {
         const std::string name = attribute.GetName().GetString();
+        // The display colour and opacity are compared on their own (PrimSignature::colour): a variant that only recolours is a material variant.
+        if (name.rfind("primvars:displayColor", 0) == 0 || name.rfind("primvars:displayOpacity", 0) == 0)
+            continue;
         hash = fnvText(name, hash);
         SdfPathVector connections;
         attribute.GetConnections(&connections);
@@ -2538,6 +2573,7 @@ struct PrimSignature
     std::uint64_t other = 0;           // all other attributes (a mesh: only names, transform ops and visibility) and relationships except material bindings
     std::string material;              // the bound material's path
     std::uint64_t materialContent = 0; // every authored value below the bound material
+    std::uint64_t colour = 0;          // a mesh: its display colour and opacity (inherited ones included), as the stand-in material takes them
 };
 
 using SignatureMap = std::map<std::string, PrimSignature>;
@@ -2564,6 +2600,19 @@ SignatureMap signaturesBelow(const UsdPrim& root, Context& ctx)
             sig.geometry = fnv(indices.data(), indices.size() * sizeof(int), hash);
         }
         sig.other = hashAttributes(prim, !isMesh, ctx.time);
+        if (isMesh)
+        {
+            const UsdGeomPrimvarsAPI primvars(prim);
+            std::uint64_t hash = 1469598103934665603ull;
+            for (const char* name : { "displayColor", "displayOpacity" })
+            {
+                const UsdGeomPrimvar primvar = primvars.FindPrimvarWithInheritance(TfToken(name));
+                VtValue value;
+                if (primvar && primvar.ComputeFlattened(&value, ctx.time))
+                    hash = fnvText(TfStringify(value) + std::string(primvar.GetInterpolation().GetString()), hash);
+            }
+            sig.colour = hash;
+        }
         for (const UsdRelationship& relationship : prim.GetAuthoredRelationships())
         {
             if (relationship.GetName().GetString().rfind("material:binding", 0) == 0)
@@ -2614,6 +2663,8 @@ bool onlyBindingsDiffer(const SignatureMap& base, const SignatureMap& variant, b
             anyBinding = true;
         else if (a.materialContent != b.materialContent)
             return false;
+        else if (a.material.empty() && a.colour != b.colour)
+            anyBinding = true; // no material bound: the display colour stands in as one, and the variant changes it
     }
     return true;
 }
@@ -2967,7 +3018,9 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx, aiNode* 
                             {
                                 if (state.perFace[f] != group.first)
                                     continue;
-                                const int m = (!faceMaterial.empty() && faceMaterial[f] >= 0) ? faceMaterial[f] : bound;
+                                int m = (!faceMaterial.empty() && faceMaterial[f] >= 0) ? faceMaterial[f] : bound;
+                                if (m < 0)
+                                    m = constantColourMaterial(current, ctx); // no material: the display colour stands in
                                 if (chosen == -2)
                                     chosen = m;
                                 else if (chosen != m)

@@ -368,6 +368,27 @@ int main(int argc, char** argv)
     collect(scene->mRootNode, aiMatrix4x4(), byName, meshWorlds, nodes, jointNodes);
     std::printf("scene: %u meshes, %zu nodes (%zu joint nodes)\n", scene->mNumMeshes, nodes, jointNodes);
 
+    // Material variants: for a few meshes, which variant uses which diffuse colour.
+    {
+        size_t shown = 0;
+        for (const auto& mesh : result.variantMaterialsByMesh)
+        {
+            if (shown++ >= 4)
+                break;
+            std::printf("material variants of mesh %u:", mesh.first);
+            for (const auto& material : mesh.second)
+            {
+                aiColor4D colour(0, 0, 0, 1);
+                aiGetMaterialColor(scene->mMaterials[material.first], AI_MATKEY_COLOR_DIFFUSE, &colour);
+                std::printf(" [material %u rgb %.2f %.2f %.2f: variants", material.first, colour.r, colour.g, colour.b);
+                for (const int v : material.second)
+                    std::printf(" %d", v);
+                std::printf("]");
+            }
+            std::printf("\n");
+        }
+    }
+
     // Variants that replace parts: where the hidden and the shown meshes sit in the world (they should be about the same place).
     if (!result.variantShownMeshes.empty())
     {
