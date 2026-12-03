@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -30,7 +31,7 @@ public:
 	void processAssimpTextureMaps(aiMaterial* material, std::vector<Material::Texture>& textures, Material& mat, const aiScene* scene = nullptr);
 	void setTextureTransforms(const std::vector<Material::Texture>& textures, Material& mat);
 	void addExtensionMaps(Material& mat, std::vector<Material::Texture>& textures);
-	void clearLoadedTextures() { _loadedTextures.clear(); }
+	void clearLoadedTextures() { _loadedTextures.clear(); _embeddedPathByData.clear(); }
 
 	// GLB cache accessors used by AssImpModelLoader free functions that need
 	// per-instance cache data without direct access to private members.
@@ -196,6 +197,9 @@ private:
 
 
 private:
+	// The "embedded://" path of an embedded image, by its data pointer and size: the SHA-256 of the bytes is taken once per image, not once per mesh
+	// and map that uses it (cleared with _loadedTextures at the start of each load).
+	std::map<std::pair<const void*, uint64_t>, std::string> _embeddedPathByData;
 	std::vector<Material::Texture> _loadedTextures;	// Stores all the textures loaded so far, optimization to make sure textures aren't loaded more than once.
 	std::string _folderPath; // Directory where textures are located
 

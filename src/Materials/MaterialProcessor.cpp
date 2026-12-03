@@ -20,6 +20,7 @@
 #include <thread>
 #include <algorithm>
 #include "Logger.h"
+#include "EmbeddedImageBytes.h"
 #include <assimp/GltfMaterial.h>
 
 using namespace std;
@@ -4326,8 +4327,17 @@ std::vector<Material::Texture> MaterialProcessor::loadMaterialTextures(
 	if(embedded){
 		const uint64_t bytes=embedded->mHeight?uint64_t(embedded->mWidth)*embedded->mHeight*sizeof(aiTexel):embedded->mWidth;
 		if(!embedded->pcData||bytes==0||bytes>64u*1024u*1024u)return textures;
-		const auto hash=QCryptographicHash::hash(QByteArray::fromRawData(reinterpret_cast<const char*>(embedded->pcData),int(bytes)),QCryptographicHash::Sha256).toHex();
-		textureFilePath="embedded://"+std::to_string(embedded->mWidth)+"x"+std::to_string(embedded->mHeight)+"/"+hash.toStdString();
+		const std::pair<const void*, uint64_t> dataKey(embedded->pcData,bytes);
+		const auto knownPath=_embeddedPathByData.find(dataKey);
+		if(knownPath!=_embeddedPathByData.end())textureFilePath=knownPath->second;
+		else
+		{
+			const auto hash=QCryptographicHash::hash(QByteArray::fromRawData(reinterpret_cast<const char*>(embedded->pcData),int(bytes)),QCryptographicHash::Sha256).toHex();
+			textureFilePath="embedded://"+std::to_string(embedded->mWidth)+"x"+std::to_string(embedded->mHeight)+"/"+hash.toStdString();
+			_embeddedPathByData.emplace(dataKey,textureFilePath);
+		}
+		// keep the original PNG / JPEG bytes for the exporters (they write them unchanged instead of encoding the pixels again)
+		if(embedded->mHeight==0)EmbeddedImageBytes::add(QString::fromStdString(textureFilePath),reinterpret_cast<const char*>(embedded->pcData),qint64(embedded->mWidth));
 	}
 	std::replace(textureFilePath.begin(), textureFilePath.end(), '\\', '/');
 

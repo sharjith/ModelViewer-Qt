@@ -3,6 +3,7 @@
 #include "ExportSession.h"
 
 #include <QBuffer>
+#include "EmbeddedImageBytes.h"
 #include <QFile>
 #include <QFileInfo>
 
@@ -96,6 +97,22 @@ int GltfTextureStore::imageForImage(const QString& key, const QImage& image, con
     return index;
 }
 
+// An embedded image whose original PNG / JPEG bytes were kept at import: written as it is.
+int GltfTextureStore::imageForBytes(const QString& key, const QByteArray& bytes, bool jpeg, const QString& nameHint)
+{
+    const auto known = _imageByKey.constFind(key);
+    if (known != _imageByKey.constEnd())
+        return known.value();
+    Image out;
+    out.bytes = bytes;
+    out.mimeType = jpeg ? QStringLiteral("image/jpeg") : QStringLiteral("image/png");
+    out.fileName = (nameHint.isEmpty() ? QStringLiteral("image") : nameHint) + (jpeg ? QStringLiteral(".jpg") : QStringLiteral(".png"));
+    _images.push_back(out);
+    const int index = static_cast<int>(_images.size()) - 1;
+    _imageByKey.insert(key, index);
+    return index;
+}
+
 int GltfTextureStore::samplerFor(const Material::Texture& texture)
 {
     const unsigned int wrapS = wrapMode(texture.wrapS);
@@ -151,9 +168,12 @@ int GltfTextureStore::textureFor(const Material::Texture& texture)
         return -1;
 
     int image = -1;
+    EmbeddedImageBytes::Entry embeddedBytes;
     const QString path = QString::fromStdString(texture.path);
     if (!path.isEmpty() && QFileInfo(path).isFile())
         image = imageForFile(path);
+    else if (EmbeddedImageBytes::find(path, &embeddedBytes))
+        image = imageForBytes(QStringLiteral("embedded:") + path, embeddedBytes.bytes, embeddedBytes.jpeg, path.section(QLatin1Char('/'), -1).left(12));
     else if (!texture.imageData.isNull())
         image = imageForImage(QStringLiteral("data:") + path + QStringLiteral("#%1").arg(texture.id), texture.imageData,
                               QFileInfo(path).completeBaseName());

@@ -46,6 +46,7 @@ public:
 private:
     int imageForFile(const QString& path);
     int imageForImage(const QString& key, const QImage& image, const QString& nameHint);
+    int imageForBytes(const QString& key, const QByteArray& bytes, bool jpeg, const QString& nameHint);
     int samplerFor(const Material::Texture& texture);
     int textureForImage(int image, const Material::Texture& sampling);
 
