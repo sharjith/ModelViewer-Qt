@@ -522,11 +522,7 @@ void MaterialPropertiesPanel::bindMaterial(Material* material)
 	// Reflect current textures -> button icons
 	for (auto it = _textureSlots.begin(); it != _textureSlots.end(); ++it)
 	{
-		const QString path = textureMapPath(it.key());
-		if (path.isEmpty())
-			applyButtonEmptyIcon(it.value());
-		else
-			applyButtonImageIcon(it.value(), path);
+		applySlotThumbnail(it.value());
 	}
 
 	// Load all scalar property values from material (includes factors, colors, scales, etc.)
@@ -1146,6 +1142,31 @@ void MaterialPropertiesPanel::applyButtonEmptyIcon(MapSlot& m)
 	updateTextureMetadata(m.type);
 }
 
+void MaterialPropertiesPanel::applySlotThumbnail(MapSlot& m)
+{
+	if (!m.button || !_material) return;
+	const Material::Texture& texture = _material->texture(m.type);
+	const QString path = QString::fromStdString(texture.path);
+	if (!path.isEmpty() && QFileInfo::exists(path))
+	{
+		applyButtonImageIcon(m, path);
+		return;
+	}
+	if (!texture.imageData.isNull())
+	{
+		const QImage image = texture.imageData.scaledToWidth(90, Qt::SmoothTransformation);
+		m.button->setIcon(QIcon(QPixmap::fromImage(image)));
+		m.button->setIconSize(QSize(90, 90));
+		m.button->setToolTip(path.isEmpty() ? tr("Embedded image") : path);
+		updateTextureMetadata(m.type);
+		return;
+	}
+	if (path.isEmpty())
+		applyButtonEmptyIcon(m);
+	else
+		applyButtonImageIcon(m, path);
+}
+
 void MaterialPropertiesPanel::applyButtonImageIcon(MapSlot& m, const QString& file)
 {
 	if (!m.button) return;
@@ -1413,11 +1434,7 @@ void MaterialPropertiesPanel::updateTexturePreview(Material::TextureType type)
 	if (!slot.button)
 		return;
 
-	const QString path = textureMapPath(type);
-	if (path.isEmpty())
-		applyButtonEmptyIcon(slot);
-	else
-		applyButtonImageIcon(slot, path);
+	applySlotThumbnail(slot);
 }
 
 void MaterialPropertiesPanel::updateTextureMetadata(Material::TextureType type)

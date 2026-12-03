@@ -224,6 +224,8 @@ private:
 	void connectTextureSignals();
 	void applyButtonEmptyIcon(MapSlot& m);
 	void applyButtonImageIcon(MapSlot& m, const QString& file);
+	// The slot's thumbnail from the bound material: its image file, else the image held in memory (textures embedded in a USD or GLB file have no file).
+	void applySlotThumbnail(MapSlot& m);
 	QIcon makeIconFromFile(const QString& file, int edge = 90) const;
 	static QIcon makeCheckerIcon(int w = 90, int h = 90, int cell = 8);
 
