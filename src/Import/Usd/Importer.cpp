@@ -2741,15 +2741,36 @@ void addHidden(aiNode* node, Context& ctx)
 }
 
 // Builds the subtree of `prim` as the stage composes it now (a variant is chosen) and hangs it below the node of the nearest ancestor that has
-// one. The nodes start hidden; the meshes made are returned (indices of the scene's meshes). Skinned parts are not built here.
+// one. The nodes start hidden; the meshes made are returned (indices of the scene's meshes). A skinned mesh is built against the skeleton the
+// scene already has (its joint nodes carry the same names); a part that brings a skeleton of its own is not built here.
 std::vector<unsigned> extractVariantSubtree(const UsdPrim& prim, const SdfPath& holderPath, aiNode* root, Context& ctx)
 {
     for (const UsdPrim& below : UsdPrimRange(prim))
-    {
-        const std::string type = below.GetTypeName().GetString();
-        if (type == "SkelRoot" || type == "Skeleton" || ctx.skinTargets.count(below.GetPath()))
+        if (below.GetTypeName().GetString() == "Skeleton")
         {
             ++ctx.subsetSkinnedSkipped;
+            return {};
+        }
+    // The skinning queries made for the file's own selection belong to the stage as it was composed then; take them again for the variant that
+    // is chosen now (the nearest SkelRoot at or above the part says which meshes follow which skeleton).
+    UsdPrim skelRoot = prim;
+    while (skelRoot && !skelRoot.IsPseudoRoot() && skelRoot.GetTypeName() != TfToken("SkelRoot"))
+        skelRoot = skelRoot.GetParent();
+    if (skelRoot && !skelRoot.IsPseudoRoot())
+    {
+        ctx.skelCache.Clear();
+        for (auto it = ctx.skinTargets.begin(); it != ctx.skinTargets.end();)
+            it = it->first.HasPrefix(skelRoot.GetPath()) ? ctx.skinTargets.erase(it) : std::next(it);
+        registerSkelRoot(skelRoot, ctx);
+    }
+    for (const UsdPrim& below : UsdPrimRange(prim))
+    {
+        const auto target = ctx.skinTargets.find(below.GetPath());
+        if (target == ctx.skinTargets.end())
+            continue;
+        if (!ctx.boundSkeletons.count(target->second.skeleton) || !ctx.nodeByPath.count(target->second.skeleton))
+        {
+            ++ctx.subsetSkinnedSkipped; // its skeleton is not one the scene has joint nodes for
             return {};
         }
     }
@@ -3229,7 +3250,7 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         if (ctx.variantMeshesExtracted)
             w.push_back("USD variants: " + std::to_string(ctx.variantMeshesExtracted) + " meshes that exist only in a variant, replace a mesh of the file's own selection or put it somewhere else, were built from the variants; they stay hidden until the variant is chosen.");
         if (ctx.subsetSkinnedSkipped)
-            w.push_back("USD note: " + std::to_string(ctx.subsetSkinnedSkipped) + " skinned parts that a variant adds or replaces are not carried yet.");
+            w.push_back("USD note: " + std::to_string(ctx.subsetSkinnedSkipped) + " skinned parts that a variant adds or replaces bring a skeleton of their own; they are not carried yet.");
         if (ctx.nestedVariantSets)
             w.push_back("USD note: " + std::to_string(ctx.nestedVariantSets) + " variant sets exist only inside variants of other sets (counted once per variant); they are not carried yet.");
         if (ctx.subsetCapSkipped)
