@@ -1351,6 +1351,47 @@ MVFPackage buildMVFPackage(const SceneGraph& sceneGraph,
                 meshVariantMappingsArray.append(mappingObj);
             }
             fileObj.insert(QStringLiteral("meshVariantMappings"), meshVariantMappingsArray);
+
+            // Variant sets and the meshes variants hide or show (USD, V2a); absent for glTF files, so older readers see what they always saw.
+            if (!variantData.sets.isEmpty())
+            {
+                QJsonArray setsArray;
+                for (const GltfVariantSet& set : variantData.sets)
+                {
+                    QJsonObject setObj;
+                    setObj.insert(QStringLiteral("label"), set.label);
+                    setObj.insert(QStringLiteral("first"), set.first);
+                    setObj.insert(QStringLiteral("count"), set.count);
+                    setsArray.append(setObj);
+                }
+                fileObj.insert(QStringLiteral("variantSets"), setsArray);
+            }
+            const auto meshListToJson = [](const QHash<int, QVector<int>>& lists) {
+                QJsonArray array;
+                for (auto it = lists.cbegin(); it != lists.cend(); ++it)
+                {
+                    QJsonArray meshes;
+                    for (const int mesh : it.value())
+                        meshes.append(mesh);
+                    QJsonObject entry;
+                    entry.insert(QStringLiteral("variant"), it.key());
+                    entry.insert(QStringLiteral("meshes"), meshes);
+                    array.append(entry);
+                }
+                return array;
+            };
+            if (!variantData.hiddenMeshes.isEmpty())
+                fileObj.insert(QStringLiteral("hiddenMeshes"), meshListToJson(variantData.hiddenMeshes));
+            if (!variantData.shownMeshes.isEmpty())
+                fileObj.insert(QStringLiteral("shownMeshes"), meshListToJson(variantData.shownMeshes));
+            const QHash<int, int> bySet = sceneGraph.activeVariantsBySet(sourceFile);
+            if (!bySet.isEmpty())
+            {
+                QJsonObject bySetObj;
+                for (auto it = bySet.cbegin(); it != bySet.cend(); ++it)
+                    bySetObj.insert(QString::number(it.key()), it.value());
+                fileObj.insert(QStringLiteral("activeVariantsBySet"), bySetObj);
+            }
             variantFilesArray.append(fileObj);
         }
 

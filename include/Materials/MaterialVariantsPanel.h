@@ -44,6 +44,8 @@ public:
         SourceFileRole  = Qt::UserRole,       // QString  — valid on file-level items
         VariantIndexRole = Qt::UserRole + 1,  // int      — valid on variant items (-1 = Default)
         IsFileItemRole  = Qt::UserRole + 2,   // bool
+        SetIndexRole    = Qt::UserRole + 3,   // int      — variant set of a variant item or a set item (V2a)
+        IsSetItemRole   = Qt::UserRole + 4,   // bool     — a set row (files with more than one variant set)
     };
 
     explicit MaterialVariantsPanel(QWidget* parent = nullptr);
@@ -72,6 +74,8 @@ signals:
     // Emitted when the user clicks a variant item.
     // variantIndex = -1 → reset to file default.
     void variantActivated(const QString& sourceFile, int variantIndex);
+    // The same with the variant set the click belongs to (0 for files without sets); variantIndex = -1 resets that set.
+    void variantActivatedInSet(const QString& sourceFile, int setIndex, int variantIndex);
     void variantDeleteRequested(const QString& sourceFile, int variantIndex);
 
     // Emitted when the user captures the file's current live material state
@@ -98,7 +102,8 @@ private:
                                      int variantIndex,
                                      bool active) const;
 
-    void markActiveVariant(const QString& sourceFile, int variantIndex);
+    void markActiveVariant(const QString& sourceFile, int setIndex, int variantIndex);
+    static QString sourceFileOf(const QTreeWidgetItem* item);
 
     // Shared by the file item's context menu action and the bottom
     // "Capture Variant..." button.

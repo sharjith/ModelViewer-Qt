@@ -127,6 +127,39 @@ void MaterialVariantsPanel::refresh()
         QTreeWidgetItem* fileItem = makeFileItem(sourceFile, displayName);
         _tree->addTopLevelItem(fileItem);
 
+        if (vd.sets.size() > 1)
+        {
+            // Several variant sets (USD): one row per set, each chosen on its own.
+            for (int s = 0; s < vd.sets.size(); ++s)
+            {
+                const GltfVariantSet& set = vd.sets[s];
+                auto* setItem = new QTreeWidgetItem();
+                setItem->setText(0, set.label);
+                setItem->setData(0, IsSetItemRole, true);
+                setItem->setData(0, IsFileItemRole, false);
+                setItem->setData(0, SetIndexRole, s);
+                setItem->setFlags(setItem->flags() & ~Qt::ItemIsSelectable);
+                fileItem->addChild(setItem);
+                const int activeInSet = _sceneGraph->activeVariantInSet(sourceFile, s);
+                QTreeWidgetItem* def = makeVariantItem(tr("Default"), -1, activeInSet == -1);
+                def->setData(0, SetIndexRole, s);
+                setItem->addChild(def);
+                const QString prefix = set.label + QStringLiteral(": ");
+                for (int i = set.first; i < set.first + set.count && i < vd.variantNames.size(); ++i)
+                {
+                    QString name = vd.variantNames[i];
+                    if (name.startsWith(prefix))
+                        name.remove(0, prefix.size());
+                    QTreeWidgetItem* child = makeVariantItem(name, i, activeInSet == i);
+                    child->setData(0, SetIndexRole, s);
+                    setItem->addChild(child);
+                }
+                setItem->setExpanded(true);
+            }
+            fileItem->setExpanded(true);
+            continue;
+        }
+
         // "Default" entry always first (variantIndex -1)
         fileItem->addChild(makeVariantItem(tr("Default"), -1, active == -1));
 
@@ -270,23 +303,25 @@ void MaterialVariantsPanel::onItemClicked(QTreeWidgetItem* item, int /*column*/)
         return;
     }
 
-    // SourceFileRole is stored on the file-level parent, not on variant items.
-    QTreeWidgetItem* parentItem = item->parent();
-    const QString sourceFile = parentItem
-        ? parentItem->data(0, SourceFileRole).toString()
-        : QString();
+    if (item->data(0, IsSetItemRole).toBool())
+        return; // a set row only groups its variants
+
+    // SourceFileRole is stored on the file-level item, not on variant items.
+    const QString sourceFile = sourceFileOf(item);
     const int variantIndex = item->data(0, VariantIndexRole).toInt();
+    const int setIndex = item->data(0, SetIndexRole).isValid() ? item->data(0, SetIndexRole).toInt() : 0;
 
     if (sourceFile.isEmpty())
         return;
 
     _currentFile = sourceFile;
 
-    // Update radio icons for this file's children
-    markActiveVariant(sourceFile, variantIndex);
+    // Update radio icons for this file's (or set's) children
+    markActiveVariant(sourceFile, setIndex, variantIndex);
     updateButtonStates();
 
     emit variantActivated(sourceFile, variantIndex);
+    emit variantActivatedInSet(sourceFile, setIndex, variantIndex);
 }
 
 void MaterialVariantsPanel::onTreeContextMenuRequested(const QPoint& pos)
@@ -298,14 +333,20 @@ void MaterialVariantsPanel::onTreeContextMenuRequested(const QPoint& pos)
     if (!item)
         return;
 
+    if (item->data(0, IsSetItemRole).toBool())
+        return;
     const bool isFileItem = item->data(0, IsFileItemRole).toBool();
-    const QString sourceFile = isFileItem
-        ? item->data(0, SourceFileRole).toString()
-        : (item->parent() ? item->parent()->data(0, SourceFileRole).toString() : QString());
+    const QString sourceFile = sourceFileOf(item);
     const int variantIndex = isFileItem ? -1 : item->data(0, VariantIndexRole).toInt();
 
     if (sourceFile.isEmpty())
         return;
+    // The edit actions work on a flat material list; variants that hide or show meshes, or several sets, are not edited here.
+    {
+        const GltfVariantData vd = _sceneGraph ? _sceneGraph->variantDataForFile(sourceFile) : GltfVariantData();
+        if (vd.hasSubsetEffects() || vd.sets.size() > 1)
+            return;
+    }
     if (!isFileItem && variantIndex < 0)
         return;
 
@@ -378,12 +419,19 @@ void MaterialVariantsPanel::updateButtonStates()
     const bool hasFile = _sceneGraph && !_currentFile.isEmpty();
     const int activeVariant = hasFile ? _sceneGraph->activeVariantForFile(_currentFile) : -1;
 
+    // Capture, Set as Default and Delete work on a flat material list: not for variants that hide or show meshes, nor for several sets.
+    bool editable = hasFile;
+    if (hasFile)
+    {
+        const GltfVariantData vd = _sceneGraph->variantDataForFile(_currentFile);
+        editable = !vd.hasSubsetEffects() && vd.sets.size() <= 1;
+    }
     if (_captureButton)
-        _captureButton->setEnabled(hasFile);
+        _captureButton->setEnabled(editable);
     if (_setDefaultButton)
-        _setDefaultButton->setEnabled(hasFile && activeVariant >= 0);
+        _setDefaultButton->setEnabled(editable && activeVariant >= 0);
     if (_deleteButton)
-        _deleteButton->setEnabled(hasFile && activeVariant >= 0);
+        _deleteButton->setEnabled(editable && activeVariant >= 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -419,7 +467,14 @@ QTreeWidgetItem* MaterialVariantsPanel::makeVariantItem(const QString& label,
     return item;
 }
 
-void MaterialVariantsPanel::markActiveVariant(const QString& sourceFile, int variantIndex)
+QString MaterialVariantsPanel::sourceFileOf(const QTreeWidgetItem* item)
+{
+    while (item && item->parent())
+        item = item->parent();
+    return item ? item->data(0, SourceFileRole).toString() : QString();
+}
+
+void MaterialVariantsPanel::markActiveVariant(const QString& sourceFile, int setIndex, int variantIndex)
 {
     for (int ti = 0; ti < _tree->topLevelItemCount(); ++ti)
     {
@@ -430,6 +485,19 @@ void MaterialVariantsPanel::markActiveVariant(const QString& sourceFile, int var
         for (int ci = 0; ci < fileItem->childCount(); ++ci)
         {
             QTreeWidgetItem* child = fileItem->child(ci);
+            if (child->data(0, IsSetItemRole).toBool())
+            {
+                // radio icons only within the set that was clicked
+                if (child->data(0, SetIndexRole).toInt() != setIndex)
+                    continue;
+                for (int vi = 0; vi < child->childCount(); ++vi)
+                {
+                    QTreeWidgetItem* variantItem = child->child(vi);
+                    const int idx = variantItem->data(0, VariantIndexRole).toInt();
+                    variantItem->setIcon(0, (idx == variantIndex) ? activeIcon() : inactiveIcon());
+                }
+                continue;
+            }
             const int idx = child->data(0, VariantIndexRole).toInt();
             child->setIcon(0, (idx == variantIndex) ? activeIcon() : inactiveIcon());
         }

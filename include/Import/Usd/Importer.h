@@ -36,6 +36,19 @@ struct ImportResult
     // variant panel shows; variantMaterialsByMesh gives, per scene mesh, which scene material each variant (index into variantNames) uses.
     std::vector<std::string> variantNames;
     std::map<unsigned, std::map<unsigned, std::vector<int>>> variantMaterialsByMesh;
+
+    // Variant sets as the panel shows them (step V2a): each set owns a contiguous range of variantNames and is chosen on its own.
+    // A subset set (levels of detail, parts that come and go) also lists, per variant (index into variantNames), the scene meshes that
+    // variant hides and the ones it shows compared with the file's own selection.
+    struct VariantSetInfo
+    {
+        std::string label;   // "<holder> (<set>)"
+        int first = 0;       // first index into variantNames
+        int count = 0;
+    };
+    std::vector<VariantSetInfo> variantSets;
+    std::map<int, std::vector<unsigned>> variantHiddenMeshes;
+    std::map<int, std::vector<unsigned>> variantShownMeshes;
 };
 
 class Importer

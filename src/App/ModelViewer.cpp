@@ -1392,13 +1392,74 @@ void ModelViewer::applyVariant(const QString& sourceFile, int variantIndex)
 	if (!_viewportWidget || !_sceneGraph)
 		return;
 
+	// A variant belongs to one set; -1 is the default of every set (a file without sets has the one set 0, as glTF always did).
+	const GltfVariantData data = _sceneGraph->variantDataForFile(sourceFile);
+	if (variantIndex >= 0)
+		applyVariantInSet(sourceFile, data.setOfVariant(variantIndex), variantIndex);
+	else
+		for (int set = 0; set < data.setCount(); ++set)
+			applyVariantInSet(sourceFile, set, -1);
+}
+
+void ModelViewer::applyVariantInSet(const QString& sourceFile, int setIndex, int variantIndex)
+{
+	if (!_viewportWidget || !_sceneGraph)
+		return;
+
+	const GltfVariantData data = _sceneGraph->variantDataForFile(sourceFile);
+	const bool severalSets = data.sets.size() > 1;
+	const int setFirst = (setIndex >= 0 && setIndex < data.sets.size()) ? data.sets[setIndex].first : 0;
+	const int setEnd = (setIndex >= 0 && setIndex < data.sets.size()) ? setFirst + data.sets[setIndex].count : data.variantNames.size();
 	const std::vector<SceneMesh*>& meshes = _viewportWidget->getMeshStore();
+
+	// Visibility: leave the effects of the set's previous choice, then enter the new one (hidden and shown scene meshes of this file).
+	if (data.hasSubsetEffects())
+	{
+		auto meshesOf = [&](const QVector<int>& sceneIndices) {
+			const QSet<int> wanted(sceneIndices.begin(), sceneIndices.end());
+			QList<QUuid> uuids;
+			for (SceneMesh* mesh : meshes)
+				if (mesh && mesh->getSourceFile() == sourceFile && wanted.contains(mesh->getSceneIndex()))
+					uuids.append(mesh->uuid());
+			return uuids;
+		};
+		const QSet<QUuid> before = getVisibleUuids();
+		QSet<QUuid> visible = before;
+		const int previous = _sceneGraph->activeVariantInSet(sourceFile, setIndex);
+		if (previous >= 0)
+		{
+			for (const QUuid& uuid : meshesOf(data.hiddenMeshes.value(previous)))
+				visible.insert(uuid);
+			for (const QUuid& uuid : meshesOf(data.shownMeshes.value(previous)))
+				visible.remove(uuid);
+		}
+		if (variantIndex >= 0)
+		{
+			for (const QUuid& uuid : meshesOf(data.hiddenMeshes.value(variantIndex)))
+				visible.remove(uuid);
+			for (const QUuid& uuid : meshesOf(data.shownMeshes.value(variantIndex)))
+				visible.insert(uuid);
+		}
+		if (visible != before)
+			setVisibilityWithoutUndo(visible);
+	}
+
 	for (SceneMesh* mesh : meshes)
 	{
 		if (!mesh || mesh->getSourceFile() != sourceFile)
 			continue;
 		if (!mesh->hasVariants())
 			continue;
+		if (variantIndex < 0 && severalSets)
+		{
+			// The default of one set puts back only the meshes that set gives other materials to.
+			bool mapped = false;
+			for (const GltfVariantMapping& mapping : mesh->variantMappings())
+				for (const int v : mapping.variantIndices)
+					mapped = mapped || (v >= setFirst && v < setEnd);
+			if (!mapped)
+				continue;
+		}
 
 		const Material* mat = mesh->materialForVariant(variantIndex);
 		if (mat)
@@ -1416,7 +1477,7 @@ void ModelViewer::applyVariant(const QString& sourceFile, int variantIndex)
 		}
 	}
 
-	_sceneGraph->setActiveVariant(sourceFile, variantIndex);
+	_sceneGraph->setActiveVariantInSet(sourceFile, setIndex, variantIndex);
 	_viewportWidget->refreshAnimationMaterialState(sourceFile);
 	_viewportWidget->update();
 	_viewportWidget->notifyRayTracedSceneMutated();
@@ -8105,6 +8166,7 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 		std::vector<GPULight> lights;
 		QVector<GltfVariantData> variantDataByFile;
 		QHash<QString, int> activeVariantByFile;
+		QHash<QString, QHash<int, int>> activeVariantsBySetByFile; // variant sets (V2a)
 		QVector<GltfAnimationData> animationDataByFile;
 		QHash<QString, int> activeAnimationByFile;
 		QVector<GltfCameraData> cameraDataByFile;
@@ -8255,6 +8317,33 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 				}
 				variantData.meshVariantMappings.insert(sceneIndex, mappings);
 			}
+
+			for (const QJsonValue& setValue : fileObj[QStringLiteral("variantSets")].toArray())
+			{
+				const QJsonObject setObj = setValue.toObject();
+				variantData.sets.append({ setObj[QStringLiteral("label")].toString(), setObj[QStringLiteral("first")].toInt(), setObj[QStringLiteral("count")].toInt() });
+			}
+			const auto readMeshLists = [&fileObj](const QString& key, QHash<int, QVector<int>>& into) {
+				for (const QJsonValue& entryValue : fileObj[key].toArray())
+				{
+					const QJsonObject entry = entryValue.toObject();
+					const int variant = entry[QStringLiteral("variant")].toInt(-1);
+					if (variant < 0)
+						continue;
+					QVector<int> meshes;
+					for (const QJsonValue& meshValue : entry[QStringLiteral("meshes")].toArray())
+						meshes.append(meshValue.toInt(-1));
+					into.insert(variant, meshes);
+				}
+			};
+			readMeshLists(QStringLiteral("hiddenMeshes"), variantData.hiddenMeshes);
+			readMeshLists(QStringLiteral("shownMeshes"), variantData.shownMeshes);
+			QHash<int, int> activeBySet;
+			const QJsonObject activeBySetObj = fileObj[QStringLiteral("activeVariantsBySet")].toObject();
+			for (auto it = activeBySetObj.constBegin(); it != activeBySetObj.constEnd(); ++it)
+				activeBySet.insert(it.key().toInt(), it.value().toInt(-1));
+			if (!activeBySet.isEmpty())
+				result.activeVariantsBySetByFile.insert(sourceFile, activeBySet);
 
 			result.variantDataByFile.append(variantData);
 			result.activeVariantByFile.insert(
@@ -9141,6 +9230,15 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 
 		_sceneGraph->setVariantData(variantData.sourceFile, variantData);
 		const int activeVariant = result.activeVariantByFile.value(variantData.sourceFile, -1);
+		const QHash<int, int> activeBySet = result.activeVariantsBySetByFile.value(variantData.sourceFile);
+		if (!activeBySet.isEmpty())
+		{
+			// Variant sets: each set's saved choice (the saved visibility already carries their effects).
+			for (auto it = activeBySet.cbegin(); it != activeBySet.cend(); ++it)
+				if (it.value() >= 0)
+					applyVariantInSet(variantData.sourceFile, it.key(), it.value());
+			continue;
+		}
 		_sceneGraph->setActiveVariant(variantData.sourceFile, activeVariant);
 		if (activeVariant >= 0)
 			applyVariant(variantData.sourceFile, activeVariant);

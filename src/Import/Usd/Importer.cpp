@@ -349,6 +349,7 @@ struct Context
     // Material variant sets (step V1): the meshes made from a USD mesh prim, as (material of the group of faces, index in `meshes`).
     std::map<SdfPath, std::vector<std::pair<int, int>>> meshGroups;
     size_t variantSetsMaterial = 0, variantSetsOther = 0, variantsMaterial = 0;
+    size_t variantSetsSubset = 0, variantsSubset = 0, subsetGeometryChanged = 0, subsetExtraMeshes = 0;
     std::vector<std::string> variantRejections; // why a set was not taken as a material set (first few)
 
     // Native instancing (step U4): a mesh inside an instanced prototype is converted once; every instance's node refers to the same aiMesh
@@ -2621,6 +2622,124 @@ struct MaterialVariantSet
     std::map<unsigned, std::map<unsigned, std::vector<int>>> materialsByMesh; // aiMesh -> material -> indices into variantNames
 };
 
+// Subset variant sets (step V2a): sets whose variants show a different subset of the meshes (levels of detail, parts that come and go).
+struct MeshVisibility
+{
+    std::set<SdfPath> present, visible;
+    std::map<SdfPath, std::uint64_t> geometry; // of the visible meshes
+};
+
+MeshVisibility meshVisibilityBelow(const UsdPrim& holder, Context& ctx)
+{
+    MeshVisibility state;
+    for (const UsdPrim& prim : UsdPrimRange(holder))
+    {
+        if (!prim.IsA<UsdGeomMesh>())
+            continue;
+        state.present.insert(prim.GetPath());
+        const UsdGeomImageable imageable(prim);
+        const TfToken purpose = imageable.ComputePurpose();
+        if (purpose == UsdGeomTokens->guide || purpose == UsdGeomTokens->proxy)
+            continue;
+        if (imageable.ComputeVisibility(ctx.time) == UsdGeomTokens->invisible)
+            continue;
+        state.visible.insert(prim.GetPath());
+        const UsdGeomMesh mesh(prim);
+        VtVec3fArray points;
+        VtIntArray counts, indices;
+        mesh.GetPointsAttr().Get(&points, ctx.time);
+        mesh.GetFaceVertexCountsAttr().Get(&counts, ctx.time);
+        mesh.GetFaceVertexIndicesAttr().Get(&indices, ctx.time);
+        std::uint64_t hash = fnv(points.data(), points.size() * sizeof(GfVec3f));
+        hash = fnv(counts.data(), counts.size() * sizeof(int), hash);
+        state.geometry[prim.GetPath()] = fnv(indices.data(), indices.size() * sizeof(int), hash);
+    }
+    return state;
+}
+
+struct SubsetVariantSet
+{
+    std::string holder, setName;
+    std::vector<std::string> variantNames;
+    std::vector<std::vector<unsigned>> hidden, shown; // per variant: scene meshes hidden / shown compared with the file's selection
+};
+
+void appendMeshes(const Context& ctx, const SdfPath& path, std::vector<unsigned>& into)
+{
+    const auto groups = ctx.meshGroups.find(path);
+    if (groups == ctx.meshGroups.end())
+        return;
+    for (const auto& group : groups->second)
+        into.push_back(static_cast<unsigned>(group.second));
+}
+
+// True (and `out` filled) when some variant of the set hides or shows converted meshes. What else the variants change (geometry of a mesh
+// that stays, meshes that exist only in a variant) is counted in the context and named in the report; it is not carried yet.
+bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, const std::string& setName, Context& ctx, SubsetVariantSet& out)
+{
+    UsdPrim holder = stage->GetPrimAtPath(holderPath);
+    if (!holder)
+        return false;
+    UsdVariantSet set = holder.GetVariantSets().GetVariantSet(setName);
+    const std::string original = set.GetVariantSelection();
+    const std::vector<std::string> names = set.GetVariantNames();
+    if (names.size() < 2)
+        return false;
+    const MeshVisibility base = meshVisibilityBelow(holder, ctx);
+    out.holder = holder.GetName().GetString();
+    out.setName = setName;
+    out.variantNames = names;
+    out.hidden.assign(names.size(), {});
+    out.shown.assign(names.size(), {});
+    std::set<SdfPath> geometryChanged, extra;
+    bool any = false;
+    for (size_t v = 0; v < names.size(); ++v)
+    {
+        if (names[v] == original)
+            continue; // the file's own selection is the base: no difference
+        ctx.check();
+        set.SetVariantSelection(names[v]);
+        holder = stage->GetPrimAtPath(holderPath);
+        if (!holder)
+            break;
+        const MeshVisibility state = meshVisibilityBelow(holder, ctx);
+        for (const SdfPath& path : base.visible)
+            if (!state.visible.count(path))
+                appendMeshes(ctx, path, out.hidden[v]);
+        for (const SdfPath& path : state.visible)
+            if (!base.visible.count(path))
+                appendMeshes(ctx, path, out.shown[v]);
+        for (const auto& entry : state.geometry)
+        {
+            const auto before = base.geometry.find(entry.first);
+            if (before != base.geometry.end() && before->second != entry.second)
+                geometryChanged.insert(entry.first);
+        }
+        for (const SdfPath& path : state.present)
+            if (!base.present.count(path))
+                extra.insert(path);
+        if (!out.hidden[v].empty() || !out.shown[v].empty())
+            any = true;
+    }
+    holder = stage->GetPrimAtPath(holderPath);
+    if (holder)
+    {
+        UsdVariantSet again = holder.GetVariantSets().GetVariantSet(setName);
+        if (original.empty())
+            again.ClearVariantSelection();
+        else
+            again.SetVariantSelection(original);
+    }
+    ctx.bindingsCache.clear();
+    ctx.collectionCache.clear();
+    if (any)
+    {
+        ctx.subsetGeometryChanged += geometryChanged.size();
+        ctx.subsetExtraMeshes += extra.size();
+    }
+    return any;
+}
+
 void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
 {
     std::vector<SdfPath> holders; // paths, not handles: switching a selection can recompose (and expire) prims below it
@@ -2631,6 +2750,7 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
         return;
 
     std::vector<MaterialVariantSet> accepted;
+    std::vector<SubsetVariantSet> subsets;
     const UsdEditContext editContext(stage, stage->GetSessionLayer()); // selections are switched in the session layer and put back
     for (const SdfPath& holderPath : holders)
     {
@@ -2754,6 +2874,8 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
             restore();
             if (ok && anyBinding)
                 accepted.push_back(std::move(found));
+            else if (SubsetVariantSet subset; analyseSubsetSet(stage, holderPath, setName, ctx, subset))
+                subsets.push_back(std::move(subset));
             else
             {
                 ++ctx.variantSetsOther;
@@ -2764,10 +2886,11 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
     }
 
     // Name the variants (with their set when the file has more than one such set) and drop meshes the set does not change.
-    const bool several = accepted.size() > 1;
+    const bool several = accepted.size() + subsets.size() > 1;
     for (const MaterialVariantSet& set : accepted)
     {
         const int base = static_cast<int>(ctx.result.variantNames.size());
+        ctx.result.variantSets.push_back({ set.holder + " (" + set.setName + ")", base, static_cast<int>(set.variantNames.size()) });
         for (const std::string& name : set.variantNames)
             ctx.result.variantNames.push_back(several ? set.holder + " (" + set.setName + "): " + name : name);
         for (const auto& mesh : set.materialsByMesh)
@@ -2780,6 +2903,21 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
         }
         ++ctx.variantSetsMaterial;
         ctx.variantsMaterial += set.variantNames.size();
+    }
+    for (const SubsetVariantSet& set : subsets)
+    {
+        const int base = static_cast<int>(ctx.result.variantNames.size());
+        ctx.result.variantSets.push_back({ set.holder + " (" + set.setName + ")", base, static_cast<int>(set.variantNames.size()) });
+        for (size_t v = 0; v < set.variantNames.size(); ++v)
+        {
+            ctx.result.variantNames.push_back(several ? set.holder + " (" + set.setName + "): " + set.variantNames[v] : set.variantNames[v]);
+            if (!set.hidden[v].empty())
+                ctx.result.variantHiddenMeshes[base + static_cast<int>(v)] = set.hidden[v];
+            if (!set.shown[v].empty())
+                ctx.result.variantShownMeshes[base + static_cast<int>(v)] = set.shown[v];
+        }
+        ++ctx.variantSetsSubset;
+        ctx.variantsSubset += set.variantNames.size();
     }
 }
 
@@ -2905,6 +3043,14 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     if (ctx.variantSetsMaterial)
         w.push_back("USD variants: " + std::to_string(ctx.variantSetsMaterial) + " variant sets that only change material bindings are in the variant list ("
                     + std::to_string(ctx.variantsMaterial) + " variants; choose one at a time).");
+    if (ctx.variantSetsSubset)
+    {
+        w.push_back("USD variants: " + std::to_string(ctx.variantSetsSubset) + " variant sets that show a different subset of the meshes (levels of detail, parts that come and go) are in the variant list ("
+                    + std::to_string(ctx.variantsSubset) + " variants; each set is chosen on its own).");
+        if (ctx.subsetGeometryChanged || ctx.subsetExtraMeshes)
+            w.push_back("USD note: those sets also change the geometry of " + std::to_string(ctx.subsetGeometryChanged) + " meshes that stay and add "
+                        + std::to_string(ctx.subsetExtraMeshes) + " meshes that exist only in a variant; that is not carried yet, only the hidden and shown meshes are.");
+    }
     for (const std::string& reason : ctx.variantRejections)
     {
         bool animationSet = false; // a set that became clips is no rejection to report

@@ -861,6 +861,7 @@ void SceneGraph::setVariantData(const QString& sourceFile, const GltfVariantData
 {
     _variantDataByFile[sourceFile] = data;
     _activeVariantByFile.insert(sourceFile, -1);
+    _activeVariantBySet.remove(sourceFile);
     emit variantDataChanged();
 }
 
@@ -869,6 +870,7 @@ void SceneGraph::clearVariantData(const QString& sourceFile)
     if (_variantDataByFile.remove(sourceFile) != 0)
     {
         _activeVariantByFile.remove(sourceFile);
+        _activeVariantBySet.remove(sourceFile);
         emit variantDataChanged();
     }
 }
@@ -891,6 +893,17 @@ void SceneGraph::setActiveVariant(const QString& sourceFile, int variantIndex)
 int SceneGraph::activeVariantForFile(const QString& sourceFile) const
 {
     return _activeVariantByFile.value(sourceFile, -1);
+}
+
+void SceneGraph::setActiveVariantInSet(const QString& sourceFile, int setIndex, int variantIndex)
+{
+    _activeVariantBySet[sourceFile][setIndex] = variantIndex;
+    _activeVariantByFile[sourceFile] = variantIndex;
+}
+
+int SceneGraph::activeVariantInSet(const QString& sourceFile, int setIndex) const
+{
+    return _activeVariantBySet.value(sourceFile).value(setIndex, -1);
 }
 
 void SceneGraph::setAnimationData(const QString& sourceFile, const GltfAnimationData& data)

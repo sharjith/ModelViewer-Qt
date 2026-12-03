@@ -349,6 +349,17 @@ int main(int argc, char** argv)
     }
     for (const std::string& line : result.warnings)
         std::printf("report: %s\n", line.c_str());
+    for (const auto& set : result.variantSets)
+    {
+        std::printf("variant set '%s': %d variants from %d\n", set.label.c_str(), set.count, set.first);
+        for (int v = set.first; v < set.first + set.count; ++v)
+        {
+            const auto hidden = result.variantHiddenMeshes.find(v);
+            const auto shown = result.variantShownMeshes.find(v);
+            std::printf("  variant %d '%s': hides %zu meshes, shows %zu meshes\n", v, result.variantNames[static_cast<size_t>(v)].c_str(),
+                        hidden == result.variantHiddenMeshes.end() ? size_t(0) : hidden->second.size(), shown == result.variantShownMeshes.end() ? size_t(0) : shown->second.size());
+        }
+    }
 
     const aiScene* scene = result.scene.get();
     std::map<std::string, NodeInfo> byName;

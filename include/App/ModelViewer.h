@@ -370,6 +370,8 @@ public:
 	// Apply a named variant to all meshes from the given source file.
 	// variantIndex = -1 resets to the file's default material assignments.
 	void applyVariant(const QString& sourceFile, int variantIndex);
+	// Chooses a variant of one variant set (-1 = that set's default); the other sets of the file keep their choice (USD, step V2a).
+	void applyVariantInSet(const QString& sourceFile, int setIndex, int variantIndex);
 
 	// Extracted from what used to be inline lambdas on
 	// MaterialVariantsPanel::variantDeleteRequested/

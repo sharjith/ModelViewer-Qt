@@ -188,6 +188,10 @@ public:
     // -1 = file default (no variant active).
     void setActiveVariant(const QString& sourceFile, int variantIndex);
     int  activeVariantForFile(const QString& sourceFile) const;
+    // The same per variant set (V2a); a file without sets has the single set 0. activeVariantForFile is the one most recently chosen.
+    void setActiveVariantInSet(const QString& sourceFile, int setIndex, int variantIndex);
+    int  activeVariantInSet(const QString& sourceFile, int setIndex) const;
+    QHash<int, int> activeVariantsBySet(const QString& sourceFile) const { return _activeVariantBySet.value(sourceFile); }
 
     // -----------------------------------------------------------------------
     // glTF animations
@@ -437,6 +441,7 @@ private:
 
     // Currently active variant index per source file (-1 = file default).
     QHash<QString, int> _activeVariantByFile;
+    QHash<QString, QHash<int, int>> _activeVariantBySet; // file -> set -> variant (V2a)
     QHash<QString, GltfAnimationData> _animationDataByFile;
     QHash<QString, int> _activeAnimationClipByFile;
 
