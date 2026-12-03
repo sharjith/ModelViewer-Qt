@@ -11,6 +11,7 @@
 #include <QPaintEvent>
 #include <QPixmap>
 #include <QPushButton>
+#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 
 // ---------------------------------------------------------------------------
@@ -50,6 +51,12 @@ MaterialVariantsPanel::MaterialVariantsPanel(QWidget* parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(8);
 
+    _filterEdit = new QLineEdit(this);
+    _filterEdit->setClearButtonEnabled(true);
+    _filterEdit->setPlaceholderText(tr("Filter variants..."));
+    _filterEdit->setVisible(false); // shown once a list is long enough to need it (refresh)
+    layout->addWidget(_filterEdit);
+
     _tree = new QTreeWidget(this);
     _tree->setHeaderHidden(true);
     _tree->setColumnCount(1);
@@ -78,6 +85,7 @@ MaterialVariantsPanel::MaterialVariantsPanel(QWidget* parent)
     buttonRow->addWidget(_deleteButton);
     layout->addLayout(buttonRow);
 
+    connect(_filterEdit, &QLineEdit::textChanged, this, [this] { applyFilter(); });
     connect(_tree, &QTreeWidget::itemClicked,
             this,  &MaterialVariantsPanel::onItemClicked);
     connect(_tree, &QWidget::customContextMenuRequested,
@@ -171,7 +179,47 @@ void MaterialVariantsPanel::refresh()
         fileItem->setExpanded(true);
     }
 
+    // The filter box is for long lists (a kitchen with hundreds of sets, a file with dozens of variants).
+    int rows = 0;
+    for (QTreeWidgetItemIterator it(_tree); *it; ++it)
+        ++rows;
+    _filterEdit->setVisible(rows > 24);
+    applyFilter();
     updateButtonStates();
+}
+
+void MaterialVariantsPanel::applyFilter()
+{
+    const QString text = _filterEdit->isVisible() ? _filterEdit->text().trimmed() : QString();
+    const auto matches = [&text](const QTreeWidgetItem* item) { return text.isEmpty() || item->text(0).contains(text, Qt::CaseInsensitive); };
+    for (int f = 0; f < _tree->topLevelItemCount(); ++f)
+    {
+        QTreeWidgetItem* fileItem = _tree->topLevelItem(f);
+        for (int c = 0; c < fileItem->childCount(); ++c)
+        {
+            QTreeWidgetItem* child = fileItem->child(c);
+            if (!child->data(0, IsSetItemRole).toBool())
+            {
+                // a variant of a file with one set (the Default row stays)
+                child->setHidden(child->data(0, VariantIndexRole).toInt() >= 0 && !matches(child));
+                continue;
+            }
+            // a set row: its own name matching shows all its variants, else the variants that match decide
+            const bool setMatches = matches(child);
+            bool anyVisible = false;
+            for (int v = 0; v < child->childCount(); ++v)
+            {
+                QTreeWidgetItem* variant = child->child(v);
+                const bool reset = variant->data(0, VariantIndexRole).toInt() < 0;
+                const bool show = reset || setMatches || matches(variant);
+                variant->setHidden(!show);
+                anyVisible = anyVisible || (show && !reset && !text.isEmpty());
+            }
+            child->setHidden(!text.isEmpty() && !setMatches && !anyVisible);
+            if (!text.isEmpty() && !child->isHidden())
+                child->setExpanded(true);
+        }
+    }
 }
 
 void MaterialVariantsPanel::retranslateUI()
@@ -182,6 +230,7 @@ void MaterialVariantsPanel::retranslateUI()
     _setDefaultButton->setToolTip(tr("Make the active variant's material the file's fallback/default"));
     _deleteButton->setText(tr("Delete"));
     _deleteButton->setToolTip(tr("Delete the active variant"));
+    _filterEdit->setPlaceholderText(tr("Filter variants..."));
     refresh();   // the "Default" row is built with tr()
 }
 

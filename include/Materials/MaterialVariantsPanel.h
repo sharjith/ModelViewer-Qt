@@ -8,6 +8,7 @@
 #include "GltfVariantData.h"
 
 class SceneGraph;
+class QLineEdit;
 class QPushButton;
 
 // ---------------------------------------------------------------------------
@@ -109,6 +110,9 @@ public:
 private:
     static QString sourceFileOf(const QTreeWidgetItem* item);
 
+    // Hides the variants (and the sets) that do not contain the filter text; the filter box is shown only for long lists.
+    void applyFilter();
+
     // Shared by the file item's context menu action and the bottom
     // "Capture Variant..." button.
     void promptCaptureVariant(const QString& sourceFile);
@@ -121,6 +125,7 @@ private:
     QIcon inactiveIcon() const;
 
     QTreeWidget* _tree        = nullptr;
+    QLineEdit*   _filterEdit  = nullptr;
     QPushButton* _captureButton    = nullptr;
     QPushButton* _setDefaultButton = nullptr;
     QPushButton* _deleteButton     = nullptr;
