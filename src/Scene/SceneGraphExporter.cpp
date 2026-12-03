@@ -913,6 +913,29 @@ aiScene* SceneGraphExporter::buildExportScene(
                         }
                     }
 
+                    // Channels that come from an aiAnimation (USD and the other non-glTF formats) carry the node's name but no glTF node index:
+                    // find the node by that name, or the keys would be remapped against an identity base transform.
+                    if (!resolvedTargetNode && ch.targetKind == GltfAnimationBindingTargetKind::Node && !ch.targetNodeName.isEmpty())
+                    {
+                        std::function<SceneNode*(SceneNode*)> findByChannelName = [&](SceneNode* node) -> SceneNode*
+                        {
+                            if (!node)
+                                return nullptr;
+                            if (node->name == ch.targetNodeName)
+                                return node;
+                            for (SceneNode* child : node->children)
+                                if (SceneNode* match = findByChannelName(child))
+                                    return match;
+                            return nullptr;
+                        };
+                        for (SceneNode* child : const_cast<SceneNode*>(fileNode)->children)
+                        {
+                            resolvedTargetNode = findByChannelName(child);
+                            if (resolvedTargetNode)
+                                break;
+                        }
+                    }
+
                     const QString exportedTargetName =
                         ch.targetKind == GltfAnimationBindingTargetKind::Mesh
                             ? exportedMeshNodeNameByUuid.value(ch.targetMeshUuid)
