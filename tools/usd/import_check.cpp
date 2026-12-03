@@ -9,6 +9,7 @@
 #include "Usd/Importer.h"
 #include "Usd/UsdRuntime.h"
 
+#include <assimp/material.h>
 #include <assimp/scene.h>
 
 #include <pxr/pxr.h>
@@ -26,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <string>
@@ -367,6 +369,39 @@ int main(int argc, char** argv)
     size_t nodes = 0, jointNodes = 0;
     collect(scene->mRootNode, aiMatrix4x4(), byName, meshWorlds, nodes, jointNodes);
     std::printf("scene: %u meshes, %zu nodes (%zu joint nodes)\n", scene->mNumMeshes, nodes, jointNodes);
+
+    // Environment variable IMPORT_CHECK_MATERIALS=1: one line per material with its factors and texture slots (to compare two imports).
+    if (std::getenv("IMPORT_CHECK_MATERIALS"))
+    {
+        const std::pair<aiTextureType, const char*> slots[] = { { aiTextureType_BASE_COLOR, "base" }, { aiTextureType_DIFFUSE, "diffuse" }, { aiTextureType_METALNESS, "metal" },
+                                                                { aiTextureType_DIFFUSE_ROUGHNESS, "rough" }, { aiTextureType_NORMALS, "normal" },
+                                                                { aiTextureType_AMBIENT_OCCLUSION, "occl" }, { aiTextureType_EMISSION_COLOR, "emis" },
+                                                                { aiTextureType_OPACITY, "opac" }, { aiTextureType_SPECULAR, "spec" } };
+        for (unsigned m = 0; m < scene->mNumMaterials; ++m)
+        {
+            const aiMaterial* mat = scene->mMaterials[m];
+            aiString name;
+            mat->Get(AI_MATKEY_NAME, name);
+            aiColor4D base(-1, -1, -1, -1), diffuse(-1, -1, -1, -1), emissive(-1, -1, -1, -1);
+            float metallic = -1.0f, roughness = -1.0f, opacity = -1.0f;
+            mat->Get(AI_MATKEY_BASE_COLOR, base);
+            mat->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse);
+            mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissive);
+            mat->Get(AI_MATKEY_METALLIC_FACTOR, metallic);
+            mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness);
+            mat->Get(AI_MATKEY_OPACITY, opacity);
+            std::printf("material %s: base (%.3f %.3f %.3f %.3f) diffuse (%.3f %.3f %.3f) emissive (%.3f %.3f %.3f) metallic %.3f roughness %.3f opacity %.3f; textures:", name.C_Str(),
+                        base.r, base.g, base.b, base.a, diffuse.r, diffuse.g, diffuse.b, emissive.r, emissive.g, emissive.b, metallic, roughness, opacity);
+            for (const auto& slot : slots)
+                if (mat->GetTextureCount(slot.first) > 0)
+                {
+                    aiString path;
+                    mat->GetTexture(slot.first, 0, &path);
+                    std::printf(" %s=%s", slot.second, path.C_Str());
+                }
+            std::printf("\n");
+        }
+    }
 
     // Material variants: for a few meshes, which variant uses which diffuse colour.
     {
