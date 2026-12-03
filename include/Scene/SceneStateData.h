@@ -3,6 +3,7 @@
 #include <QUuid>
 #include <QString>
 #include <QSet>
+#include <QHash>
 #include <QColor>
 #include <QVector3D>
 #include <QVector4D>
@@ -35,6 +36,11 @@ struct SceneState
 	// reveals additional hidden members without hiding anything.
 	QSet<QUuid> visibleMeshUuids;
 	QSet<QUuid> selectedMeshUuids;
+
+	// The variant chosen in every variant set when the state was saved: source file -> set index -> variant index (-1: the set's
+	// own selection). Recall chooses them again (materials, and the meshes a set hides or shows), then the visibility above is
+	// restored exactly. Files without variants are not listed; old files have none.
+	QHash<QString, QHash<int, int>> variantSelections;
 
 	// -------------------------------------------------------------------
 	// Presentation state - originally a curated subset (mode/RT/skybox),

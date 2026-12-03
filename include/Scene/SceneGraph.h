@@ -383,6 +383,8 @@ signals:
     // KHR_materials_variants is loaded or its meshes are cleared).
     // The MaterialVariantsPanel connects to this to refresh its tree.
     void variantDataChanged();
+    // Emitted when the chosen variant of a set changes (also from a scene state recall); the Variants tab moves its radio marks.
+    void activeVariantsChanged();
     void animationDataChanged();
     void gltfCameraDataChanged();
 

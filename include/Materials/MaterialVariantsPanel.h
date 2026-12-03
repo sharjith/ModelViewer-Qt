@@ -103,6 +103,10 @@ private:
                                      bool active) const;
 
     void markActiveVariant(const QString& sourceFile, int setIndex, int variantIndex);
+public:
+    // Puts the radio marks of every file and set where the scene graph says the choices are (after a scene state recall, for instance).
+    void syncActiveMarks();
+private:
     static QString sourceFileOf(const QTreeWidgetItem* item);
 
     // Shared by the file item's context menu action and the bottom

@@ -510,6 +510,30 @@ void MaterialVariantsPanel::markActiveVariant(const QString& sourceFile, int set
         _sceneGraph->setActiveVariant(sourceFile, variantIndex);
 }
 
+void MaterialVariantsPanel::syncActiveMarks()
+{
+    if (!_sceneGraph || !_tree)
+        return;
+    for (int ti = 0; ti < _tree->topLevelItemCount(); ++ti)
+    {
+        QTreeWidgetItem* fileItem = _tree->topLevelItem(ti);
+        const QString file = fileItem->data(0, SourceFileRole).toString();
+        const int fileActive = _sceneGraph->activeVariantForFile(file);
+        for (int ci = 0; ci < fileItem->childCount(); ++ci)
+        {
+            QTreeWidgetItem* child = fileItem->child(ci);
+            if (child->data(0, IsSetItemRole).toBool())
+            {
+                const int active = _sceneGraph->activeVariantInSet(file, child->data(0, SetIndexRole).toInt());
+                for (int vi = 0; vi < child->childCount(); ++vi)
+                    child->child(vi)->setIcon(0, child->child(vi)->data(0, VariantIndexRole).toInt() == active ? activeIcon() : inactiveIcon());
+                continue;
+            }
+            child->setIcon(0, child->data(0, VariantIndexRole).toInt() == fileActive ? activeIcon() : inactiveIcon());
+        }
+    }
+}
+
 QIcon MaterialVariantsPanel::activeIcon() const
 {
     const QColor c = _tree ? _tree->palette().color(QPalette::Text)

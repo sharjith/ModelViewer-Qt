@@ -5673,6 +5673,13 @@ void ModelViewer::saveCurrentSceneState(const QString& name)
 	state.camera = _viewportWidget->captureCurrentCameraEntry(state.name);
 	state.visibleMeshUuids = getVisibleUuids();
 	state.selectedMeshUuids = getSelectedUuids();
+	for (const QString& file : _sceneGraph->filesWithVariants())
+	{
+		const GltfVariantData data = _sceneGraph->variantDataForFile(file);
+		const bool severalSets = data.sets.size() > 1;
+		for (int set = 0; set < data.setCount(); ++set)
+			state.variantSelections[file][set] = severalSets ? _sceneGraph->activeVariantInSet(file, set) : _sceneGraph->activeVariantForFile(file);
+	}
 
 	// Presentation state - see SceneStateData.h for why this now mirrors the
 	// full "viewerState" document-defaults field set verbatim.
@@ -5891,6 +5898,23 @@ void ModelViewer::recallSceneState(const QUuid& stateId)
 	// which (if any) of setDisplayList()'s internal repositioning paths fired.
 	const bool shouldAutoFit = _viewportWidget->autoFitViewOnUpdate();
 	_viewportWidget->setAutoFitViewOnUpdate(false);
+
+	// The chosen variants first (materials and the meshes a set hides or shows); the saved visibility below then has the last word.
+	for (auto file = state.variantSelections.cbegin(); file != state.variantSelections.cend(); ++file)
+	{
+		if (!_sceneGraph->filesWithVariants().contains(file.key()))
+			continue;
+		const GltfVariantData data = _sceneGraph->variantDataForFile(file.key());
+		const bool severalSets = data.sets.size() > 1;
+		for (auto set = file.value().cbegin(); set != file.value().cend(); ++set)
+		{
+			if (set.key() >= data.setCount())
+				continue;
+			const int current = severalSets ? _sceneGraph->activeVariantInSet(file.key(), set.key()) : _sceneGraph->activeVariantForFile(file.key());
+			if (current != set.value())
+				applyVariantInSet(file.key(), set.key(), set.value());
+		}
+	}
 
 	_undoStack->beginMacro(tr("Recall Scene State"));
 	setVisibilityWithUndo(state.visibleMeshUuids, tr("Show"));
@@ -8593,6 +8617,11 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 				st.visibleMeshUuids.insert(QUuid(uv.toString()));
 			for (const QJsonValue& uv : stateObj[QStringLiteral("selectedMeshUuids")].toArray())
 				st.selectedMeshUuids.insert(QUuid(uv.toString()));
+			for (const QJsonValue& vv : stateObj[QStringLiteral("variantSelections")].toArray())
+			{
+				const QJsonObject entry = vv.toObject();
+				st.variantSelections[entry[QStringLiteral("file")].toString()][entry[QStringLiteral("set")].toInt()] = entry[QStringLiteral("variant")].toInt(-1);
+			}
 
 			// Presentation state (see SceneStateData.h) - local jsonToColor
 			// copy since the shared one below is defined later in this same
@@ -10082,6 +10111,14 @@ Mvf::MVFPackage ModelViewer::buildMVFPackage() const
 			stateObj.insert(QStringLiteral("camera"), cameraObj);
 			stateObj.insert(QStringLiteral("visibleMeshUuids"), visArr);
 			stateObj.insert(QStringLiteral("selectedMeshUuids"), selArr);
+			if (!s.variantSelections.isEmpty())
+			{
+				QJsonArray variantArr;
+				for (auto file = s.variantSelections.cbegin(); file != s.variantSelections.cend(); ++file)
+					for (auto set = file.value().cbegin(); set != file.value().cend(); ++set)
+						variantArr.append(QJsonObject{ { QStringLiteral("file"), file.key() }, { QStringLiteral("set"), set.key() }, { QStringLiteral("variant"), set.value() } });
+				stateObj.insert(QStringLiteral("variantSelections"), variantArr);
+			}
 			// Presentation state (see SceneStateData.h).
 			stateObj.insert(QStringLiteral("displayMode"), s.displayMode);
 			stateObj.insert(QStringLiteral("renderingMode"), s.renderingMode);

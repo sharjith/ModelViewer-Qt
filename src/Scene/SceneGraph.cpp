@@ -899,6 +899,7 @@ void SceneGraph::setActiveVariantInSet(const QString& sourceFile, int setIndex, 
 {
     _activeVariantBySet[sourceFile][setIndex] = variantIndex;
     _activeVariantByFile[sourceFile] = variantIndex;
+    emit activeVariantsChanged();
 }
 
 int SceneGraph::activeVariantInSet(const QString& sourceFile, int setIndex) const

@@ -331,6 +331,7 @@ private:
 	// object, so these get disconnected from the old document and
 	// reconnected to the new one on every rebind instead.
 	QMetaObject::Connection _variantDataChangedConnection;
+	QMetaObject::Connection _activeVariantsChangedConnection;
 	QMetaObject::Connection _animationDataChangedConnection;
 	QMetaObject::Connection _gltfCameraDataChangedConnection;
 	QMetaObject::Connection _selectionSetsChangedConnection;

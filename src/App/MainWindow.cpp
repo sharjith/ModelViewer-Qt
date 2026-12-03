@@ -1416,6 +1416,7 @@ void MainWindow::rebindSharedPanelsTo(ModelViewer* viewer)
 		_sceneStatesPanel->refresh();
 
 		disconnect(_variantDataChangedConnection);
+		disconnect(_activeVariantsChangedConnection);
 		disconnect(_animationDataChangedConnection);
 		disconnect(_gltfCameraDataChangedConnection);
 		disconnect(_animationStateChangedConnection);
@@ -1564,6 +1565,7 @@ void MainWindow::rebindSharedPanelsTo(ModelViewer* viewer)
 	// previously bound and reconnect to the new one, same reasoning as the
 	// Environment panel's SceneGraph::lightDataChanged connection.
 	disconnect(_variantDataChangedConnection);
+	disconnect(_activeVariantsChangedConnection);
 	disconnect(_animationDataChangedConnection);
 	disconnect(_gltfCameraDataChangedConnection);
 	disconnect(_structureChangedForVariantsConnection);
@@ -1578,6 +1580,8 @@ void MainWindow::rebindSharedPanelsTo(ModelViewer* viewer)
 			[this]() { _sceneStatesPanel->refresh(); refreshDocumentDockTabStyling(activeMdiChild()); });
 		_variantDataChangedConnection = connect(sceneGraph, &SceneGraph::variantDataChanged, this,
 			[this]() { _materialVariantsPanel->refresh(); refreshDocumentDockTabStyling(activeMdiChild()); });
+		_activeVariantsChangedConnection = connect(sceneGraph, &SceneGraph::activeVariantsChanged, this,
+			[this]() { _materialVariantsPanel->syncActiveMarks(); });
 		// The Variants tab now lists every loaded file (not just ones that
 		// already carry KHR_materials_variants), so it needs to refresh
 		// whenever the scene structure changes too - e.g. a new file just
