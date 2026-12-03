@@ -65,7 +65,7 @@ Sizes: U7b medium, U7c medium, U7d large (shared shaders), U7e small, U7f medium
 
 ### V2. General variant sets (geometry, placement, visibility)
 
-Design as agreed on 2 December: lower each non-material variant set to per-variant nodes carrying their own geometry and transform, with a visibility table (the viewer already supports `KHR_node_visibility`); the Variants panel gets a set level so that independent sets are chosen separately; selecting a variant of one set no longer resets the others. Variant selection semantics are those of F10 (the library applies them; the importer only switches and reads).
+**Detailed design (3 December 2026, for the owner's review): [USD_V2_DESIGN.md](USD_V2_DESIGN.md).** Design as agreed on 2 December: lower each non-material variant set to per-variant nodes carrying their own geometry and transform, with a visibility table (the viewer already supports `KHR_node_visibility`); the Variants panel gets a set level so that independent sets are chosen separately; selecting a variant of one set no longer resets the others. Variant selection semantics are those of F10 (the library applies them; the importer only switches and reads).
 
 - **Size problem [Obs]:** the Kitchen has 392 sets and 954 variants and about 692 extra meshes beside 488 (about 2.4 times); extracting them all at load is too costly. This is where lazy loading (L1) matters: extract a variant's subtree only when it is first chosen.
 - **Source to read first:** O5 (UsdShade/UsdMtlx), A1 composition (re-check instancing, because variants inside native-instance prototypes are skipped today).
