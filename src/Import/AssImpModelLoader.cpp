@@ -1583,7 +1583,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 				// Variant sets and the meshes a variant hides or shows (V2a). One set alone is the flat list the panel always showed.
 				if (_usd.variantSets.size() > 1 || !_usd.variantHiddenMeshes.empty() || !_usd.variantShownMeshes.empty())
 					for (const auto& set : _usd.variantSets)
-						_variantData.sets.append({ QString::fromStdString(set.label), set.first, set.count });
+						_variantData.sets.append({ QString::fromStdString(set.label), set.first, set.count, set.selected >= 0 ? set.first + set.selected : -1 });
 				for (const auto& entry : _usd.variantHiddenMeshes)
 					for (const unsigned mesh : entry.second)
 						_variantData.hiddenMeshes[entry.first].append(static_cast<int>(mesh));

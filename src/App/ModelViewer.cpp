@@ -6661,7 +6661,9 @@ void ModelViewer::exportModelDialog()
 	// mis-associate meshes/materials for a freshly rebuilt, selection-filtered export scene.
 	std::vector<SceneMesh*> triMeshes;
 	// Parts of variants that are not chosen (hidden extras, base meshes a chosen variant replaces) are not part of the model as shown.
-	const QSet<QUuid> variantExcluded = variantHiddenMeshUuids();
+	// A USD file keeps them: they are written as variant sets (hidden or shown by the variants).
+	const bool exportsUsd = isUsdFormat(filterToFormatId.value(selectedFilter));
+	const QSet<QUuid> variantExcluded = exportsUsd ? QSet<QUuid>() : variantHiddenMeshUuids();
 	auto resolver = [this, exportSelectedOnly, &selectedMeshUuidSet, &triMeshes, &variantExcluded](const QUuid& uuid) -> SceneMesh* {
 		if (exportSelectedOnly && !selectedMeshUuidSet.contains(uuid))
 			return nullptr;
@@ -6855,6 +6857,15 @@ void ModelViewer::exportModelDialog()
 		{
 			GltfVariantData vd = _sceneGraph->variantDataForFile(variantFile);
 			expSettings.variantNames = vd.variantNames;
+			// Several sets, or variants that hide and show meshes (USD): the sets, what each has chosen and what the variants hide or show.
+			if (!vd.sets.isEmpty())
+			{
+				expSettings.variantFile = variantFile;
+				for (int s = 0; s < vd.sets.size(); ++s)
+					expSettings.variantSets.append({ vd.sets[s].label, vd.sets[s].first, vd.sets[s].count, _sceneGraph->activeVariantInSet(variantFile, s) });
+				expSettings.variantHiddenMeshes = vd.hiddenMeshes;
+				expSettings.variantShownMeshes = vd.shownMeshes;
+			}
 		}
 	}
 

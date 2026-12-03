@@ -65,6 +65,24 @@ struct MeshVariant
     unsigned material = 0;
 };
 
+// Variants that show or hide a mesh: in variant `variant` the mesh `mesh` (scene mesh index) is visible or not.
+struct MeshVisibilityVariant
+{
+    unsigned mesh = 0;
+    int variant = 0;
+    bool visible = true;
+};
+
+// One variant set: the variants [first, first + count) of Options::variantNames; `selected` (an index within the set, -1: the file's own
+// selection) is the variant the viewer had chosen.
+struct VariantSetSpec
+{
+    std::string name;
+    size_t first = 0;
+    size_t count = 0;
+    int selected = -1;
+};
+
 struct Options
 {
     std::string path;                     // UTF-8 path of the file; its extension (.usda or .usdc) selects the encoding
@@ -83,6 +101,8 @@ struct Options
     std::string variantSetName = "materialVariant";
     std::vector<std::string> variantNames;
     std::vector<MeshVariant> meshVariants;
+    std::vector<MeshVisibilityVariant> visibilityVariants; // variants that hide or show meshes (step V4b)
+    std::vector<VariantSetSpec> variantSets;               // empty: the whole variantNames list is one set called variantSetName
 };
 
 struct Result

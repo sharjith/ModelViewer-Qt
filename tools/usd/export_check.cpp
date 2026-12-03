@@ -227,6 +227,22 @@ int main(int argc, char** argv)
             for (const auto& material : mesh.second)
                 for (const int variant : material.second)
                     options.meshVariants.push_back({ mesh.first, variant, material.first });
+        // variant sets, and the meshes the variants hide or show (step V4b); the flat names of a file with several sets carry the label as a prefix
+        for (const UsdImport::ImportResult::VariantSetInfo& set : a.variantSets)
+        {
+            const std::string prefix = set.label + ": ";
+            if (a.variantSets.size() > 1)
+                for (int v = set.first; v < set.first + set.count; ++v)
+                    if (options.variantNames[v].rfind(prefix, 0) == 0)
+                        options.variantNames[v].erase(0, prefix.size());
+            options.variantSets.push_back({ set.label, static_cast<size_t>(set.first), static_cast<size_t>(set.count), -1 });
+        }
+        for (const auto& entry : a.variantHiddenMeshes)
+            for (const unsigned mesh : entry.second)
+                options.visibilityVariants.push_back({ mesh, entry.first, false });
+        for (const auto& entry : a.variantShownMeshes)
+            for (const unsigned mesh : entry.second)
+                options.visibilityVariants.push_back({ mesh, entry.first, true });
         const UsdExport::Result written = UsdExport::write(a.scene.get(), options);
         for (const std::string& warning : written.warnings)
             std::printf("export warning: %s\n", warning.c_str());
@@ -274,6 +290,22 @@ int main(int argc, char** argv)
                     includes(tb, ta) ? "same" : "DIFFERENT");
         if (!includes(tb, ta))
             return 5;
+    }
+    {
+        // variants that hide or show meshes: how many sets, and how many hide and show entries (the same meshes, as sets of pairs)
+        auto entries = [](const std::map<int, std::vector<unsigned>>& table) {
+            size_t n = 0;
+            for (const auto& e : table)
+                n += e.second.size();
+            return n;
+        };
+        const size_t hideA = entries(a.variantHiddenMeshes), showA = entries(a.variantShownMeshes);
+        const size_t hideB = entries(b.variantHiddenMeshes), showB = entries(b.variantShownMeshes);
+        const bool same = a.variantSets.size() == b.variantSets.size() && hideA == hideB && showA == showB;
+        std::printf("visibility variants: %zu sets, %zu hide, %zu show entries -> %zu sets, %zu hide, %zu show: %s\n", a.variantSets.size(), hideA, showA,
+                    b.variantSets.size(), hideB, showB, same ? "same" : "DIFFERENT");
+        if (!same)
+            return 6;
     }
     std::printf("meshes: %u -> %u, skinned: ", sa->mNumMeshes, sb->mNumMeshes);
     unsigned skinnedA = 0, skinnedB = 0;

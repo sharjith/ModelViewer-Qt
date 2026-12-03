@@ -38,6 +38,7 @@ struct GltfVariantSet
     QString label;      // shown as the set's row when the file has more than one set
     int     first = 0;
     int     count = 0;
+    int     selected = -1;  // index into variantNames of the variant the file selects itself (-1: none); the radio mark starts there
 };
 
 // All variant information for one loaded glTF/GLB file.

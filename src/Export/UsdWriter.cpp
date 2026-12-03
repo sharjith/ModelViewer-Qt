@@ -390,6 +390,43 @@ ExportResult UsdWriter::write(const ExportRequest& request) const
             }
         }
     }
+    // Variant sets (step V4b): the sets of the file, and the meshes each variant hides or shows.
+    if (request.settings && !request.settings->variantSets.isEmpty() && !options.variantNames.empty() && request.meshes
+        && request.meshes->size() == request.scene->mNumMeshes)
+    {
+        const AssImpMeshExporter::ExportSettings& settings = *request.settings;
+        for (const AssImpMeshExporter::ExportSettings::VariantSetChoice& choice : settings.variantSets)
+        {
+            if (choice.first < 0 || choice.count <= 0 || static_cast<size_t>(choice.first + choice.count) > options.variantNames.size())
+                continue;
+            // the viewer's flat list prefixes the variants of a file with several sets by the label of the set
+            const std::string prefix = (choice.label + QStringLiteral(": ")).toUtf8().toStdString();
+            if (settings.variantSets.size() > 1)
+                for (int v = choice.first; v < choice.first + choice.count; ++v)
+                    if (options.variantNames[v].rfind(prefix, 0) == 0)
+                        options.variantNames[v].erase(0, prefix.size());
+            options.variantSets.push_back({ choice.label.toUtf8().toStdString(), static_cast<size_t>(choice.first), static_cast<size_t>(choice.count),
+                                            (choice.selected >= choice.first && choice.selected < choice.first + choice.count) ? choice.selected - choice.first : -1 });
+        }
+        std::map<int, unsigned> exportedMesh; // scene index of the variant file -> mesh of the exported scene
+        for (unsigned i = 0; i < request.scene->mNumMeshes; ++i)
+        {
+            const SceneMesh* source = (*request.meshes)[i];
+            if (source && source->getSourceFile() == settings.variantFile)
+                exportedMesh[source->getSceneIndex()] = i;
+        }
+        auto addVisibility = [&](const QHash<int, QVector<int>>& table, bool visible) {
+            for (auto it = table.cbegin(); it != table.cend(); ++it)
+                for (const int sceneIndex : it.value())
+                {
+                    const auto mesh = exportedMesh.find(sceneIndex);
+                    if (mesh != exportedMesh.end())
+                        options.visibilityVariants.push_back({ mesh->second, it.key(), visible });
+                }
+        };
+        addVisibility(settings.variantHiddenMeshes, false);
+        addVisibility(settings.variantShownMeshes, true);
+    }
     const QStringList unsupported = describer.unsupportedFeatures();
     if (!unsupported.isEmpty())
         session.warn(QStringLiteral("UsdPreviewSurface has no input for: %1").arg(unsupported.join(QStringLiteral("; "))));

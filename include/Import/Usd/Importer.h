@@ -46,6 +46,7 @@ struct ImportResult
         std::string label;   // "<holder> (<set>)"
         int first = 0;       // first index into variantNames
         int count = 0;
+        int selected = -1;   // the variant (index within the set) the file itself selects; -1 when it selects none
     };
     std::vector<VariantSetInfo> variantSets;
     std::map<int, std::vector<unsigned>> variantHiddenMeshes;

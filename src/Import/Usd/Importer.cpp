@@ -2673,6 +2673,7 @@ struct MaterialVariantSet
 {
     std::string holder, setName;
     std::vector<std::string> variantNames;
+    int selected = -1;                                                        // the variant the file selects
     std::map<unsigned, std::map<unsigned, std::vector<int>>> materialsByMesh; // aiMesh -> material -> indices into variantNames
 };
 
@@ -2719,6 +2720,7 @@ struct SubsetVariantSet
 {
     std::string holder, setName;
     std::vector<std::string> variantNames;
+    int selected = -1;                                // the variant the file selects
     std::vector<std::vector<unsigned>> hidden, shown; // per variant: scene meshes hidden / shown compared with the file's selection
 };
 
@@ -2823,6 +2825,9 @@ bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, co
     out.holder = holder.GetName().GetString();
     out.setName = setName;
     out.variantNames = names;
+    out.selected = static_cast<int>(std::find(names.begin(), names.end(), original) - names.begin());
+    if (out.selected >= static_cast<int>(names.size()))
+        out.selected = -1;
     out.hidden.assign(names.size(), {});
     out.shown.assign(names.size(), {});
     bool any = false;
@@ -2980,6 +2985,9 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx, aiNode* 
             found.holder = holder.GetName().GetString();
             found.setName = setName;
             found.variantNames = names;
+            found.selected = static_cast<int>(std::find(names.begin(), names.end(), original) - names.begin());
+            if (found.selected >= static_cast<int>(names.size()))
+                found.selected = -1;
             bool anyBinding = false;
             std::string why;
             for (size_t v = 0; ok && v < names.size(); ++v)
@@ -3061,7 +3069,7 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx, aiNode* 
     for (const MaterialVariantSet& set : accepted)
     {
         const int base = static_cast<int>(ctx.result.variantNames.size());
-        ctx.result.variantSets.push_back({ set.holder + " (" + set.setName + ")", base, static_cast<int>(set.variantNames.size()) });
+        ctx.result.variantSets.push_back({ set.holder + " (" + set.setName + ")", base, static_cast<int>(set.variantNames.size()), set.selected });
         for (const std::string& name : set.variantNames)
             ctx.result.variantNames.push_back(several ? set.holder + " (" + set.setName + "): " + name : name);
         for (const auto& mesh : set.materialsByMesh)
@@ -3078,7 +3086,7 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx, aiNode* 
     for (const SubsetVariantSet& set : subsets)
     {
         const int base = static_cast<int>(ctx.result.variantNames.size());
-        ctx.result.variantSets.push_back({ set.holder + " (" + set.setName + ")", base, static_cast<int>(set.variantNames.size()) });
+        ctx.result.variantSets.push_back({ set.holder + " (" + set.setName + ")", base, static_cast<int>(set.variantNames.size()), set.selected });
         for (size_t v = 0; v < set.variantNames.size(); ++v)
         {
             ctx.result.variantNames.push_back(several ? set.holder + " (" + set.setName + "): " + set.variantNames[v] : set.variantNames[v]);

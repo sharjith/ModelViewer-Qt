@@ -41,6 +41,7 @@
 #include <pxr/usd/usd/prim.h>
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usd/variantSets.h>
+#include <pxr/usd/usdGeom/imageable.h>
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/pointBased.h>
@@ -1078,19 +1079,17 @@ void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*,
     }
 }
 
-// Material variants: a variant set on the root prim; each variant binds every mesh it concerns. The meshes carry no binding of their own (it
-// would beat the variants), so every variant also binds the meshes it does not change to their own material. The variant that restores the
-// own material of every mesh is selected; when no variant does, a variant "Default" is added for it.
-void writeMaterialVariants(Run& run, const SdfPath& rootPath)
+// Variant sets on the root prim. A set changes materials (every variant binds each mesh it concerns; the meshes carry no binding of their
+// own, it would beat the variants, so every variant also binds the meshes it does not change to their own material), the visibility of
+// meshes (levels of detail, parts that come and go: every variant states each controlled mesh visible or invisible), or both. The variant
+// that restores the own material and visibility of every mesh is the file's own selection; when no variant does, a variant "Default" is added
+// for it. The variant the viewer had chosen is selected (the own selection when none was chosen).
+size_t writeVariantSet(Run& run, const UsdPrim& holder, const std::string& setName, size_t first, size_t count, int selected,
+                       std::unordered_set<std::string>& usedSetNames)
 {
     const Options& o = run.options;
-    if (o.variantNames.empty() || o.meshVariants.empty())
-        return;
-    UsdPrim holder = run.stage->GetPrimAtPath(rootPath);
-    if (!holder)
-        return;
 
-    // per controlled mesh: its own material and the material of each variant (-1: the own one)
+    // per controlled mesh: its own material and the material of each variant of the set (-1: the own one)
     struct Controlled
     {
         SdfPath path;
@@ -1101,36 +1100,61 @@ void writeMaterialVariants(Run& run, const SdfPath& rootPath)
     for (const MeshVariant& mv : o.meshVariants)
     {
         const auto path = run.meshPath.find(mv.mesh);
-        if (path == run.meshPath.end() || mv.variant < 0 || static_cast<size_t>(mv.variant) >= o.variantNames.size())
+        if (path == run.meshPath.end() || mv.variant < static_cast<int>(first) || static_cast<size_t>(mv.variant) >= first + count)
             continue;
         Controlled& c = controlled[mv.mesh];
         if (c.byVariant.empty())
         {
             c.path = path->second;
             c.own = run.scene->mMeshes[mv.mesh]->mMaterialIndex;
-            c.byVariant.assign(o.variantNames.size(), -1);
+            c.byVariant.assign(count, -1);
         }
-        c.byVariant[mv.variant] = static_cast<long>(mv.material);
+        c.byVariant[static_cast<size_t>(mv.variant) - first] = static_cast<long>(mv.material);
     }
-    if (controlled.empty())
-        return;
 
-    // which variant restores every mesh's own material
+    // per mesh the set hides or shows: what each variant says (-1: nothing, 0: invisible, 1: visible) and the state without a variant
+    struct Shown
+    {
+        SdfPath path;
+        std::vector<int> byVariant;
+        bool base = true;
+    };
+    std::map<unsigned, Shown> shown;
+    for (const MeshVisibilityVariant& mv : o.visibilityVariants)
+    {
+        const auto path = run.meshPath.find(mv.mesh);
+        if (path == run.meshPath.end() || mv.variant < static_cast<int>(first) || static_cast<size_t>(mv.variant) >= first + count)
+            continue;
+        Shown& s = shown[mv.mesh];
+        if (s.byVariant.empty())
+        {
+            s.path = path->second;
+            s.byVariant.assign(count, -1);
+        }
+        s.byVariant[static_cast<size_t>(mv.variant) - first] = mv.visible ? 1 : 0;
+        s.base = !mv.visible; // a variant that hides the mesh found it visible, one that shows it found it hidden
+    }
+    if (controlled.empty() && shown.empty())
+        return 0;
+
+    // which variant restores every mesh's own material and visibility
     long defaultVariant = -1;
-    for (size_t v = 0; v < o.variantNames.size() && defaultVariant < 0; ++v)
+    for (size_t v = 0; v < count && defaultVariant < 0; ++v)
     {
         bool all = true;
         for (const auto& entry : controlled)
             all = all && (entry.second.byVariant[v] < 0 || static_cast<unsigned>(entry.second.byVariant[v]) == entry.second.own);
+        for (const auto& entry : shown)
+            all = all && (entry.second.byVariant[v] < 0 || (entry.second.byVariant[v] == 1) == entry.second.base);
         if (all)
             defaultVariant = static_cast<long>(v);
     }
 
-    UsdVariantSet set = holder.GetVariantSets().AddVariantSet(o.variantSetName);
+    UsdVariantSet set = holder.GetVariantSets().AddVariantSet(primName(setName, "Variants", usedSetNames));
     std::unordered_set<std::string> used;
     std::vector<std::string> names;
-    for (const std::string& name : o.variantNames)
-        names.push_back(primName(name, "Variant", used));
+    for (size_t v = 0; v < count; ++v)
+        names.push_back(primName(o.variantNames[first + v], "Variant", used));
     if (defaultVariant < 0)
     {
         names.push_back(primName("Default", "Variant", used));
@@ -1158,9 +1182,38 @@ void writeMaterialVariants(Run& run, const SdfPath& rootPath)
             if (mesh && material)
                 UsdShadeMaterialBindingAPI::Apply(mesh).Bind(UsdShadeMaterial(material));
         }
+        for (const auto& entry : shown)
+        {
+            const Shown& s = entry.second;
+            const int state = v < s.byVariant.size() ? s.byVariant[v] : -1;
+            const bool visible = state < 0 ? s.base : state == 1;
+            const UsdPrim mesh = run.stage->GetPrimAtPath(s.path);
+            if (mesh)
+                UsdGeomImageable(mesh).GetVisibilityAttr().Set(visible ? UsdGeomTokens->inherited : UsdGeomTokens->invisible);
+        }
     }
-    set.SetVariantSelection(names[static_cast<size_t>(defaultVariant)]);
-    run.result.variants = names.size();
+    const size_t choice = (selected >= 0 && static_cast<size_t>(selected) < count) ? static_cast<size_t>(selected) : static_cast<size_t>(defaultVariant);
+    set.SetVariantSelection(names[choice]);
+    return names.size();
+}
+
+void writeMaterialVariants(Run& run, const SdfPath& rootPath)
+{
+    const Options& o = run.options;
+    if (o.variantNames.empty() || (o.meshVariants.empty() && o.visibilityVariants.empty()))
+        return;
+    UsdPrim holder = run.stage->GetPrimAtPath(rootPath);
+    if (!holder)
+        return;
+    std::unordered_set<std::string> usedSetNames;
+    size_t written = 0;
+    if (o.variantSets.empty())
+        written = writeVariantSet(run, holder, o.variantSetName, 0, o.variantNames.size(), -1, usedSetNames);
+    else
+        for (const VariantSetSpec& spec : o.variantSets)
+            if (spec.first + spec.count <= o.variantNames.size())
+                written += writeVariantSet(run, holder, spec.name, spec.first, spec.count, spec.selected, usedSetNames);
+    run.result.variants = written;
 }
 
 // Nodes below the joints that are not joints themselves: they cannot stay in the Xform tree and are not written.

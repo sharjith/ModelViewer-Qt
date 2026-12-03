@@ -75,6 +75,20 @@ public:
         // Ordered variant names for KHR_materials_variants export.
         // Leave empty to omit the extension from the output.
         QStringList variantNames;
+        // USD variant sets (several sets, or variants that hide and show meshes): each set owns the range [first, first + count) of
+        // variantNames; `selected` is the variant chosen in the viewer (-1: the file's own selection). variantHiddenMeshes / variantShownMeshes
+        // give per variant the scene meshes (SceneMesh::getSceneIndex of `variantFile`) it hides / shows compared with the file's own selection.
+        struct VariantSetChoice
+        {
+            QString label;
+            int first = 0;
+            int count = 0;
+            int selected = -1;
+        };
+        QVector<VariantSetChoice> variantSets;
+        QString variantFile;
+        QHash<int, QVector<int>> variantHiddenMeshes;
+        QHash<int, QVector<int>> variantShownMeshes;
         // Pointer-path animation data for KHR_animation_pointer injection.
         // Only relevant for glTF/GLB export; ignored for other formats.
         QVector<GltfAnimationData> animationDataList;

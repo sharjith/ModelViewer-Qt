@@ -862,6 +862,13 @@ void SceneGraph::setVariantData(const QString& sourceFile, const GltfVariantData
     _variantDataByFile[sourceFile] = data;
     _activeVariantByFile.insert(sourceFile, -1);
     _activeVariantBySet.remove(sourceFile);
+    // A variant the file selects itself starts as the chosen one of its set (its delta is empty: the model is as built).
+    for (int s = 0; s < data.sets.size(); ++s)
+        if (data.sets[s].selected >= 0)
+            _activeVariantBySet[sourceFile][s] = data.sets[s].selected;
+    // One set alone is shown as the flat list, which reads the file's single active variant.
+    if (data.sets.size() == 1 && data.sets[0].selected >= 0)
+        _activeVariantByFile[sourceFile] = data.sets[0].selected;
     emit variantDataChanged();
 }
 
