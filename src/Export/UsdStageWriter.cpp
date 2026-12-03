@@ -3,6 +3,8 @@
 
 #include "UsdStageWriter.h"
 
+#include <filesystem>
+#include <system_error>
 #include <assimp/material.h>
 #include <assimp/mesh.h>
 #include <assimp/scene.h>
@@ -1269,6 +1271,18 @@ Result write(const aiScene* scene, const Options& options)
         {
             run.result.message = "OpenUSD could not create the .usdz package (is the folder writable and the file not in use?)";
             return run.result;
+        }
+        if (!options.usdzPath.empty())
+        {
+            // A package is a 32-bit ZIP: nothing may reach 4 GiB (specification, "Package"). A file that does is not a valid package.
+            std::error_code ec;
+            const std::uintmax_t size = std::filesystem::file_size(std::filesystem::u8path(options.usdzPath), ec);
+            if (!ec && size >= 0xFFFFFFFFull)
+            {
+                std::filesystem::remove(std::filesystem::u8path(options.usdzPath), ec);
+                run.result.message = "the .usdz package would be 4 GB or larger, which the format does not allow (it is a 32-bit ZIP); export as .usd or .usdc with the textures next to it, or reduce the textures";
+                return run.result;
+            }
         }
     }
     catch (const std::exception& e)

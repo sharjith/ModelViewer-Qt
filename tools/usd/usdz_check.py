@@ -3,8 +3,8 @@
 Usage: python -I tools/usd/usdz_check.py file.usdz [...]
 
 Checks (research/usd/USD_RESEARCH.md, section 2.1): every entry is stored (no compression, no encryption), the data of every entry begins at a
-multiple of 64 bytes from the start of the package, the first entry is a USD layer (.usda, .usdc or .usd), and only the file types the
-specification allows are inside. It reads the zip directory itself, so it does not depend on what a zip library accepts.
+multiple of 64 bytes from the start of the package, the first entry is a USD layer (.usda, .usdc or .usd) and starts the file, the end record has no comment and nothing follows it,
+there are no Zip64 markers, and only the file types the specification allows are inside. It reads the zip directory itself, so it does not depend on what a zip library accepts.
 """
 import struct
 import sys
@@ -21,6 +21,14 @@ def check(path):
         print('%s: not a zip file' % path)
         return False
     count, cd_size, cd_offset = struct.unpack_from('<HII', data, eocd + 10)
+    # End of central directory: nothing after it (no archive comment, no trailing bytes); no Zip64 markers (a package is a 32-bit ZIP).
+    (comment_length,) = struct.unpack_from('<H', data, eocd + 20)
+    if comment_length != 0:
+        problems.append('archive comment of %d bytes' % comment_length)
+    if eocd + 22 + comment_length != len(data):
+        problems.append('%d bytes after the end record' % (len(data) - (eocd + 22 + comment_length)))
+    if b'PK' in data[max(0, eocd - 20):eocd] or count == 0xFFFF or cd_offset == 0xFFFFFFFF or cd_size == 0xFFFFFFFF:
+        problems.append('Zip64 package (must be 32-bit)')
     entries = []
     pos = cd_offset
     for _ in range(count):
@@ -48,6 +56,8 @@ def check(path):
         ext = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
         if ext not in ALLOWED:
             problems.append('%s: file type not allowed in a package' % name)
+    if first_data_offsets and entries and entries[0][5] != 0:
+        problems.append('the first entry does not start at the beginning of the file')
     if entries:
         first = entries[0][0]
         if first.rsplit('.', 1)[-1].lower() not in ('usda', 'usdc', 'usd'):
