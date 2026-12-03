@@ -21,6 +21,7 @@ struct Options
 {
     std::function<bool()> cancelled;    // polled between prims; true stops the import (read() then throws)
     std::function<void(int)> progress;  // per-mille of the whole import, roughly
+    size_t maxVariantMeshes = 4000;     // meshes built for variants that replace or add geometry (step V2b); further ones are left out and reported
 };
 
 struct ImportResult

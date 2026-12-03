@@ -154,7 +154,7 @@ void MaterialVariantsPanel::refresh()
                     child->setData(0, SetIndexRole, s);
                     setItem->addChild(child);
                 }
-                setItem->setExpanded(true);
+                setItem->setExpanded(vd.sets.size() <= 8); // a file with hundreds of sets (a kitchen) starts collapsed
             }
             fileItem->setExpanded(true);
             continue;

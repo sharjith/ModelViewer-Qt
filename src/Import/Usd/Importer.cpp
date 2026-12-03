@@ -78,6 +78,7 @@
 #include <pxr/usd/usdGeom/primvarsAPI.h>
 #include <pxr/usd/usdGeom/subset.h>
 #include <pxr/usd/usdGeom/tokens.h>
+#include <pxr/usd/usdGeom/xformCache.h>
 #include <pxr/usd/usdGeom/xformable.h>
 #include <pxr/usd/usdShade/connectableAPI.h>
 #include <pxr/usd/usdShade/input.h>
@@ -349,7 +350,8 @@ struct Context
     // Material variant sets (step V1): the meshes made from a USD mesh prim, as (material of the group of faces, index in `meshes`).
     std::map<SdfPath, std::vector<std::pair<int, int>>> meshGroups;
     size_t variantSetsMaterial = 0, variantSetsOther = 0, variantsMaterial = 0;
-    size_t variantSetsSubset = 0, variantsSubset = 0, subsetGeometryChanged = 0, subsetExtraMeshes = 0;
+    size_t variantSetsSubset = 0, variantsSubset = 0, subsetSkinnedSkipped = 0, subsetCapSkipped = 0, variantMeshesExtracted = 0;
+    std::map<SdfPath, aiNode*> nodeByPath;              // prim -> the node built for it (variant parts are hung below the nearest one)
     std::vector<std::string> variantRejections; // why a set was not taken as a material set (first few)
 
     // Native instancing (step U4): a mesh inside an instanced prototype is converted once; every instance's node refers to the same aiMesh
@@ -2475,6 +2477,7 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
             node->mChildren[i] = children[i].release();
         }
     }
+    ctx.nodeByPath[prim.GetPath()] = node.get();
     if (!visible)
         ctx.result.hiddenNodes.insert(node.get());
     if (xformable && xformable.TransformMightBeTimeVarying())
@@ -2625,7 +2628,7 @@ struct MaterialVariantSet
 // Subset variant sets (step V2a): sets whose variants show a different subset of the meshes (levels of detail, parts that come and go).
 struct MeshVisibility
 {
-    std::set<SdfPath> present, visible;
+    std::set<SdfPath> allPrims, present, visible;
     std::map<SdfPath, std::uint64_t> geometry; // of the visible meshes
 };
 
@@ -2634,6 +2637,7 @@ MeshVisibility meshVisibilityBelow(const UsdPrim& holder, Context& ctx)
     MeshVisibility state;
     for (const UsdPrim& prim : UsdPrimRange(holder))
     {
+        state.allPrims.insert(prim.GetPath());
         if (!prim.IsA<UsdGeomMesh>())
             continue;
         state.present.insert(prim.GetPath());
@@ -2673,9 +2677,85 @@ void appendMeshes(const Context& ctx, const SdfPath& path, std::vector<unsigned>
         into.push_back(static_cast<unsigned>(group.second));
 }
 
-// True (and `out` filled) when some variant of the set hides or shows converted meshes. What else the variants change (geometry of a mesh
-// that stays, meshes that exist only in a variant) is counted in the context and named in the report; it is not carried yet.
-bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, const std::string& setName, Context& ctx, SubsetVariantSet& out)
+void addHidden(aiNode* node, Context& ctx)
+{
+    ctx.result.hiddenNodes.insert(node);
+    for (unsigned i = 0; i < node->mNumChildren; ++i)
+        addHidden(node->mChildren[i], ctx);
+}
+
+// Builds the subtree of `prim` as the stage composes it now (a variant is chosen) and hangs it below the node of the nearest ancestor that has
+// one. The nodes start hidden; the meshes made are returned (indices of the scene's meshes). Skinned parts are not built here.
+std::vector<unsigned> extractVariantSubtree(const UsdPrim& prim, const SdfPath& holderPath, aiNode* root, Context& ctx)
+{
+    for (const UsdPrim& below : UsdPrimRange(prim))
+    {
+        const std::string type = below.GetTypeName().GetString();
+        if (type == "SkelRoot" || type == "Skeleton" || ctx.skinTargets.count(below.GetPath()))
+        {
+            ++ctx.subsetSkinnedSkipped;
+            return {};
+        }
+    }
+    // The nearest ancestor above the variant set's prim that has a node: the holder's own placement may depend on the variant, so the part is
+    // placed relative to something the variant does not move.
+    UsdPrim ancestor = prim.GetParent();
+    aiNode* parentNode = nullptr;
+    while (ancestor && !ancestor.IsPseudoRoot() && ancestor.GetPath().HasPrefix(holderPath))
+        ancestor = ancestor.GetParent();
+    while (ancestor && !ancestor.IsPseudoRoot())
+    {
+        const auto found = ctx.nodeByPath.find(ancestor.GetPath());
+        if (found != ctx.nodeByPath.end())
+        {
+            parentNode = found->second;
+            break;
+        }
+        ancestor = ancestor.GetParent();
+    }
+    if (!parentNode)
+        parentNode = root;
+
+    const size_t meshesBefore = ctx.meshes.size();
+    // The groups of the base meshes are not to be mixed with the ones made here.
+    std::vector<std::pair<SdfPath, size_t>> groupSizes;
+    for (const UsdPrim& below : UsdPrimRange(prim))
+        if (below.IsA<UsdGeomMesh>())
+        {
+            const auto it = ctx.meshGroups.find(below.GetPath());
+            groupSizes.emplace_back(below.GetPath(), it == ctx.meshGroups.end() ? 0 : it->second.size());
+        }
+    std::unique_ptr<aiNode> built = buildNode(prim, ctx, true, 0);
+    for (const auto& entry : groupSizes)
+    {
+        const auto it = ctx.meshGroups.find(entry.first);
+        if (it == ctx.meshGroups.end())
+            continue;
+        it->second.resize(entry.second);
+        if (it->second.empty())
+            ctx.meshGroups.erase(it);
+    }
+    if (!built)
+        return {};
+
+    // The placement relative to that ancestor, as the stage composes it with the variant chosen.
+    UsdGeomXformCache cache(ctx.time);
+    const GfMatrix4d world = cache.GetLocalToWorldTransform(prim);
+    const GfMatrix4d ancestorWorld = (ancestor && !ancestor.IsPseudoRoot() && parentNode != root) ? cache.GetLocalToWorldTransform(ancestor) : GfMatrix4d(1.0);
+    built->mTransformation = toAssimp(world * ancestorWorld.GetInverse());
+    addHidden(built.get(), ctx);
+    aiNode* raw = built.release();
+    parentNode->addChildren(1, &raw);
+
+    std::vector<unsigned> made;
+    for (size_t i = meshesBefore; i < ctx.meshes.size(); ++i)
+        made.push_back(static_cast<unsigned>(i));
+    return made;
+}
+
+// True (and `out` filled) when some variant of the set hides, shows, adds or replaces converted meshes. Meshes that exist only in a variant
+// and meshes whose geometry differs are built while the variant is chosen (hidden until it is); skinned ones and ones over the cap are counted.
+bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, const std::string& setName, Context& ctx, SubsetVariantSet& out, aiNode* root)
 {
     UsdPrim holder = stage->GetPrimAtPath(holderPath);
     if (!holder)
@@ -2691,7 +2771,6 @@ bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, co
     out.variantNames = names;
     out.hidden.assign(names.size(), {});
     out.shown.assign(names.size(), {});
-    std::set<SdfPath> geometryChanged, extra;
     bool any = false;
     for (size_t v = 0; v < names.size(); ++v)
     {
@@ -2709,15 +2788,51 @@ bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, co
         for (const SdfPath& path : state.visible)
             if (!base.visible.count(path))
                 appendMeshes(ctx, path, out.shown[v]);
+        // Parts that exist only in this variant, and meshes whose geometry differs from the base: built from the stage while it is chosen.
+        std::vector<SdfPath> replaced, newRoots;
         for (const auto& entry : state.geometry)
         {
             const auto before = base.geometry.find(entry.first);
-            if (before != base.geometry.end() && before->second != entry.second)
-                geometryChanged.insert(entry.first);
+            if (before != base.geometry.end() && before->second != entry.second && ctx.meshGroups.count(entry.first))
+                replaced.push_back(entry.first);
         }
-        for (const SdfPath& path : state.present)
-            if (!base.present.count(path))
-                extra.insert(path);
+        for (const UsdPrim& prim : UsdPrimRange(holder))
+        {
+            const SdfPath& path = prim.GetPath();
+            if (base.allPrims.count(path))
+                continue;
+            bool covered = false;
+            for (const SdfPath& known : newRoots)
+                covered = covered || path.HasPrefix(known);
+            if (!covered)
+                newRoots.push_back(path);
+        }
+        const auto extract = [&](const SdfPath& path) {
+            const UsdPrim prim = stage->GetPrimAtPath(path);
+            if (!prim)
+                return std::vector<unsigned>();
+            if (ctx.variantMeshesExtracted >= ctx.options.maxVariantMeshes)
+            {
+                ++ctx.subsetCapSkipped;
+                return std::vector<unsigned>();
+            }
+            std::vector<unsigned> made = extractVariantSubtree(prim, holderPath, root, ctx);
+            ctx.variantMeshesExtracted += made.size();
+            return made;
+        };
+        for (const SdfPath& path : newRoots)
+        {
+            const std::vector<unsigned> made = extract(path);
+            out.shown[v].insert(out.shown[v].end(), made.begin(), made.end());
+        }
+        for (const SdfPath& path : replaced)
+        {
+            const std::vector<unsigned> made = extract(path);
+            if (made.empty())
+                continue;
+            appendMeshes(ctx, path, out.hidden[v]); // the base mesh gives way to the variant's
+            out.shown[v].insert(out.shown[v].end(), made.begin(), made.end());
+        }
         if (!out.hidden[v].empty() || !out.shown[v].empty())
             any = true;
     }
@@ -2732,15 +2847,10 @@ bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, co
     }
     ctx.bindingsCache.clear();
     ctx.collectionCache.clear();
-    if (any)
-    {
-        ctx.subsetGeometryChanged += geometryChanged.size();
-        ctx.subsetExtraMeshes += extra.size();
-    }
     return any;
 }
 
-void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
+void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx, aiNode* root)
 {
     std::vector<SdfPath> holders; // paths, not handles: switching a selection can recompose (and expire) prims below it
     for (const UsdPrim& prim : stage->Traverse())
@@ -2874,7 +2984,7 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
             restore();
             if (ok && anyBinding)
                 accepted.push_back(std::move(found));
-            else if (SubsetVariantSet subset; analyseSubsetSet(stage, holderPath, setName, ctx, subset))
+            else if (SubsetVariantSet subset; analyseSubsetSet(stage, holderPath, setName, ctx, subset, root))
                 subsets.push_back(std::move(subset));
             else
             {
@@ -2992,7 +3102,7 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     }
 
     ctx.check();
-    collectMaterialVariants(stage, ctx); // may add materials: before they are handed to the scene
+    collectMaterialVariants(stage, ctx, root.get()); // may add materials and meshes: before they are handed to the scene
     buildClips(root.get(), ctx);
     ctx.bindingsCache.clear();
     ctx.collectionCache.clear();
@@ -3047,9 +3157,12 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     {
         w.push_back("USD variants: " + std::to_string(ctx.variantSetsSubset) + " variant sets that show a different subset of the meshes (levels of detail, parts that come and go) are in the variant list ("
                     + std::to_string(ctx.variantsSubset) + " variants; each set is chosen on its own).");
-        if (ctx.subsetGeometryChanged || ctx.subsetExtraMeshes)
-            w.push_back("USD note: those sets also change the geometry of " + std::to_string(ctx.subsetGeometryChanged) + " meshes that stay and add "
-                        + std::to_string(ctx.subsetExtraMeshes) + " meshes that exist only in a variant; that is not carried yet, only the hidden and shown meshes are.");
+        if (ctx.variantMeshesExtracted)
+            w.push_back("USD variants: " + std::to_string(ctx.variantMeshesExtracted) + " meshes that exist only in a variant, or replace a mesh of the file's own selection, were built from the variants; they stay hidden until the variant is chosen.");
+        if (ctx.subsetSkinnedSkipped)
+            w.push_back("USD note: " + std::to_string(ctx.subsetSkinnedSkipped) + " skinned parts that a variant adds or replaces are not carried yet.");
+        if (ctx.subsetCapSkipped)
+            w.push_back("USD note: " + std::to_string(ctx.subsetCapSkipped) + " variant parts were left out because the file already built " + std::to_string(ctx.options.maxVariantMeshes) + " variant meshes (the limit).");
     }
     for (const std::string& reason : ctx.variantRejections)
     {

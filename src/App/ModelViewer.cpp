@@ -1401,6 +1401,29 @@ void ModelViewer::applyVariant(const QString& sourceFile, int variantIndex)
 			applyVariantInSet(sourceFile, set, -1);
 }
 
+QSet<QUuid> ModelViewer::variantHiddenMeshUuids() const
+{
+	QSet<QUuid> excluded;
+	if (!_viewportWidget || !_sceneGraph)
+		return excluded;
+	const QSet<QUuid> visible = getVisibleUuids();
+	for (const QString& file : _sceneGraph->filesWithVariants())
+	{
+		const GltfVariantData data = _sceneGraph->variantDataForFile(file);
+		if (!data.hasSubsetEffects())
+			continue;
+		QSet<int> controlled; // scene meshes some variant of this file hides or shows
+		for (auto it = data.hiddenMeshes.cbegin(); it != data.hiddenMeshes.cend(); ++it)
+			controlled.unite(QSet<int>(it.value().begin(), it.value().end()));
+		for (auto it = data.shownMeshes.cbegin(); it != data.shownMeshes.cend(); ++it)
+			controlled.unite(QSet<int>(it.value().begin(), it.value().end()));
+		for (SceneMesh* mesh : _viewportWidget->getMeshStore())
+			if (mesh && mesh->getSourceFile() == file && controlled.contains(mesh->getSceneIndex()) && !visible.contains(mesh->uuid()))
+				excluded.insert(mesh->uuid());
+	}
+	return excluded;
+}
+
 void ModelViewer::applyVariantInSet(const QString& sourceFile, int setIndex, int variantIndex)
 {
 	if (!_viewportWidget || !_sceneGraph)
@@ -6613,8 +6636,12 @@ void ModelViewer::exportModelDialog()
 	// which assumes mesh-array positions match the ORIGINAL import scene and would
 	// mis-associate meshes/materials for a freshly rebuilt, selection-filtered export scene.
 	std::vector<SceneMesh*> triMeshes;
-	auto resolver = [this, exportSelectedOnly, &selectedMeshUuidSet, &triMeshes](const QUuid& uuid) -> SceneMesh* {
+	// Parts of variants that are not chosen (hidden extras, base meshes a chosen variant replaces) are not part of the model as shown.
+	const QSet<QUuid> variantExcluded = variantHiddenMeshUuids();
+	auto resolver = [this, exportSelectedOnly, &selectedMeshUuidSet, &triMeshes, &variantExcluded](const QUuid& uuid) -> SceneMesh* {
 		if (exportSelectedOnly && !selectedMeshUuidSet.contains(uuid))
+			return nullptr;
+		if (variantExcluded.contains(uuid))
 			return nullptr;
 		SceneMesh* mesh = _viewportWidget->getMeshByUuid(uuid);
 		if (mesh)

@@ -368,6 +368,47 @@ int main(int argc, char** argv)
     collect(scene->mRootNode, aiMatrix4x4(), byName, meshWorlds, nodes, jointNodes);
     std::printf("scene: %u meshes, %zu nodes (%zu joint nodes)\n", scene->mNumMeshes, nodes, jointNodes);
 
+    // Variants that replace parts: where the hidden and the shown meshes sit in the world (they should be about the same place).
+    if (!result.variantShownMeshes.empty())
+    {
+        const auto centreOf = [&](const std::vector<unsigned>& meshes, aiVector3D& centre) {
+            aiVector3D lo(1e30f, 1e30f, 1e30f), hi(-1e30f, -1e30f, -1e30f);
+            bool any = false;
+            for (const unsigned m : meshes)
+            {
+                const auto world = meshWorlds.find(m);
+                if (m >= scene->mNumMeshes || world == meshWorlds.end() || world->second.empty())
+                    continue;
+                const aiMesh* mesh = scene->mMeshes[m];
+                for (unsigned i = 0; i < mesh->mNumVertices; ++i)
+                {
+                    const aiVector3D p = world->second.front() * mesh->mVertices[i];
+                    lo = aiVector3D(std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z));
+                    hi = aiVector3D(std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z));
+                    any = true;
+                }
+            }
+            centre = (lo + hi) * 0.5f;
+            return any;
+        };
+        std::vector<std::pair<double, int>> distances;
+        for (const auto& shown : result.variantShownMeshes)
+        {
+            const auto hidden = result.variantHiddenMeshes.find(shown.first);
+            if (hidden == result.variantHiddenMeshes.end())
+                continue;
+            aiVector3D a, b;
+            if (centreOf(hidden->second, a) && centreOf(shown.second, b))
+                distances.emplace_back((a - b).Length(), shown.first);
+        }
+        std::sort(distances.rbegin(), distances.rend());
+        std::printf("variant replacements: %zu pairs; farthest hidden-to-shown centre distances (scene units):\n", distances.size());
+        for (size_t i = 0; i < distances.size() && i < 6; ++i)
+            std::printf("  variant %d '%s': %g\n", distances[i].second, result.variantNames[static_cast<size_t>(distances[i].second)].c_str(), distances[i].first);
+        if (!distances.empty())
+            std::printf("  median %g\n", distances[distances.size() / 2].first);
+    }
+
     size_t skinned = 0, checkedVertices = 0, badVertices = 0, missingNodes = 0, zeroWeight = 0;
     double worstError = 0.0, worstScale = 0.0;
     unsigned maxBones = 0;

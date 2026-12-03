@@ -372,6 +372,8 @@ public:
 	void applyVariant(const QString& sourceFile, int variantIndex);
 	// Chooses a variant of one variant set (-1 = that set's default); the other sets of the file keep their choice (USD, step V2a).
 	void applyVariantInSet(const QString& sourceFile, int setIndex, int variantIndex);
+	// Meshes that variants show or hide and that are not displayed now (the parts of the variants not chosen); an export leaves them out.
+	QSet<QUuid> variantHiddenMeshUuids() const;
 
 	// Extracted from what used to be inline lambdas on
 	// MaterialVariantsPanel::variantDeleteRequested/
