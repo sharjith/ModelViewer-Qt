@@ -18,12 +18,15 @@
 #include <QFocusEvent>
 #include <QFontMetrics>
 #include <QFrame>
+#include <QGuiApplication>
+#include <QClipboard>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLinearGradient>
+#include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
@@ -717,6 +720,14 @@ void StartPageWidget::refreshRecentFiles()
 	{
 		auto* row = new RecentFileButton(path, host);
 		connect(row, &QAbstractButton::clicked, this, [this, path]() { emit openFileRequested(path); });
+		// Right click: copy the full path (native separators) to the clipboard.
+		row->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(row, &QWidget::customContextMenuRequested, this, [row, path](const QPoint& pos) {
+			QMenu menu(row);
+			QAction* copyPath = menu.addAction(tr("Copy Path"));
+			if (menu.exec(row->mapToGlobal(pos)) == copyPath)
+				QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(path));
+		});
 		_recentLayout->addWidget(row);
 		++shown;
 	}
