@@ -2,6 +2,7 @@
 
 #include "ExportSession.h"
 #include "GltfTextureStore.h"
+#include "GltfVariantData.h"
 #include "Material.h"
 #include "SceneMesh.h"
 #include "UsdStageWriter.h"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace
 {
@@ -334,6 +336,58 @@ ExportResult UsdWriter::write(const ExportRequest& request) const
                 fallbackName = QString::fromUtf8(aiName.C_Str());
             options.materials[mesh->mMaterialIndex] = describer.describe(material, fallbackName);
             options.materialDescribed[mesh->mMaterialIndex] = true;
+        }
+    }
+    // Material variants (KHR_materials_variants and the USD variant sets the viewer imported): the variant materials are described after the
+    // scene's own, and every mesh lists which material each of its variants uses. The mesh's own material is the default (nothing selected).
+    if (request.settings && !request.settings->variantNames.isEmpty() && request.meshes && request.meshes->size() == request.scene->mNumMeshes)
+    {
+        for (const QString& name : request.settings->variantNames)
+            options.variantNames.push_back(name.toUtf8().toStdString());
+        std::map<std::pair<QString, int>, unsigned> variantSlot; // (source file, variant material key) -> index in options.materials
+        for (unsigned i = 0; i < request.scene->mNumMeshes; ++i)
+        {
+            const aiMesh* mesh = request.scene->mMeshes[i];
+            const SceneMesh* source = (*request.meshes)[i];
+            if (!mesh || !source || !source->hasVariants() || source->variantMappings().isEmpty() || mesh->mMaterialIndex >= materialCount)
+                continue;
+            const QString file = source->getSourceFile();
+            const int defaultKey = source->getOriginalMaterialIndex();
+            const QMap<int, Material>& variantMaterials = source->allVariantMaterials();
+            for (const GltfVariantMapping& mapping : source->variantMappings())
+            {
+                int slot = -1;
+                if (mapping.materialIndex == defaultKey)
+                {
+                    slot = static_cast<int>(mesh->mMaterialIndex);
+                }
+                else if (variantMaterials.contains(mapping.materialIndex))
+                {
+                    const std::pair<QString, int> id(file, mapping.materialIndex);
+                    const auto known = variantSlot.find(id);
+                    if (known != variantSlot.end())
+                    {
+                        slot = static_cast<int>(known->second);
+                    }
+                    else
+                    {
+                        const Material& variantMaterial = variantMaterials.value(mapping.materialIndex);
+                        options.materials.push_back(describer.describe(variantMaterial, QStringLiteral("Variant material %1").arg(mapping.materialIndex)));
+                        options.materialDescribed.push_back(true);
+                        slot = static_cast<int>(options.materials.size()) - 1;
+                        variantSlot[id] = static_cast<unsigned>(slot);
+                    }
+                }
+                if (slot < 0)
+                {
+                    session.warn(QStringLiteral("mesh \"%1\": a material variant refers to material %2, which was not found; the mapping is left out")
+                                     .arg(source->getName())
+                                     .arg(mapping.materialIndex));
+                    continue;
+                }
+                for (const int variant : mapping.variantIndices)
+                    options.meshVariants.push_back({ i, variant, static_cast<unsigned>(slot) });
+            }
         }
     }
     const QStringList unsupported = describer.unsupportedFeatures();

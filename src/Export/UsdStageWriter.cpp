@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <functional>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -24,13 +27,18 @@
 #include <pxr/base/gf/vec4f.h>
 #include <pxr/base/tf/stringUtils.h>
 #include <pxr/base/tf/token.h>
+#include <pxr/base/gf/quatf.h>
+#include <pxr/base/gf/vec3h.h>
 #include <pxr/base/vt/array.h>
+#include <pxr/base/vt/types.h>
 #include <pxr/usd/sdf/assetPath.h>
 #include <pxr/usd/sdf/layer.h>
 #include <pxr/usd/sdf/path.h>
 #include <pxr/usd/sdf/valueTypeName.h>
+#include <pxr/usd/usd/editContext.h>
 #include <pxr/usd/usd/prim.h>
 #include <pxr/usd/usd/stage.h>
+#include <pxr/usd/usd/variantSets.h>
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/pointBased.h>
@@ -38,7 +46,12 @@
 #include <pxr/usd/usdGeom/primvarsAPI.h>
 #include <pxr/usd/usdGeom/tokens.h>
 #include <pxr/usd/usdGeom/xform.h>
+#include <pxr/usd/usdGeom/xformOp.h>
 #include <pxr/usd/usdGeom/xformable.h>
+#include <pxr/usd/usdSkel/animation.h>
+#include <pxr/usd/usdSkel/bindingAPI.h>
+#include <pxr/usd/usdSkel/root.h>
+#include <pxr/usd/usdSkel/skeleton.h>
 #include <pxr/usd/usdShade/material.h>
 #include <pxr/usd/usdShade/materialBindingAPI.h>
 #include <pxr/usd/usdShade/shader.h>
@@ -74,6 +87,13 @@ struct Run
     SdfPath looksPath;                       // the Scope that holds the materials
     std::vector<SdfPath> materialPaths;      // per scene material: its Material prim once written (empty: not yet)
     std::unordered_set<std::string> materialNames;
+    // Step U7f: what the node walk records for the skeleton and animation pass.
+    std::set<const aiNode*> jointNodes, skelRootNodes;
+    std::map<const aiNode*, SdfPath> nodePath;
+    std::map<unsigned, SdfPath> meshPath;
+    std::map<std::string, const aiNode*> nodeByName; // nodes whose name is unique (the viewer finds joints and animated nodes by name)
+    size_t droppedUnderJoints = 0;
+    std::set<const aiMesh*> variantMeshes;   // meshes with material variants (bound inside the variants)
 
     Run(const aiScene* s, const Options& o) : scene(s), options(o) {}
 
@@ -402,17 +422,761 @@ void writeMesh(Run& run, const aiMesh* mesh, const SdfPath& path)
     const SdfPath materialPath = materialFor(run, mesh->mMaterialIndex);
     if (!materialPath.IsEmpty())
     {
-        UsdShadeMaterialBindingAPI::Apply(usdMesh.GetPrim()).Bind(UsdShadeMaterial(run.stage->GetPrimAtPath(materialPath)));
+        // A mesh whose material changes with a variant gets its bindings inside the variants only: an opinion on the prim itself would be
+        // stronger than every variant's.
+        if (!run.variantMeshes.count(mesh))
+            UsdShadeMaterialBindingAPI::Apply(usdMesh.GetPrim()).Bind(UsdShadeMaterial(run.stage->GetPrimAtPath(materialPath)));
         doubleSided = run.options.materials[mesh->mMaterialIndex].doubleSided;
     }
     usdMesh.CreateDoubleSidedAttr().Set(doubleSided);
     ++run.result.meshes;
 }
 
+// ---- Skeletons, skinning and animation (step U7f) ---------------------------------------------------------------------------------------
+//
+// The viewer's export scene carries skins as aiBones (offset matrix = inverse bind, per mesh) and clips as aiAnimations (TRS keys per node,
+// keyed by node name); the nodes of the joints are ordinary nodes. They become UsdSkel: the meshes that share joints are one skeleton; its
+// joints (the bone nodes and the nodes between them) are left out of the Xform tree and written as the joints of a Skeleton prim under the
+// node that is their common ancestor; the nearest ancestor of that node and the skinned meshes becomes the SkelRoot.
+//
+// Arithmetic (AOUSD / OpenUSD, row vectors): a skinned point is p * geomBindTransform * inverse(bindTransform) * jointTransform, in skeleton
+// space. The viewer computes jointWorld * offsetMatrix * p (column vectors). With the Skeleton prim at the world of its parent node and the
+// joint transforms taken relative to that node, the two agree when offsetMatrix = inverse(bind) * geomBind. Preferred: bindTransforms are the
+// joints' rest-pose transforms and geomBindTransform of a mesh is bind * offset (the same for all its joints when the scene is consistent);
+// otherwise bind = inverse(offset) of the first mesh that uses the joint, with the geomBindTransform that makes the others agree.
+
+struct SkeletonPlan
+{
+    const aiNode* parent = nullptr;          // the Skeleton prim goes under this node; skeleton space is its world space
+    std::vector<const aiNode*> joints;       // parent before child
+    std::vector<int> jointParent;            // index in joints, -1 for a root joint
+    std::vector<std::string> jointPath;      // the joint's path token ("Hips/Spine/Neck")
+    std::vector<aiMatrix4x4> bind;           // skeleton-space bind transform (column vectors)
+    std::vector<aiMatrix4x4> rest;           // local rest transform (the node's own)
+    std::vector<unsigned> meshes;            // scene meshes skinned by it
+    std::map<const aiNode*, size_t> indexOf; // joint node -> index in joints
+    std::map<unsigned, aiMatrix4x4> geomBind;// per mesh (column vectors)
+    SdfPath path;                            // the Skeleton prim, once written
+};
+
+struct SkinningPlan
+{
+    std::vector<SkeletonPlan> skeletons;
+    std::set<const aiNode*> jointNodes;
+    std::set<const aiNode*> skelRootNodes;
+    size_t unresolvedBones = 0, inconsistentMeshes = 0, droppedUnderJoints = 0, meshesUnderJoints = 0;
+};
+
+bool nearlyEqual(const aiMatrix4x4& a, const aiMatrix4x4& b)
+{
+    float scale = 1.0f;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            scale = std::max(scale, std::fabs(a[r][c]));
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            if (std::fabs(a[r][c] - b[r][c]) > 1e-3f * scale)
+                return false;
+    return true;
+}
+
+void collectTree(const aiNode* node, const aiNode* parent, std::map<const aiNode*, const aiNode*>& parentOf, std::map<std::string, std::vector<const aiNode*>>& byName)
+{
+    parentOf[node] = parent;
+    byName[node->mName.C_Str()].push_back(node);
+    for (unsigned i = 0; i < node->mNumChildren; ++i)
+        if (node->mChildren[i])
+            collectTree(node->mChildren[i], node, parentOf, byName);
+}
+
+std::vector<const aiNode*> pathFromRoot(const aiNode* node, const std::map<const aiNode*, const aiNode*>& parentOf)
+{
+    std::vector<const aiNode*> path;
+    for (const aiNode* n = node; n; n = parentOf.at(n))
+        path.push_back(n);
+    std::reverse(path.begin(), path.end());
+    return path;
+}
+
+const aiNode* commonAncestor(const std::vector<const aiNode*>& nodes, const std::map<const aiNode*, const aiNode*>& parentOf)
+{
+    std::vector<const aiNode*> common = pathFromRoot(nodes.front(), parentOf);
+    for (const aiNode* node : nodes)
+    {
+        const std::vector<const aiNode*> path = pathFromRoot(node, parentOf);
+        size_t keep = 0;
+        while (keep < common.size() && keep < path.size() && common[keep] == path[keep])
+            ++keep;
+        common.resize(keep);
+    }
+    return common.empty() ? nullptr : common.back();
+}
+
+bool isAncestorOrSelf(const aiNode* ancestor, const aiNode* node, const std::map<const aiNode*, const aiNode*>& parentOf)
+{
+    for (const aiNode* n = node; n; n = parentOf.at(n))
+        if (n == ancestor)
+            return true;
+    return false;
+}
+
+SkinningPlan planSkinning(Run& run)
+{
+    SkinningPlan plan;
+    const aiScene* scene = run.scene;
+    std::map<const aiNode*, const aiNode*> parentOf;
+    std::map<std::string, std::vector<const aiNode*>> byName;
+    collectTree(scene->mRootNode, nullptr, parentOf, byName);
+    for (const auto& entry : byName)
+        if (entry.second.size() == 1)
+            run.nodeByName[entry.first] = entry.second.front();
+    std::map<const aiNode*, std::vector<unsigned>> meshNodes; // node -> meshes it holds
+    for (const auto& entry : parentOf)
+        for (unsigned i = 0; i < entry.first->mNumMeshes; ++i)
+            meshNodes[entry.first].push_back(entry.first->mMeshes[i]);
+    std::map<unsigned, const aiNode*> nodeOfMesh;
+    for (const auto& entry : meshNodes)
+        for (const unsigned index : entry.second)
+            if (!nodeOfMesh.count(index))
+                nodeOfMesh[index] = entry.first;
+
+    // The bone nodes of each skinned mesh; meshes sharing a bone node belong to one skeleton (union-find over bone nodes).
+    std::map<unsigned, std::vector<const aiNode*>> meshBones;
+    std::map<const aiNode*, const aiNode*> group; // bone node -> representative
+    std::function<const aiNode*(const aiNode*)> find = [&](const aiNode* n) {
+        const aiNode* root = n;
+        while (group[root] != root)
+            root = group[root];
+        group[n] = root;
+        return root;
+    };
+    for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+    {
+        const aiMesh* mesh = scene->mMeshes[m];
+        if (!mesh || !mesh->HasBones() || !nodeOfMesh.count(m))
+            continue;
+        std::vector<const aiNode*> bones;
+        bool resolved = true;
+        for (unsigned b = 0; b < mesh->mNumBones && resolved; ++b)
+        {
+            const auto found = byName.find(mesh->mBones[b]->mName.C_Str());
+            if (found == byName.end() || found->second.size() != 1)
+                resolved = false; // the viewer finds joints by name: an ambiguous or missing name cannot be bound
+            else
+                bones.push_back(found->second.front());
+        }
+        if (!resolved || bones.empty())
+        {
+            ++plan.unresolvedBones;
+            continue;
+        }
+        meshBones[m] = bones;
+        for (const aiNode* bone : bones)
+            if (!group.count(bone))
+                group[bone] = bone;
+        for (const aiNode* bone : bones)
+            group[find(bone)] = find(bones.front());
+    }
+    // Bones that hang in the same joint tree are one skeleton even when no mesh uses them together (meshes with one bone each are the common
+    // case): the top of a bone's tree is the highest ancestor below the scene root that holds no mesh itself.
+    {
+        std::map<const aiNode*, const aiNode*> topOf;
+        std::vector<const aiNode*> allBones;
+        for (const auto& entry : group)
+            allBones.push_back(entry.first);
+        for (const aiNode* bone : allBones)
+        {
+            const aiNode* top = bone;
+            while (parentOf.at(top) && parentOf.at(parentOf.at(top)) && parentOf.at(top)->mNumMeshes == 0)
+                top = parentOf.at(top);
+            const auto seen = topOf.find(top);
+            if (seen == topOf.end())
+                topOf[top] = bone;
+            else
+                group[find(bone)] = find(seen->second);
+        }
+    }
+
+    std::map<const aiNode*, std::vector<unsigned>> meshesOfGroup;
+    std::map<const aiNode*, std::set<const aiNode*>> bonesOfGroup;
+    for (const auto& entry : meshBones)
+    {
+        const aiNode* key = find(entry.second.front());
+        meshesOfGroup[key].push_back(entry.first);
+        for (const aiNode* bone : entry.second)
+            bonesOfGroup[key].insert(bone);
+    }
+
+    for (const auto& entry : meshesOfGroup)
+    {
+        const std::set<const aiNode*>& bones = bonesOfGroup[entry.first];
+        SkeletonPlan skeleton;
+        skeleton.meshes = entry.second;
+        const std::vector<const aiNode*> boneList(bones.begin(), bones.end());
+        const aiNode* ancestor = commonAncestor(boneList, parentOf);
+        if (!ancestor)
+            continue;
+        skeleton.parent = bones.count(ancestor) ? parentOf.at(ancestor) : ancestor;
+        if (!skeleton.parent)
+            continue; // the root node itself is a joint: there is no node to hold the Skeleton
+        // the joints: the bones and the nodes between them and the parent
+        std::set<const aiNode*> jointSet;
+        for (const aiNode* bone : bones)
+            for (const aiNode* n = bone; n && n != skeleton.parent; n = parentOf.at(n))
+                jointSet.insert(n);
+        // a mesh below a joint cannot stay in the Xform tree; skinned meshes that sit there are not skinned
+        std::function<void(const aiNode*, int, std::string, aiMatrix4x4)> add = [&](const aiNode* node, int parentIndex, std::string parentPath, aiMatrix4x4 parentSkel) {
+            std::unordered_set<std::string> used;
+            for (unsigned i = 0; i < node->mNumChildren; ++i)
+            {
+                const aiNode* child = node->mChildren[i];
+                if (!child || !jointSet.count(child))
+                    continue;
+                const std::string name = primName(child->mName.C_Str(), "Joint", used);
+                const int index = static_cast<int>(skeleton.joints.size());
+                skeleton.joints.push_back(child);
+                skeleton.jointParent.push_back(parentIndex);
+                skeleton.jointPath.push_back(parentPath.empty() ? name : parentPath + "/" + name);
+                skeleton.rest.push_back(child->mTransformation);
+                skeleton.bind.push_back(parentSkel * child->mTransformation);
+                skeleton.indexOf[child] = static_cast<size_t>(index);
+                add(child, index, skeleton.jointPath.back(), skeleton.bind.back());
+            }
+        };
+        add(skeleton.parent, -1, std::string(), aiMatrix4x4());
+        if (skeleton.joints.empty())
+            continue;
+
+        // geomBindTransform per mesh, and the bind transforms
+        auto offsetOf = [&](unsigned mesh, size_t bone) { return scene->mMeshes[mesh]->mBones[bone]->mOffsetMatrix; };
+        bool consistent = true;
+        std::map<unsigned, aiMatrix4x4> geom;
+        for (const unsigned m : skeleton.meshes)
+        {
+            const std::vector<const aiNode*>& list = meshBones[m];
+            aiMatrix4x4 first;
+            for (size_t b = 0; b < list.size(); ++b)
+            {
+                const aiMatrix4x4 candidate = skeleton.bind[skeleton.indexOf.at(list[b])] * offsetOf(m, b);
+                if (b == 0)
+                {
+                    first = candidate;
+                    geom[m] = candidate;
+                }
+                else if (!nearlyEqual(candidate, first))
+                    consistent = false;
+            }
+        }
+        if (!consistent)
+        {
+            // bind = inverse(offset) of the first mesh that uses each joint; the geometry bind makes the other meshes agree
+            std::vector<char> set(skeleton.joints.size(), 0);
+            for (const unsigned m : skeleton.meshes)
+            {
+                const std::vector<const aiNode*>& list = meshBones[m];
+                for (size_t b = 0; b < list.size(); ++b)
+                {
+                    const size_t j = skeleton.indexOf.at(list[b]);
+                    if (set[j])
+                        continue;
+                    aiMatrix4x4 inverse = offsetOf(m, b);
+                    inverse.Inverse();
+                    skeleton.bind[j] = inverse;
+                    set[j] = 1;
+                }
+            }
+            geom.clear();
+            for (const unsigned m : skeleton.meshes)
+            {
+                const std::vector<const aiNode*>& list = meshBones[m];
+                aiMatrix4x4 first;
+                for (size_t b = 0; b < list.size(); ++b)
+                {
+                    const aiMatrix4x4 candidate = skeleton.bind[skeleton.indexOf.at(list[b])] * offsetOf(m, b);
+                    if (b == 0)
+                    {
+                        first = candidate;
+                        geom[m] = candidate;
+                    }
+                    else if (!nearlyEqual(candidate, first))
+                    {
+                        ++plan.inconsistentMeshes; // its joints disagree about the bind pose: written with the first joint's
+                        break;
+                    }
+                }
+            }
+        }
+        skeleton.geomBind = geom;
+        for (const aiNode* joint : skeleton.joints)
+            plan.jointNodes.insert(joint);
+        plan.skeletons.push_back(std::move(skeleton));
+    }
+
+    // The SkelRoot of each skeleton: the nearest node above the Skeleton's parent node and every mesh it skins.
+    std::vector<const aiNode*> roots;
+    for (const SkeletonPlan& skeleton : plan.skeletons)
+    {
+        std::vector<const aiNode*> nodes{ skeleton.parent };
+        for (const unsigned m : skeleton.meshes)
+            nodes.push_back(nodeOfMesh.at(m));
+        const aiNode* root = commonAncestor(nodes, parentOf);
+        if (root)
+            roots.push_back(root);
+    }
+    for (const aiNode* root : roots) // SkelRoots do not nest: keep the topmost
+    {
+        bool nested = false;
+        for (const aiNode* other : roots)
+            nested = nested || (other != root && isAncestorOrSelf(other, root, parentOf));
+        if (!nested)
+            plan.skelRootNodes.insert(root);
+    }
+    // meshes that sit inside a joint subtree are not written as skinned
+    for (SkeletonPlan& skeleton : plan.skeletons)
+    {
+        std::vector<unsigned> kept;
+        for (const unsigned m : skeleton.meshes)
+            if (plan.jointNodes.count(nodeOfMesh.at(m)))
+                ++plan.meshesUnderJoints;
+            else
+                kept.push_back(m);
+        skeleton.meshes = kept;
+    }
+    return plan;
+}
+
+// ---- Animation keys -----------------------------------------------------------------------------------------------------------------------
+
+struct Trs
+{
+    aiVector3D t, s;
+    aiQuaternion r;
+};
+
+Trs decomposeLocal(const aiMatrix4x4& m)
+{
+    Trs trs;
+    m.Decompose(trs.s, trs.r, trs.t);
+    return trs;
+}
+
+// A node's TRS at `ticks`: each component interpolated linearly (rotation: spherical) between its keys, held before the first and after the last;
+// a component without keys keeps the node's own value.
+Trs sampleChannel(const aiNodeAnim* channel, double ticks, const Trs& fallback)
+{
+    Trs out = fallback;
+    auto between = [&](const auto* keys, unsigned count, auto& result, auto interpolate) {
+        if (count == 0)
+            return;
+        if (ticks <= keys[0].mTime || count == 1)
+        {
+            result = keys[0].mValue;
+            return;
+        }
+        if (ticks >= keys[count - 1].mTime)
+        {
+            result = keys[count - 1].mValue;
+            return;
+        }
+        unsigned hi = 1;
+        while (hi < count && keys[hi].mTime < ticks)
+            ++hi;
+        const double span = keys[hi].mTime - keys[hi - 1].mTime;
+        const float f = span > 0.0 ? static_cast<float>((ticks - keys[hi - 1].mTime) / span) : 0.0f;
+        interpolate(result, keys[hi - 1].mValue, keys[hi].mValue, f);
+    };
+    between(channel->mPositionKeys, channel->mNumPositionKeys, out.t, [](aiVector3D& r, const aiVector3D& a, const aiVector3D& b, float f) { r = a + (b - a) * f; });
+    between(channel->mScalingKeys, channel->mNumScalingKeys, out.s, [](aiVector3D& r, const aiVector3D& a, const aiVector3D& b, float f) { r = a + (b - a) * f; });
+    between(channel->mRotationKeys, channel->mNumRotationKeys, out.r, [](aiQuaternion& r, const aiQuaternion& a, const aiQuaternion& b, float f) {
+        aiQuaternion::Interpolate(r, a, b, f);
+    });
+    return out;
+}
+
+aiMatrix4x4 composeTrs(const Trs& trs)
+{
+    aiMatrix4x4 t, s;
+    aiMatrix4x4::Translation(trs.t, t);
+    aiMatrix4x4::Scaling(trs.s, s);
+    return t * aiMatrix4x4(trs.r.GetMatrix()) * s; // translate * rotate * scale, as glTF and the viewer compose a node
+}
+
+std::vector<double> unionTimes(const std::vector<const aiNodeAnim*>& channels)
+{
+    std::vector<double> times;
+    for (const aiNodeAnim* channel : channels)
+    {
+        for (unsigned k = 0; k < channel->mNumPositionKeys; ++k)
+            times.push_back(channel->mPositionKeys[k].mTime);
+        for (unsigned k = 0; k < channel->mNumRotationKeys; ++k)
+            times.push_back(channel->mRotationKeys[k].mTime);
+        for (unsigned k = 0; k < channel->mNumScalingKeys; ++k)
+            times.push_back(channel->mScalingKeys[k].mTime);
+    }
+    std::sort(times.begin(), times.end());
+    times.erase(std::unique(times.begin(), times.end(), [](double a, double b) { return std::fabs(a - b) < 1e-9; }), times.end());
+    return times;
+}
+
+void writeSkinning(Run& run, SkinningPlan& plan, const std::map<unsigned, SdfPath>& meshPath, const std::map<const aiNode*, SdfPath>& nodePath)
+{
+    const aiScene* scene = run.scene;
+    std::unordered_set<std::string> skeletonNames;
+    for (SkeletonPlan& skeleton : plan.skeletons)
+    {
+        const auto parentPath = nodePath.find(skeleton.parent);
+        if (parentPath == nodePath.end())
+            continue;
+        const std::string rootName = skeleton.joints.empty() ? "Skeleton" : skeleton.joints.front()->mName.C_Str();
+        skeleton.path = parentPath->second.AppendChild(TfToken(primName(rootName + "_skeleton", "Skeleton", skeletonNames)));
+        UsdSkelSkeleton usdSkeleton = UsdSkelSkeleton::Define(run.stage, skeleton.path);
+        VtTokenArray joints;
+        VtMatrix4dArray bind, rest;
+        for (size_t i = 0; i < skeleton.joints.size(); ++i)
+        {
+            joints.push_back(TfToken(skeleton.jointPath[i]));
+            bind.push_back(toUsd(skeleton.bind[i]));
+            rest.push_back(toUsd(skeleton.rest[i]));
+        }
+        usdSkeleton.CreateJointsAttr().Set(joints);
+        usdSkeleton.CreateBindTransformsAttr().Set(bind);
+        usdSkeleton.CreateRestTransformsAttr().Set(rest);
+        ++run.result.skeletons;
+        run.result.joints += skeleton.joints.size();
+
+        for (const unsigned m : skeleton.meshes)
+        {
+            const auto path = meshPath.find(m);
+            if (path == meshPath.end())
+                continue;
+            const aiMesh* mesh = scene->mMeshes[m];
+            UsdPrim prim = run.stage->GetPrimAtPath(path->second);
+            if (!prim)
+                continue;
+            // the joints this mesh uses, in bone order; per vertex its influences, padded with zero weights
+            VtTokenArray meshJoints;
+            std::vector<std::vector<std::pair<int, float>>> influences(mesh->mNumVertices);
+            for (unsigned b = 0; b < mesh->mNumBones; ++b)
+            {
+                const aiBone* bone = mesh->mBones[b];
+                meshJoints.push_back(TfToken(skeleton.jointPath[skeleton.indexOf.at(run.nodeByName.at(bone->mName.C_Str()))]));
+                for (unsigned w = 0; w < bone->mNumWeights; ++w)
+                    if (bone->mWeights[w].mVertexId < mesh->mNumVertices && bone->mWeights[w].mWeight > 0.0f)
+                        influences[bone->mWeights[w].mVertexId].emplace_back(static_cast<int>(b), bone->mWeights[w].mWeight);
+            }
+            size_t width = 1;
+            for (const auto& list : influences)
+                width = std::max(width, list.size());
+            VtIntArray indices(mesh->mNumVertices * width, 0);
+            VtFloatArray weights(mesh->mNumVertices * width, 0.0f);
+            for (size_t v = 0; v < influences.size(); ++v)
+                for (size_t k = 0; k < influences[v].size(); ++k)
+                {
+                    indices[v * width + k] = influences[v][k].first;
+                    weights[v * width + k] = influences[v][k].second;
+                }
+            UsdSkelBindingAPI binding = UsdSkelBindingAPI::Apply(prim);
+            binding.CreateSkeletonRel().SetTargets(SdfPathVector{ skeleton.path });
+            binding.CreateJointsAttr().Set(meshJoints);
+            binding.CreateJointIndicesPrimvar(false, static_cast<int>(width)).Set(indices);
+            binding.CreateJointWeightsPrimvar(false, static_cast<int>(width)).Set(weights);
+            const auto geom = skeleton.geomBind.find(m);
+            if (geom != skeleton.geomBind.end() && !(geom->second == aiMatrix4x4()))
+                binding.CreateGeomBindTransformAttr().Set(toUsd(geom->second));
+            ++run.result.skinnedMeshes;
+        }
+    }
+}
+
+// Clips: a SkelAnimation per animation that moves the joints of a skeleton (a variant set when a skeleton has several), and matrix samples
+// on the nodes of the first animation that move other nodes.
+void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*, SdfPath>& nodePath)
+{
+    const aiScene* scene = run.scene;
+    if (scene->mNumAnimations == 0)
+        return;
+    double stageRate = 0.0;
+    double endCode = 0.0;
+    for (unsigned a = 0; a < scene->mNumAnimations && stageRate <= 0.0; ++a)
+        if (scene->mAnimations[a] && scene->mAnimations[a]->mTicksPerSecond > 0.0)
+            stageRate = scene->mAnimations[a]->mTicksPerSecond;
+    if (stageRate <= 0.0)
+        stageRate = 24.0;
+    // ticks of animation a -> stage time codes
+    const auto codeOf = [&](const aiAnimation* animation, double ticks) {
+        const double rate = animation->mTicksPerSecond > 0.0 ? animation->mTicksPerSecond : stageRate;
+        return ticks / rate * stageRate;
+    };
+
+    std::unordered_set<std::string> variantSetNames;
+    for (SkeletonPlan& skeleton : plan.skeletons)
+    {
+        if (skeleton.path.IsEmpty())
+            continue;
+        UsdPrim skeletonPrim = run.stage->GetPrimAtPath(skeleton.path);
+        std::vector<std::pair<std::string, SdfPath>> clips; // name, SkelAnimation prim
+        std::unordered_set<std::string> clipNames;
+        for (unsigned a = 0; a < scene->mNumAnimations; ++a)
+        {
+            const aiAnimation* animation = scene->mAnimations[a];
+            if (!animation)
+                continue;
+            std::vector<const aiNodeAnim*> channels;
+            std::vector<size_t> jointOfChannel;
+            for (unsigned c = 0; c < animation->mNumChannels; ++c)
+            {
+                const aiNodeAnim* channel = animation->mChannels[c];
+                const auto node = run.nodeByName.find(channel->mNodeName.C_Str());
+                if (node == run.nodeByName.end())
+                    continue;
+                const auto joint = skeleton.indexOf.find(node->second);
+                if (joint == skeleton.indexOf.end())
+                    continue;
+                channels.push_back(channel);
+                jointOfChannel.push_back(joint->second);
+            }
+            if (channels.empty())
+                continue;
+            const std::vector<double> times = unionTimes(channels);
+            if (times.empty())
+                continue;
+            const std::string name = primName(animation->mName.C_Str(), "Animation", clipNames);
+            const SdfPath animationPath = skeleton.path.AppendChild(TfToken(name));
+            UsdSkelAnimation usdAnimation = UsdSkelAnimation::Define(run.stage, animationPath);
+            VtTokenArray joints;
+            for (const size_t j : jointOfChannel)
+                joints.push_back(TfToken(skeleton.jointPath[j]));
+            usdAnimation.CreateJointsAttr().Set(joints);
+            UsdAttribute translationsAttr = usdAnimation.CreateTranslationsAttr();
+            UsdAttribute rotationsAttr = usdAnimation.CreateRotationsAttr();
+            UsdAttribute scalesAttr = usdAnimation.CreateScalesAttr();
+            for (const double ticks : times)
+            {
+                VtVec3fArray translations;
+                VtQuatfArray rotations;
+                VtVec3hArray scales;
+                for (size_t c = 0; c < channels.size(); ++c)
+                {
+                    const Trs trs = sampleChannel(channels[c], ticks, decomposeLocal(skeleton.rest[jointOfChannel[c]]));
+                    translations.push_back(GfVec3f(trs.t.x, trs.t.y, trs.t.z));
+                    aiQuaternion q = trs.r;
+                    q.Normalize();
+                    rotations.push_back(GfQuatf(q.w, q.x, q.y, q.z));
+                    scales.push_back(GfVec3h(trs.s.x, trs.s.y, trs.s.z));
+                }
+                const double code = codeOf(animation, ticks);
+                endCode = std::max(endCode, code);
+                translationsAttr.Set(translations, UsdTimeCode(code));
+                rotationsAttr.Set(rotations, UsdTimeCode(code));
+                scalesAttr.Set(scales, UsdTimeCode(code));
+            }
+            clips.emplace_back(name, animationPath);
+            ++run.result.clips;
+        }
+        if (clips.empty())
+            continue;
+        UsdSkelBindingAPI binding = UsdSkelBindingAPI::Apply(skeletonPrim);
+        if (clips.size() == 1)
+        {
+            binding.CreateAnimationSourceRel().SetTargets(SdfPathVector{ clips.front().second });
+            continue;
+        }
+        // several clips: a variant set on the SkelRoot above chooses which one drives the skeleton (the first is the default)
+        UsdPrim holder = skeletonPrim;
+        while (holder && !holder.IsA<UsdSkelRoot>())
+            holder = holder.GetParent();
+        if (!holder)
+            holder = skeletonPrim.GetParent();
+        std::unordered_set<std::string> existing;
+        for (const std::string& setName : holder.GetVariantSets().GetNames())
+            existing.insert(setName);
+        const std::string setName = primName("Animation", "Animation", existing);
+        UsdVariantSet set = holder.GetVariantSets().AddVariantSet(setName);
+        std::unordered_set<std::string> variantNames;
+        std::string first;
+        for (const auto& clip : clips)
+        {
+            const std::string variant = primName(clip.first, "Clip", variantNames);
+            set.AddVariant(variant);
+            set.SetVariantSelection(variant);
+            {
+                const UsdEditContext context(set.GetVariantEditContext());
+                UsdSkelBindingAPI::Apply(run.stage->GetPrimAtPath(skeleton.path)).CreateAnimationSourceRel().SetTargets(SdfPathVector{ clip.second });
+            }
+            if (first.empty())
+                first = variant;
+        }
+        set.SetVariantSelection(first);
+        run.note("a skeleton with several animations: the animation is chosen by the variant set '" + setName + "'");
+    }
+
+    // The first animation that moves nodes other than joints: matrix samples on their prims.
+    for (unsigned a = 0; a < scene->mNumAnimations; ++a)
+    {
+        const aiAnimation* animation = scene->mAnimations[a];
+        if (!animation)
+            continue;
+        size_t written = 0;
+        for (unsigned c = 0; c < animation->mNumChannels; ++c)
+        {
+            const aiNodeAnim* channel = animation->mChannels[c];
+            const auto node = run.nodeByName.find(channel->mNodeName.C_Str());
+            if (node == run.nodeByName.end() || plan.jointNodes.count(node->second) || node->second == scene->mRootNode)
+                continue;
+            const auto path = nodePath.find(node->second);
+            if (path == nodePath.end())
+                continue;
+            UsdGeomXformable xformable(run.stage->GetPrimAtPath(path->second));
+            if (!xformable)
+                continue;
+            UsdGeomXformOp transformOp;
+            bool resetsStack = false;
+            for (const UsdGeomXformOp& op : xformable.GetOrderedXformOps(&resetsStack))
+                if (op.GetOpType() == UsdGeomXformOp::TypeTransform)
+                    transformOp = op;
+            if (!transformOp)
+                transformOp = xformable.AddTransformOp();
+            const std::vector<double> times = unionTimes({ channel });
+            const Trs fallback = decomposeLocal(node->second->mTransformation);
+            for (const double ticks : times)
+            {
+                const double code = codeOf(animation, ticks);
+                endCode = std::max(endCode, code);
+                transformOp.Set(toUsd(composeTrs(sampleChannel(channel, ticks, fallback))), UsdTimeCode(code));
+            }
+            ++written;
+        }
+        if (written)
+        {
+            run.result.movingNodes += written;
+            for (unsigned other = a + 1; other < scene->mNumAnimations; ++other)
+            {
+                const aiAnimation* later = scene->mAnimations[other];
+                for (unsigned c = 0; later && c < later->mNumChannels; ++c)
+                {
+                    const auto node = run.nodeByName.find(later->mChannels[c]->mNodeName.C_Str());
+                    if (node != run.nodeByName.end() && !plan.jointNodes.count(node->second) && node->second != scene->mRootNode)
+                    {
+                        run.note("the node animation of the clips after the first is not written (only joints follow every clip)");
+                        other = scene->mNumAnimations;
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+    }
+
+    if (run.result.clips || run.result.movingNodes)
+    {
+        run.stage->SetTimeCodesPerSecond(stageRate);
+        run.stage->SetFramesPerSecond(stageRate);
+        run.stage->SetStartTimeCode(0.0);
+        run.stage->SetEndTimeCode(endCode);
+    }
+}
+
+// Material variants: a variant set on the root prim; each variant binds every mesh it concerns. The meshes carry no binding of their own (it
+// would beat the variants), so every variant also binds the meshes it does not change to their own material. The variant that restores the
+// own material of every mesh is selected; when no variant does, a variant "Default" is added for it.
+void writeMaterialVariants(Run& run, const SdfPath& rootPath)
+{
+    const Options& o = run.options;
+    if (o.variantNames.empty() || o.meshVariants.empty())
+        return;
+    UsdPrim holder = run.stage->GetPrimAtPath(rootPath);
+    if (!holder)
+        return;
+
+    // per controlled mesh: its own material and the material of each variant (-1: the own one)
+    struct Controlled
+    {
+        SdfPath path;
+        unsigned own = 0;
+        std::vector<long> byVariant;
+    };
+    std::map<unsigned, Controlled> controlled;
+    for (const MeshVariant& mv : o.meshVariants)
+    {
+        const auto path = run.meshPath.find(mv.mesh);
+        if (path == run.meshPath.end() || mv.variant < 0 || static_cast<size_t>(mv.variant) >= o.variantNames.size())
+            continue;
+        Controlled& c = controlled[mv.mesh];
+        if (c.byVariant.empty())
+        {
+            c.path = path->second;
+            c.own = run.scene->mMeshes[mv.mesh]->mMaterialIndex;
+            c.byVariant.assign(o.variantNames.size(), -1);
+        }
+        c.byVariant[mv.variant] = static_cast<long>(mv.material);
+    }
+    if (controlled.empty())
+        return;
+
+    // which variant restores every mesh's own material
+    long defaultVariant = -1;
+    for (size_t v = 0; v < o.variantNames.size() && defaultVariant < 0; ++v)
+    {
+        bool all = true;
+        for (const auto& entry : controlled)
+            all = all && (entry.second.byVariant[v] < 0 || static_cast<unsigned>(entry.second.byVariant[v]) == entry.second.own);
+        if (all)
+            defaultVariant = static_cast<long>(v);
+    }
+
+    UsdVariantSet set = holder.GetVariantSets().AddVariantSet(o.variantSetName);
+    std::unordered_set<std::string> used;
+    std::vector<std::string> names;
+    for (const std::string& name : o.variantNames)
+        names.push_back(primName(name, "Variant", used));
+    if (defaultVariant < 0)
+    {
+        names.push_back(primName("Default", "Variant", used));
+        defaultVariant = static_cast<long>(names.size()) - 1;
+    }
+    for (size_t v = 0; v < names.size(); ++v)
+    {
+        // the Material prims first, outside the variant
+        std::vector<std::pair<SdfPath, SdfPath>> bindings; // mesh, material
+        for (const auto& entry : controlled)
+        {
+            const Controlled& c = entry.second;
+            const long chosen = v < c.byVariant.size() ? c.byVariant[v] : -1;
+            const SdfPath material = materialFor(run, chosen < 0 ? c.own : static_cast<unsigned>(chosen));
+            if (!material.IsEmpty())
+                bindings.emplace_back(c.path, material);
+        }
+        set.AddVariant(names[v]);
+        set.SetVariantSelection(names[v]);
+        const UsdEditContext context(set.GetVariantEditContext());
+        for (const auto& binding : bindings)
+        {
+            UsdPrim mesh = run.stage->GetPrimAtPath(binding.first);
+            UsdPrim material = run.stage->GetPrimAtPath(binding.second);
+            if (mesh && material)
+                UsdShadeMaterialBindingAPI::Apply(mesh).Bind(UsdShadeMaterial(material));
+        }
+    }
+    set.SetVariantSelection(names[static_cast<size_t>(defaultVariant)]);
+    run.result.variants = names.size();
+}
+
+// Nodes below the joints that are not joints themselves: they cannot stay in the Xform tree and are not written.
+size_t nonJointBelow(const Run& run, const aiNode* node)
+{
+    size_t count = 0;
+    for (unsigned i = 0; i < node->mNumChildren; ++i)
+        if (node->mChildren[i])
+            count += run.jointNodes.count(node->mChildren[i]) ? nonJointBelow(run, node->mChildren[i]) : 1;
+    return count;
+}
+
 void writeNode(Run& run, const aiNode* node, const SdfPath& path, const aiMatrix4x4& extra)
 {
     ++run.result.nodes;
-    UsdGeomXform xform = UsdGeomXform::Define(run.stage, path);
+    UsdGeomXformable xform = run.skelRootNodes.count(node) ? UsdGeomXformable(UsdSkelRoot::Define(run.stage, path))
+                                                           : UsdGeomXformable(UsdGeomXform::Define(run.stage, path));
+    run.nodePath[node] = path;
     const aiMatrix4x4 local = extra * node->mTransformation;
     if (!(local == aiMatrix4x4()))
         xform.AddTransformOp().Set(toUsd(local));
@@ -431,12 +1195,18 @@ void writeNode(Run& run, const aiNode* node, const SdfPath& path, const aiMatrix
         }
         const std::string name = primName(mesh->mName.C_Str(), "Mesh", used);
         writeMesh(run, mesh, path.AppendChild(TfToken(name)));
+        run.meshPath.emplace(index, path.AppendChild(TfToken(name)));
     }
     for (unsigned i = 0; i < node->mNumChildren; ++i)
     {
         const aiNode* child = node->mChildren[i];
         if (!child)
             continue;
+        if (run.jointNodes.count(child)) // a joint of a Skeleton prim, written there
+        {
+            run.droppedUnderJoints += nonJointBelow(run, child);
+            continue;
+        }
         const std::string name = primName(child->mName.C_Str(), "Node", used);
         writeNode(run, child, path.AppendChild(TfToken(name)), aiMatrix4x4());
     }
@@ -466,8 +1236,24 @@ Result write(const aiScene* scene, const Options& options)
         std::string rootName = primName(scene->mRootNode->mName.C_Str(), "Scene", top);
         const SdfPath rootPath = SdfPath::AbsoluteRootPath().AppendChild(TfToken(rootName));
         run.looksPath = rootPath.AppendChild(TfToken("Looks"));
-        run.materialPaths.assign(scene->mNumMaterials, SdfPath());
+        run.materialPaths.assign(std::max<size_t>(scene->mNumMaterials, options.materials.size()), SdfPath());
+        SkinningPlan plan = planSkinning(run);
+        run.jointNodes = plan.jointNodes;
+        run.skelRootNodes = plan.skelRootNodes;
+        for (const MeshVariant& mv : options.meshVariants)
+            if (mv.mesh < scene->mNumMeshes && scene->mMeshes[mv.mesh])
+                run.variantMeshes.insert(scene->mMeshes[mv.mesh]);
         writeNode(run, scene->mRootNode, rootPath, options.worldTransform);
+        writeMaterialVariants(run, rootPath);
+        writeSkinning(run, plan, run.meshPath, run.nodePath);
+        writeAnimations(run, plan, run.nodePath);
+        run.droppedUnderJoints += 0;
+        if (plan.unresolvedBones)
+            run.notes.insert(std::to_string(plan.unresolvedBones) + " skinned meshes have bones whose node names are missing or not unique; they are written without skinning");
+        if (plan.inconsistentMeshes)
+            run.notes.insert(std::to_string(plan.inconsistentMeshes) + " skinned meshes have joints that disagree about the bind pose; the first joint's is written");
+        if (plan.meshesUnderJoints)
+            run.notes.insert(std::to_string(plan.meshesUnderJoints) + " skinned meshes sit below their own joints and are written without skinning");
         run.stage->SetDefaultPrim(run.stage->GetPrimAtPath(rootPath));
         if (run.result.meshes == 0)
         {
@@ -495,6 +1281,8 @@ Result write(const aiScene* scene, const Options& options)
         run.result.warnings.push_back(std::to_string(run.linesAndPointsSkipped) + " line or point meshes are not written (USD points and curves are not supported yet)");
     if (run.facesSkipped)
         run.result.warnings.push_back(std::to_string(run.facesSkipped) + " faces with fewer than three corners or invalid indices were left out");
+    if (run.droppedUnderJoints)
+        run.result.warnings.push_back(std::to_string(run.droppedUnderJoints) + " nodes below skeleton joints (rigid attachments) are not written");
     if (run.nonFiniteValues)
         run.result.warnings.push_back(std::to_string(run.nonFiniteValues) + " values that were not finite numbers were written as 0");
     for (const std::string& n : run.notes)

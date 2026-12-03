@@ -8,7 +8,9 @@
 //
 // What is written: the node tree as Xform prims (xformOp:transform), every mesh as a Mesh prim with points, face counts and indices,
 // normals, the first UV set as primvars:st, vertex colours as displayColor / displayOpacity (or the material's base colour as one constant
-// colour when the mesh has none), the stage's up axis and metersPerUnit. Step U6 adds materials: a UsdPreviewSurface per material with its
+// colour when the mesh has none), the stage's up axis and metersPerUnit. Step U7f writes skins and animation as UsdSkel: a Skeleton with its
+// joints, skinned meshes with joint influences, a SkelAnimation per clip (a variant set when a skeleton has several) and matrix samples on
+// moving nodes. Step U6 adds materials: a UsdPreviewSurface per material with its
 // textures (UsdUVTexture), bound to the meshes; the Qt side describes them (Material below) and writes the image files. Lines and points are
 // left out with a warning.
 
@@ -54,6 +56,15 @@ struct Material
     TextureRef clearcoatTexture, clearcoatRoughnessTexture; // clear coat intensity (red) and roughness (green)
 };
 
+// Material variants: in variant `variant` the mesh `mesh` (scene mesh index) is bound to the material `material` (an index into
+// Options::materials, which may run beyond the scene's own materials).
+struct MeshVariant
+{
+    unsigned mesh = 0;
+    int variant = 0;
+    unsigned material = 0;
+};
+
 struct Options
 {
     std::string path;                     // UTF-8 path of the file; its extension (.usda or .usdc) selects the encoding
@@ -67,6 +78,11 @@ struct Options
     std::vector<bool> materialDescribed;
     std::vector<std::string> imageAssetPaths; // the image files, as asset paths relative to the layer (for example "./name_textures/a.png")
     std::string usdzPath;                 // not empty: after saving the layer at `path`, pack it and its images into this .usdz
+
+    // Material variants: a variant set on the root prim (no variant is selected: the meshes keep their own materials until one is chosen).
+    std::string variantSetName = "materialVariant";
+    std::vector<std::string> variantNames;
+    std::vector<MeshVariant> meshVariants;
 };
 
 struct Result
@@ -75,6 +91,8 @@ struct Result
     std::string message;                  // the reason when !success
     std::vector<std::string> warnings;    // what the file could not represent
     size_t meshes = 0, triangles = 0, nodes = 0, materials = 0;
+    size_t skeletons = 0, joints = 0, skinnedMeshes = 0, clips = 0, movingNodes = 0; // step U7f
+    size_t variants = 0;                  // material variants written
 };
 
 Result write(const aiScene* scene, const Options& options);

@@ -29,3 +29,13 @@ endif()
 target_link_libraries(import_check PRIVATE ar arch gf js kind pcp plug sdf tf trace usd usdGeom usdShade usdSkel usdUtils vt work
     ${CMAKE_CURRENT_SOURCE_DIR}/../../vcpkg_installed/x64-windows/lib/assimp-vc145-mt.lib)
 
+# export_check: round trip through the importer and the exporter (UsdStageWriter, Qt-free), then a comparison of the two scenes.
+add_executable(export_check export_check.cpp ../../src/Import/Usd/Importer.cpp ../../src/Import/Usd/ColorSpace.cpp ../../src/Import/Usd/MaterialXBake.cpp
+    ../../src/Import/Usd/UsdRuntime.cpp ../../src/Export/UsdStageWriter.cpp ../../src/ThirdParty/stb_image.cpp)
+target_include_directories(export_check PRIVATE ../../include ../../include/Export ../../include/Import ../../vcpkg_installed/x64-windows/include)
+target_compile_definitions(export_check PRIVATE NOMINMAX MV_HAVE_USD=1)
+if(MSVC)
+    target_compile_options(export_check PRIVATE /utf-8 /Zc:__cplusplus /wd4244 /wd4267 /wd4305 /wd4996)
+endif()
+target_link_libraries(export_check PRIVATE ar arch gf js kind pcp plug sdf tf trace usd usdGeom usdShade usdSkel usdUtils vt work
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../vcpkg_installed/x64-windows/lib/assimp-vc145-mt.lib)
