@@ -2373,7 +2373,8 @@ std::unique_ptr<aiNode> buildNode(const UsdPrim& prim, Context& ctx, bool parent
     if (imageable)
     {
         const TfToken purpose = imageable.ComputePurpose();
-        if (purpose == UsdGeomTokens->guide || purpose == UsdGeomTokens->proxy)
+        // A skeleton is nearly always a guide (it is a drawing aid); its joints are still what the skinned meshes follow.
+        if ((purpose == UsdGeomTokens->guide || purpose == UsdGeomTokens->proxy) && type != "Skeleton")
         {
             ++ctx.proxyOrGuide;
             return nullptr;
@@ -2614,29 +2615,37 @@ struct MaterialVariantSet
 
 void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
 {
-    std::vector<UsdPrim> holders;
+    std::vector<SdfPath> holders; // paths, not handles: switching a selection can recompose (and expire) prims below it
     for (const UsdPrim& prim : stage->Traverse())
         if (prim.HasVariantSets())
-            holders.push_back(prim);
+            holders.push_back(prim.GetPath());
     if (holders.empty())
         return;
 
     std::vector<MaterialVariantSet> accepted;
     const UsdEditContext editContext(stage, stage->GetSessionLayer()); // selections are switched in the session layer and put back
-    for (const UsdPrim& holder : holders)
+    for (const SdfPath& holderPath : holders)
     {
         ctx.check();
-        // The converted meshes below the prim; a set that holds none (on a material, a skeleton) is of no interest.
-        std::vector<UsdGeomMesh> meshes;
-        for (const UsdPrim& prim : UsdPrimRange(holder))
-            if (prim.IsA<UsdGeomMesh>() && ctx.meshGroups.count(prim.GetPath()))
-                meshes.emplace_back(prim);
-        UsdVariantSets variantSets = holder.GetVariantSets();
-        for (const std::string& setName : variantSets.GetNames())
+        UsdPrim holder = stage->GetPrimAtPath(holderPath);
+        if (!holder)
+            continue;
+        const std::vector<std::string> setNames = holder.GetVariantSets().GetNames();
+        for (const std::string& setName : setNames)
         {
+            // Everything is taken again for each set: trying the variants of the previous set recomposed the stage, and the handles
+            // taken before (prims, meshes) are expired by then.
+            holder = stage->GetPrimAtPath(holderPath);
+            if (!holder)
+                break;
+            // The converted meshes below the prim; a set that holds none (on a material, a skeleton) is of no interest.
+            std::vector<UsdGeomMesh> meshes;
+            for (const UsdPrim& prim : UsdPrimRange(holder))
+                if (prim.IsA<UsdGeomMesh>() && ctx.meshGroups.count(prim.GetPath()))
+                    meshes.emplace_back(prim);
             if (meshes.empty())
                 continue;
-            UsdVariantSet set = variantSets.GetVariantSet(setName);
+            UsdVariantSet set = holder.GetVariantSets().GetVariantSet(setName);
             const std::string original = set.GetVariantSelection();
             const std::vector<std::string> names = set.GetVariantNames();
             auto restore = [&] {
@@ -2649,12 +2658,12 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
             };
 
             // The default state: per mesh the material of every face.
-            struct MeshState { UsdGeomMesh mesh; size_t faces = 0; std::vector<int> perFace; };
+            struct MeshState { UsdGeomMesh mesh; SdfPath path; size_t faces = 0; std::vector<int> perFace; };
             std::vector<MeshState> states;
             bool ok = true;
             for (const UsdGeomMesh& mesh : meshes)
             {
-                MeshState state{ mesh };
+                MeshState state{ mesh, mesh.GetPath() };
                 VtIntArray counts;
                 mesh.GetFaceVertexCountsAttr().Get(&counts, ctx.time);
                 state.faces = counts.size();
@@ -2689,11 +2698,19 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
                 }
                 for (const MeshState& state : states)
                 {
-                    const auto& groups = ctx.meshGroups[state.mesh.GetPath()];
+                    // A variant may remove the prim (it then expires; the handle taken under the file's own selection must not be used).
+                    const UsdGeomMesh current(stage->GetPrimAtPath(state.path));
+                    if (!current)
+                    {
+                        ok = false;
+                        why = "variant '" + names[v] + "' removes mesh '" + state.path.GetName() + "'";
+                        break;
+                    }
+                    const auto& groups = ctx.meshGroups[state.path];
                     int bound = -1;
                     std::vector<int> faceMaterial;
                     bool subsetMaterials = false;
-                    faceMaterialsOf(state.mesh, state.faces, ctx, bound, faceMaterial, subsetMaterials);
+                    faceMaterialsOf(current, state.faces, ctx, bound, faceMaterial, subsetMaterials);
                     for (const auto& group : groups)
                     {
                         int chosen = -2;
@@ -2710,14 +2727,14 @@ void collectMaterialVariants(const UsdStageRefPtr& stage, Context& ctx)
                                 else if (chosen != m)
                                 {
                                     ok = false; // the variant splits one group of faces: the mesh would have to be cut differently
-                                    why = "variant '" + names[v] + "' splits the faces of mesh '" + state.mesh.GetPath().GetName() + "' into different materials";
+                                    why = "variant '" + names[v] + "' splits the faces of mesh '" + state.path.GetName() + "' into different materials";
                                 }
                             }
                         if (!ok || chosen < 0)
                         {
                             ok = false; // no material under this variant (the display colour would stand in): not carried yet
                             if (why.empty())
-                                why = "variant '" + names[v] + "' leaves mesh '" + state.mesh.GetPath().GetName() + "' without a converted material";
+                                why = "variant '" + names[v] + "' leaves mesh '" + state.path.GetName() + "' without a converted material";
                             break;
                         }
                         found.materialsByMesh[static_cast<unsigned>(group.second)][static_cast<unsigned>(chosen)].push_back(static_cast<int>(v));
@@ -2931,7 +2948,7 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         if (!ctx.animationVariantSets.empty())
             w.push_back("USD note: " + std::to_string(ctx.animationVariantSets.size()) + " variant sets choose the skeleton animation; each variant is a clip (the file's own selection first).");
     }
-    else if (ctx.skinnedRoots)
+    else if (ctx.skinnedRoots && ctx.skeletonNodes == 0)
         w.push_back("USD warning: " + std::to_string(ctx.skinnedRoots) + " skeleton roots without a readable skeleton; skinned meshes are shown in their authored points.");
     if (ctx.unboundSkeletonClips)
         w.push_back("USD note: " + std::to_string(ctx.unboundSkeletonClips) + " skeleton animations belong to skeletons no mesh is bound to; they are not imported (they would move nothing).");
