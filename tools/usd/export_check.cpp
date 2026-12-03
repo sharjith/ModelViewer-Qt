@@ -221,6 +221,13 @@ int main(int argc, char** argv)
             aiString name;
             if (a.scene->mMaterials[m] && a.scene->mMaterials[m]->Get(AI_MATKEY_NAME, name) == aiReturn_SUCCESS)
                 options.materials[m].name = name.C_Str();
+            aiColor3D diffuse;
+            if (a.scene->mMaterials[m] && a.scene->mMaterials[m]->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse) == aiReturn_SUCCESS)
+            {
+                options.materials[m].diffuse[0] = diffuse.r;
+                options.materials[m].diffuse[1] = diffuse.g;
+                options.materials[m].diffuse[2] = diffuse.b;
+            }
         }
         options.variantNames = a.variantNames;
         for (const auto& mesh : a.variantMaterialsByMesh)
@@ -306,6 +313,28 @@ int main(int argc, char** argv)
                     b.variantSets.size(), hideB, showB, same ? "same" : "DIFFERENT");
         if (!same)
             return 6;
+    }
+    {
+        // vertex colours that are not all white: how many meshes carry them before and after
+        auto coloured = [](const aiScene* sc) {
+            size_t n = 0;
+            for (unsigned m = 0; m < sc->mNumMeshes; ++m)
+            {
+                const aiMesh* mesh = sc->mMeshes[m];
+                bool real = false;
+                for (unsigned v = 0; mesh->HasVertexColors(0) && v < mesh->mNumVertices && !real; ++v)
+                {
+                    const aiColor4D& c = mesh->mColors[0][v];
+                    real = std::fabs(c.r - 1.0f) > 1e-3f || std::fabs(c.g - 1.0f) > 1e-3f || std::fabs(c.b - 1.0f) > 1e-3f;
+                }
+                n += real;
+            }
+            return n;
+        };
+        const size_t ca = coloured(sa), cb = coloured(sb);
+        std::printf("meshes with vertex colours: %zu -> %zu: %s\n", ca, cb, ca == cb ? "same" : "DIFFERENT");
+        if (ca != cb)
+            return 7;
     }
     std::printf("meshes: %u -> %u, skinned: ", sa->mNumMeshes, sb->mNumMeshes);
     unsigned skinnedA = 0, skinnedB = 0;

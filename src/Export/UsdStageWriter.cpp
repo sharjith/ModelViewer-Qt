@@ -89,6 +89,7 @@ struct Run
     std::set<std::string> notes;
     SdfPath looksPath;                       // the Scope that holds the materials
     std::vector<SdfPath> materialPaths;      // per scene material: its Material prim once written (empty: not yet)
+    std::map<unsigned, SdfPath> vertexColourPaths; // per scene material: its copy whose base colour reads the mesh's displayColor (for meshes with vertex colours)
     std::unordered_set<std::string> materialNames;
     // Step U7f: what the node walk records for the skeleton and animation pass.
     std::set<const aiNode*> jointNodes, skelRootNodes;
@@ -230,12 +231,31 @@ UsdShadeOutput textureOutput(Run& run, MaterialContext& ctx, const std::string& 
 }
 
 // The Material prim of scene material `index` (written on first use); an empty path when the material was not described.
-SdfPath materialFor(Run& run, unsigned index)
+// With `vertexColours`, the material is the copy whose base colour is the mesh's displayColor (a UsdPrimvarReader_float3): USD's way to say that
+// the vertex colours colour the surface (a bound material otherwise wins over displayColor). Only for a material with a white, untextured
+// base colour, where the viewer's product of vertex colour and base colour is the vertex colour itself.
+bool takesVertexColours(const Run& run, unsigned index)
+{
+    const Options& o = run.options;
+    if (index >= o.materials.size() || index >= o.materialDescribed.size() || !o.materialDescribed[index])
+        return false;
+    const Material& m = o.materials[index];
+    return !validImage(run, m.diffuseTexture) && m.diffuse[0] > 0.999f && m.diffuse[1] > 0.999f && m.diffuse[2] > 0.999f;
+}
+
+SdfPath materialFor(Run& run, unsigned index, bool vertexColours = false)
 {
     const Options& o = run.options;
     if (index >= o.materials.size() || index >= o.materialDescribed.size() || !o.materialDescribed[index] || index >= run.materialPaths.size())
         return SdfPath();
-    if (!run.materialPaths[index].IsEmpty())
+    vertexColours = vertexColours && takesVertexColours(run, index);
+    if (vertexColours)
+    {
+        const auto made = run.vertexColourPaths.find(index);
+        if (made != run.vertexColourPaths.end())
+            return made->second;
+    }
+    else if (!run.materialPaths[index].IsEmpty())
         return run.materialPaths[index];
     const Material& m = o.materials[index];
 
@@ -243,7 +263,7 @@ SdfPath materialFor(Run& run, unsigned index)
         return SdfPath();
     UsdGeomScope::Define(run.stage, run.looksPath);
     MaterialContext ctx;
-    ctx.path = run.looksPath.AppendChild(TfToken(primName(m.name, "Material", run.materialNames)));
+    ctx.path = run.looksPath.AppendChild(TfToken(primName(vertexColours ? m.name + "_vertexcolour" : m.name, "Material", run.materialNames)));
     UsdShadeMaterial material = UsdShadeMaterial::Define(run.stage, ctx.path);
     UsdShadeShader pbr = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken("PreviewSurface")));
     pbr.CreateIdAttr(VtValue(TfToken("UsdPreviewSurface")));
@@ -264,7 +284,17 @@ SdfPath materialFor(Run& run, unsigned index)
             pbr.CreateInput(TfToken(name), SdfValueTypeNames->Float).Set(value);
     };
 
-    colourInput("diffuseColor", m.diffuseTexture, m.diffuse, true);
+    if (vertexColours)
+    {
+        UsdShadeShader reader = UsdShadeShader::Define(run.stage, ctx.path.AppendChild(TfToken("displayColor")));
+        reader.CreateIdAttr(VtValue(TfToken("UsdPrimvarReader_float3")));
+        reader.CreateInput(TfToken("varname"), SdfValueTypeNames->String).Set(std::string("displayColor"));
+        reader.CreateInput(TfToken("fallback"), SdfValueTypeNames->Float3).Set(GfVec3f(m.diffuse[0], m.diffuse[1], m.diffuse[2]));
+        pbr.CreateInput(TfToken("diffuseColor"), SdfValueTypeNames->Color3f)
+            .ConnectToSource(reader.CreateOutput(TfToken("result"), SdfValueTypeNames->Float3));
+    }
+    else
+        colourInput("diffuseColor", m.diffuseTexture, m.diffuse, true);
     scalarInput("opacity", m.opacityTexture, m.opacity, 1.0f);
     if (m.opacityThreshold > 0.0f)
         pbr.CreateInput(TfToken("opacityThreshold"), SdfValueTypeNames->Float).Set(m.opacityThreshold);
@@ -291,7 +321,10 @@ SdfPath materialFor(Run& run, unsigned index)
         pbr.CreateInput(TfToken("ior"), SdfValueTypeNames->Float).Set(m.ior);
 
     material.CreateSurfaceOutput().ConnectToSource(pbr.CreateOutput(TfToken("surface"), SdfValueTypeNames->Token));
-    run.materialPaths[index] = ctx.path;
+    if (vertexColours)
+        run.vertexColourPaths[index] = ctx.path;
+    else
+        run.materialPaths[index] = ctx.path;
     ++run.result.materials;
     return ctx.path;
 }
@@ -422,7 +455,7 @@ void writeMesh(Run& run, const aiMesh* mesh, const SdfPath& path)
         }
     }
     bool doubleSided = false;
-    const SdfPath materialPath = materialFor(run, mesh->mMaterialIndex);
+    const SdfPath materialPath = materialFor(run, mesh->mMaterialIndex, realVertexColours);
     if (!materialPath.IsEmpty())
     {
         // A mesh whose material changes with a variant gets its bindings inside the variants only: an opinion on the prim itself would be

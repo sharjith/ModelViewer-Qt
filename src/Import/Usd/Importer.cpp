@@ -342,6 +342,7 @@ struct Context
     std::vector<std::unique_ptr<aiTexture>> textures;
     std::map<std::string, int> textureByKey;     // resolved asset path -> index in `textures`
     std::map<SdfPath, int> materialByPath;       // USD material prim -> index in `materials` (-1: not convertible)
+    std::set<int> vertexColourMaterials;         // materials whose base colour is the mesh's displayColor (a UsdPrimvarReader_float3): the mesh keeps its vertex colours
     UsdShadeMaterialBindingAPI::BindingsCache bindingsCache;
     UsdShadeMaterialBindingAPI::CollectionQueryCache collectionCache;
     size_t materialsConverted = 0, materialsUnsupported = 0, texturesEmbedded = 0, textureBytes = 0, texturesFailed = 0, splitMeshes = 0, texturesBaked = 0, texturesConverted = 0;
@@ -957,6 +958,21 @@ void computeTangents(aiMesh& mesh)
     }
 }
 
+// True when `input` is fed by a UsdPrimvarReader_float3 that reads the mesh's displayColor.
+bool isDisplayColourReader(const InputValue& input, UsdTimeCode t)
+{
+    if (!input.fromNode || shaderIdOf(input.node) != "UsdPrimvarReader_float3")
+        return false;
+    const InputValue name = resolveInput(input.node, "varname", t);
+    if (!name.present || name.fromNode)
+        return false;
+    if (name.value.IsHolding<TfToken>())
+        return name.value.UncheckedGet<TfToken>() == TfToken("displayColor");
+    if (name.value.IsHolding<std::string>())
+        return name.value.UncheckedGet<std::string>() == "displayColor";
+    return false;
+}
+
 // Returns the index in ctx.materials, or -1 when the material has no UsdPreviewSurface.
 int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
 {
@@ -1018,10 +1034,18 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
     // Base colour.
     aiColor3D baseColor(0.18f, 0.18f, 0.18f);
     int baseColorImage = -1;
+    bool vertexColour = false;
     {
         InputValue in = resolveInput(surface, unlit ? "color" : "diffuseColor", t);
         if (in.present && !in.fromNode)
             asColor(in.value, baseColor);
+        else if (in.present && isDisplayColourReader(in, t))
+        {
+            // The base colour is the mesh's own display colour (how USD says "vertex colours"): white here, the mesh keeps its colours and the
+            // viewer multiplies them in.
+            baseColor = aiColor3D(1, 1, 1);
+            vertexColour = true;
+        }
         else if (in.present)
         {
             TextureUse use;
@@ -1201,6 +1225,8 @@ int convertMaterial(const UsdShadeMaterial& usdMaterial, Context& ctx)
 
     const int index = static_cast<int>(ctx.materials.size());
     ctx.materials.push_back(std::move(material));
+    if (vertexColour)
+        ctx.vertexColourMaterials.insert(index);
     ++ctx.materialsConverted;
     return index;
 }
@@ -1644,7 +1670,10 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
     Channel<float> opacities;
     loadPrimvar(primvars.FindPrimvarWithInheritance(TfToken("displayOpacity")), t, opacities);
 
-    if (hasMaterial) // a bound material wins over the display colour (which only stands in for a missing material)
+    // A bound material wins over the display colour (which only stands in for a missing material), except a material that takes its base colour
+    // from the display colour: the mesh then keeps its vertex colours.
+    const bool coloursFromMesh = boundMaterial >= 0 && !subsetMaterials && ctx.vertexColourMaterials.count(boundMaterial);
+    if (hasMaterial && !coloursFromMesh)
     {
         colours.present = false;
         opacities.present = false;
@@ -1669,7 +1698,9 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
         || (uvs1.present && (uvs1.mode == Uniform || uvs1.mode == FaceVarying))
         || (colours.present && (colours.mode == Uniform || colours.mode == FaceVarying))
         || (opacities.present && (opacities.mode == Uniform || opacities.mode == FaceVarying));
-    const bool vertexColours = (colours.present && colours.mode != Constant) || (opacities.present && opacities.mode != Constant);
+    // A constant display colour is no vertex colour, except for a material that takes its base colour from it (then every vertex carries it).
+    const bool colourOnVertices = colours.present && (colours.mode != Constant || coloursFromMesh);
+    const bool vertexColours = colourOnVertices || (opacities.present && opacities.mode != Constant);
 
     std::vector<VertexData> vertices;
     auto make = [&](size_t face, size_t corner, int point) {
@@ -1699,7 +1730,7 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
         }
         if (vertexColours)
         {
-            if (colours.present && colours.mode != Constant)
+            if (colourOnVertices)
             {
                 const int i = colours.at(face, corner, point);
                 if (i >= 0)
