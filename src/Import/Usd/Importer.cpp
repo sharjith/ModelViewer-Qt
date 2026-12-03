@@ -350,7 +350,7 @@ struct Context
     // Material variant sets (step V1): the meshes made from a USD mesh prim, as (material of the group of faces, index in `meshes`).
     std::map<SdfPath, std::vector<std::pair<int, int>>> meshGroups;
     size_t variantSetsMaterial = 0, variantSetsOther = 0, variantsMaterial = 0;
-    size_t variantSetsSubset = 0, variantsSubset = 0, subsetSkinnedSkipped = 0, subsetCapSkipped = 0, variantMeshesExtracted = 0;
+    size_t variantSetsSubset = 0, variantsSubset = 0, subsetSkinnedSkipped = 0, subsetCapSkipped = 0, variantMeshesExtracted = 0, nestedVariantSets = 0;
     std::map<SdfPath, aiNode*> nodeByPath;              // prim -> the node built for it (variant parts are hung below the nearest one)
     std::vector<std::string> variantRejections; // why a set was not taken as a material set (first few)
 
@@ -2630,11 +2630,13 @@ struct MeshVisibility
 {
     std::set<SdfPath> allPrims, present, visible;
     std::map<SdfPath, std::uint64_t> geometry; // of the visible meshes
+    std::map<SdfPath, GfMatrix4d> world;       // their local-to-world transforms
 };
 
 MeshVisibility meshVisibilityBelow(const UsdPrim& holder, Context& ctx)
 {
     MeshVisibility state;
+    UsdGeomXformCache xformCache(ctx.time);
     for (const UsdPrim& prim : UsdPrimRange(holder))
     {
         state.allPrims.insert(prim.GetPath());
@@ -2657,6 +2659,7 @@ MeshVisibility meshVisibilityBelow(const UsdPrim& holder, Context& ctx)
         std::uint64_t hash = fnv(points.data(), points.size() * sizeof(GfVec3f));
         hash = fnv(counts.data(), counts.size() * sizeof(int), hash);
         state.geometry[prim.GetPath()] = fnv(indices.data(), indices.size() * sizeof(int), hash);
+        state.world[prim.GetPath()] = xformCache.GetLocalToWorldTransform(prim);
     }
     return state;
 }
@@ -2793,7 +2796,10 @@ bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, co
         for (const auto& entry : state.geometry)
         {
             const auto before = base.geometry.find(entry.first);
-            if (before != base.geometry.end() && before->second != entry.second && ctx.meshGroups.count(entry.first))
+            if (before == base.geometry.end() || !ctx.meshGroups.count(entry.first))
+                continue;
+            // other geometry, or the same geometry somewhere else (a variant that only moves a part): built again where the variant puts it
+            if (before->second != entry.second || !GfIsClose(base.world.at(entry.first), state.world.at(entry.first), 1e-6))
                 replaced.push_back(entry.first);
         }
         for (const UsdPrim& prim : UsdPrimRange(holder))
@@ -2806,6 +2812,8 @@ bool analyseSubsetSet(const UsdStageRefPtr& stage, const SdfPath& holderPath, co
                 covered = covered || path.HasPrefix(known);
             if (!covered)
                 newRoots.push_back(path);
+            if (prim.HasVariantSets())
+                ++ctx.nestedVariantSets; // a set that exists only inside this variant
         }
         const auto extract = [&](const SdfPath& path) {
             const UsdPrim prim = stage->GetPrimAtPath(path);
@@ -3158,9 +3166,11 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD variants: " + std::to_string(ctx.variantSetsSubset) + " variant sets that show a different subset of the meshes (levels of detail, parts that come and go) are in the variant list ("
                     + std::to_string(ctx.variantsSubset) + " variants; each set is chosen on its own).");
         if (ctx.variantMeshesExtracted)
-            w.push_back("USD variants: " + std::to_string(ctx.variantMeshesExtracted) + " meshes that exist only in a variant, or replace a mesh of the file's own selection, were built from the variants; they stay hidden until the variant is chosen.");
+            w.push_back("USD variants: " + std::to_string(ctx.variantMeshesExtracted) + " meshes that exist only in a variant, replace a mesh of the file's own selection or put it somewhere else, were built from the variants; they stay hidden until the variant is chosen.");
         if (ctx.subsetSkinnedSkipped)
             w.push_back("USD note: " + std::to_string(ctx.subsetSkinnedSkipped) + " skinned parts that a variant adds or replaces are not carried yet.");
+        if (ctx.nestedVariantSets)
+            w.push_back("USD note: " + std::to_string(ctx.nestedVariantSets) + " variant sets exist only inside variants of other sets (counted once per variant); they are not carried yet.");
         if (ctx.subsetCapSkipped)
             w.push_back("USD note: " + std::to_string(ctx.subsetCapSkipped) + " variant parts were left out because the file already built " + std::to_string(ctx.options.maxVariantMeshes) + " variant meshes (the limit).");
     }
