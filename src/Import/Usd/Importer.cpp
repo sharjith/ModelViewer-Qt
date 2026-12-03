@@ -3279,7 +3279,7 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD variants: " + std::to_string(ctx.variantSetsSubset) + " variant sets that show a different subset of the meshes (levels of detail, parts that come and go) are in the variant list ("
                     + std::to_string(ctx.variantsSubset) + " variants; each set is chosen on its own).");
         if (ctx.variantMeshesExtracted)
-            w.push_back("USD variants: " + std::to_string(ctx.variantMeshesExtracted) + " meshes that exist only in a variant, replace a mesh of the file's own selection or put it somewhere else, were built from the variants; they stay hidden until the variant is chosen.");
+            w.push_back("USD variants: " + std::to_string(ctx.variantMeshesExtracted) + " meshes that exist only in a variant, replace a mesh of the file's own selection or put it somewhere else, were built from the variants (limit " + std::to_string(ctx.options.maxVariantMeshes) + "); they stay hidden until the variant is chosen.");
         if (ctx.subsetSkinnedSkipped)
             w.push_back("USD note: " + std::to_string(ctx.subsetSkinnedSkipped) + " skinned parts that a variant adds or replaces bring a skeleton of their own; they are not carried yet.");
         if (ctx.nestedVariantSets)

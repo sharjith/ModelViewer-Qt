@@ -519,6 +519,7 @@ void SettingsDialog::applySettings()
     settings.setValue("threeDxmlThreads", ui->threeDxmlThreadsSpinBox->value());
     settings.setValue("threeDxmlParallelMin", ui->threeDxmlParallelMinSpinBox->value());
     settings.setValue("inventorStrict", ui->inventorStrictCheckBox->isChecked());
+    settings.setValue("usdMaxVariantMeshes", ui->usdMaxVariantMeshesSpinBox->value());
     settings.setValue("xtSchemaDir", xtSchemaFolderList().join(QLatin1Char(';')));
 
     if (general_showTutorialLauncher)
@@ -715,6 +716,7 @@ void SettingsDialog::setDefaultValues()
     ui->threeDxmlThreadsSpinBox->setValue(0);
     ui->threeDxmlParallelMinSpinBox->setValue(8);
     ui->inventorStrictCheckBox->setChecked(false);
+    ui->usdMaxVariantMeshesSpinBox->setValue(4000);
     ui->xtSchemaDirList->clear();
     refreshXtSchemaStatus();
 }
@@ -1130,6 +1132,7 @@ void SettingsDialog::loadSettings()
     ui->threeDxmlThreadsSpinBox->setValue(settings.value("threeDxmlThreads", 0).toInt());
     ui->threeDxmlParallelMinSpinBox->setValue(settings.value("threeDxmlParallelMin", 8).toInt());
     ui->inventorStrictCheckBox->setChecked(settings.value("inventorStrict", false).toBool());
+    ui->usdMaxVariantMeshesSpinBox->setValue(settings.value("usdMaxVariantMeshes", 4000).toInt());
     ui->xtSchemaDirList->clear();
     for (const QString& folder : settings.value("xtSchemaDir").toString().split(QLatin1Char(';'), Qt::SkipEmptyParts))
         if (!folder.trimmed().isEmpty())
@@ -1232,7 +1235,7 @@ void SettingsDialog::restoreDefaults()
         ui->importDiagnosticsCheckBox, ui->importDiagnosticsMaxMbSpinBox, ui->interactionFastPathMbSpinBox,
         ui->smallPartCullSpinBox, ui->batchedDrawingCheckBox, ui->batchMinMeshesSpinBox, ui->lodMinTrianglesSpinBox, ui->jtMergePartMeshesCheckBox, ui->jtDecodeThreadsSpinBox,
         ui->jtBudgetGibSpinBox, ui->jtPrefetchMinSpinBox, ui->jtDetailLevelComboBox, ui->jtLodMaterialVariantsCheckBox, ui->jtExactBRepCheckBox, ui->jtStrictCheckBox, ui->threeDxmlStrictCheckBox,
-        ui->threeDxmlThreadsSpinBox, ui->threeDxmlParallelMinSpinBox, ui->inventorStrictCheckBox,
+        ui->threeDxmlThreadsSpinBox, ui->threeDxmlParallelMinSpinBox, ui->inventorStrictCheckBox, ui->usdMaxVariantMeshesSpinBox,
         ui->clearCacheButton
     };
 

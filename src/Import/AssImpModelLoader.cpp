@@ -1540,6 +1540,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 		// to the camera through the scene metadata, and metersPerUnit becomes the file's declared unit.
 		try {
 			UsdImport::Options options;
+			{ const int cap = QSettings().value(QStringLiteral("usdMaxVariantMeshes"), 4000).toInt(); if (cap > 0) options.maxVariantMeshes = size_t(cap); }
 			options.cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
 			options.progress = [this](int permille) { emit fileReadProcessed(permille / 1000.0f); };
 			MainWindow::showStatusMessage(QObject::tr("Reading the USD file: %1").arg(fi.fileName()));
