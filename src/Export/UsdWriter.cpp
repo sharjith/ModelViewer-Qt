@@ -86,12 +86,15 @@ public:
 
         d.metallic = material.metalness();
         d.roughness = material.roughness();
+        // The viewer multiplies the factor by the texture (main_scene.frag: metallic * texMetallic, roughness * texRoughness), so a factor of 0
+        // gives 0 whatever the texture holds: the constant is written and the texture left out (writing it at full strength would turn a
+        // non-metal metallic, as the packed metallic-roughness image of a USD skin would).
         const Material::Texture& metallic = material.texture(Material::TextureType::Metallic);
-        if (hasTexture(metallic))
-            d.metallicTexture = scalar(metallic, material.packingFor(QStringLiteral("metallic")), d.metallic == 0.0f ? 1.0f : d.metallic);
+        if (hasTexture(metallic) && d.metallic > 0.0f)
+            d.metallicTexture = scalar(metallic, material.packingFor(QStringLiteral("metallic")), d.metallic);
         const Material::Texture& roughness = material.texture(Material::TextureType::Roughness);
-        if (hasTexture(roughness))
-            d.roughnessTexture = scalar(roughness, material.packingFor(QStringLiteral("roughness")), d.roughness == 0.0f ? 1.0f : d.roughness);
+        if (hasTexture(roughness) && d.roughness > 0.0f)
+            d.roughnessTexture = scalar(roughness, material.packingFor(QStringLiteral("roughness")), d.roughness);
         const Material::Texture& occlusion = material.texture(Material::TextureType::AmbientOcclusion);
         if (hasTexture(occlusion))
             d.occlusionTexture = scalar(occlusion, material.packingFor(QStringLiteral("ao")), material.occlusionStrength());
