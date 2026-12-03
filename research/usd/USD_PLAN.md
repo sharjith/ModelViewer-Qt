@@ -10,7 +10,7 @@ Labels: **[Obs]** read in a source or in this repository, **[Hyp]** not confirme
 |---|---|
 | Written, uncommitted, **awaiting the owner's build and test** | V1 (material variant sets, glTF-style variant list); embedded-texture fix for variant materials; unlit shader support; MaterialX colour-graph evaluator `MaterialXBake`; the spike tool's `survey`, `variants`, `usda`, `bake` commands; the source register and this plan |
 | Confirmed by the owner in the viewer | glove and seahorse variants with textures; chameleon variant list. **Not yet seen:** Blue and Camo with the baked textures |
-| Not started | U7 animation, V2 to V4 (further variants), lazy loading, U8 packaging, U9 test sheet and release notes |
+| Not started | V2 to V4 (further variants), lazy loading, U8 packaging, U9 test sheet and release notes |
 
 ## 2. Principles
 
@@ -49,6 +49,8 @@ Design **[Obs]** from F13 and F14: the viewer already skins from `aiMesh` bones 
 **Status 2 December 2026:** U7b is done and committed (`6b32758`; viewer confirmed, bind-pose property verified to 3e-6 by `tools/usd/import_check`). U7c is written (clips per skeleton animation, loader hook), checked outside the viewer against OpenUSD's own skinned points at several frames (exact for drummer, robot, biplane, chameleon; about 0.5 percent off for hummingbird and seahorse because of the 4-influence cut, U7d), and awaits the owner's build (`out/usd/U7C_RUNSHEET.md`).
 
 **U7d part 1 (2 December 2026):** the 128-joint limit is lifted without touching the shaders by cutting such a mesh into parts of at most 128 joints at import (seahorse body: 2 parts); verified outside the viewer, awaiting the owner's build (`out/usd/U7D_RUNSHEET.md`). Part 2, the 4-influence limit, is an open owner question: measured cost of keeping 4 is 0.3 to 0.5 percent of model size; lifting it costs +32 bytes on every vertex and changes in six shaders, the path tracer, MVF and the exporter.
+
+**U7f (3 December 2026), done and committed (`bf4340b`; owner built and tested):** export of skeletons (one Skeleton per joint tree, SkelRoot at the common ancestor), skinned meshes (4 largest influences, geomBind), one SkelAnimation per clip (several clips become a variant set `Animation`; nodes that are not joints animate through `xformOp:transform` samples for the first clip only), and material variants (bindings only inside the variants, a restoring default variant). Round trips agree to about 1e-5 of model size (`tools/usd/export_check`). Related commits: channel lookup by node name in the scene exporter (`a333a6c`, fixed the drummer), original PNG/JPEG bytes written unchanged on export plus one hash per embedded image on import (`f916b10`; owner: import and export noticeably faster), import progress counters clamped and a 'Creating meshes' status (`1a609e3`). Known limits: later clips' node animation, rigid attachments below joints, colours written as sRGB, a mesh instanced in several nodes gets variants on its first path only. **Decision (owner, 3 December 2026): the 4-influence limit stays; no measurement pass, no influence setting.**
 
 Sizes: U7b medium, U7c medium, U7d large (shared shaders), U7e small, U7f medium.
 
