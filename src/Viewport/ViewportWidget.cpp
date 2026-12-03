@@ -17110,6 +17110,12 @@ void ViewportWidget::consumeMeshBatch(AssImpMeshDataBatch&& batch)
 {
 	const size_t batchSize = batch.size();
 	ImportDiagnostics::checkpoint("viewer.batch-begin", -1, batchSize);
+	// The worker's node/mesh counters are queued behind this call and the creation below blocks this thread, so the status bar
+	// would keep an old "Processing node: 29/450" until it ends. Say what is happening now (progress events still queued are
+	// drained first so they cannot overwrite the message).
+	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+	MainWindow::showStatusMessage(tr("Creating %1 meshes...").arg(batchSize));
+	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
 	makeCurrent();
 	MeshBuildProfile::begin();
 	for (AssImpMeshData& meshData : batch)

@@ -474,6 +474,7 @@ private:
 	QElapsedTimer _progressClock;
 	QElapsedTimer _vertexProgressClock; // same limit for verticesProcessed, which was emitted once per mesh
 	int _processedMeshCount = 0;
+	bool _progressCountersReported = false;
 	bool _preservesNodeTransforms = false;
 
 	bool _progressiveLoading = false; // If true, emit progress signals during loading

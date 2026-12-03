@@ -1458,6 +1458,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 	_totalNodeCount = 0;
 	_processedNodeCount = 0;
 	_processedMeshCount = 0;
+	_progressCountersReported = false;
 	_preservesNodeTransforms = false;
 	_totalMeshOccurrences = 0;
 	_threeDXml = {};
@@ -2536,10 +2537,21 @@ NodePropertyChainPtr AssImpModelLoader::nodePropertyChain()
 
 void AssImpModelLoader::emitNodeMeshProgress(bool uvProcessed, bool force)
 {
+	// The counters must never run past their totals; when they do, say so once per load (with the numbers) and show the totals.
+	const bool outOfRange = _processedNodeCount > _totalNodeCount || _processedMeshCount > _totalMeshOccurrences;
+	if (outOfRange && !_progressCountersReported)
+	{
+		_progressCountersReported = true;
+		qWarning().noquote() << QStringLiteral("[ImportProgress] counters out of range: nodes %1/%2, meshes %3/%4, stage %5, file %6")
+			.arg(_processedNodeCount).arg(_totalNodeCount).arg(_processedMeshCount).arg(_totalMeshOccurrences)
+			.arg(QString::fromLatin1(_importStage ? _importStage : "")).arg(QString::fromStdString(_path));
+	}
+	if (force)
+		qDebug().noquote() << QStringLiteral("[ImportProgress] nodes %1/%2, meshes %3/%4").arg(_processedNodeCount).arg(_totalNodeCount).arg(_processedMeshCount).arg(_totalMeshOccurrences);
 	if (!force && _progressClock.isValid() && _progressClock.elapsed() < 50)
 		return;
 	_progressClock.restart();
-	emit nodeMeshProgressUpdated(_processedNodeCount, _totalNodeCount, _processedMeshCount, _totalMeshOccurrences, uvProcessed);
+	emit nodeMeshProgressUpdated(std::min(_processedNodeCount, _totalNodeCount), _totalNodeCount, std::min(_processedMeshCount, _totalMeshOccurrences), _totalMeshOccurrences, uvProcessed);
 }
 
 int AssImpModelLoader::countNodes(const aiNode* node) const
