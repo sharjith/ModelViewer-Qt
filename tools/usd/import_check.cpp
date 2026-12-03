@@ -533,6 +533,33 @@ int main(int argc, char** argv)
                 missingNodes, zeroWeight);
     std::printf("bind-pose check: %zu vertices, worst distance %.6g (largest coordinate %.6g), %zu beyond 1e-3 relative\n", checkedVertices, worstError, worstScale,
                 badVertices);
+    {
+        // blend shapes: meshes with morph targets, the targets, how many carry a non-zero default weight, and the largest offset
+        size_t meshesWithShapes = 0, shapes = 0, active = 0, movingVertices = 0;
+        double largest = 0.0;
+        for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+        {
+            const aiMesh* mesh = scene->mMeshes[m];
+            if (!mesh->mNumAnimMeshes)
+                continue;
+            ++meshesWithShapes;
+            for (unsigned a = 0; a < mesh->mNumAnimMeshes; ++a)
+            {
+                const aiAnimMesh* shape = mesh->mAnimMeshes[a];
+                ++shapes;
+                active += std::fabs(shape->mWeight) > 1e-4f;
+                for (unsigned v = 0; v < shape->mNumVertices; ++v)
+                {
+                    const double length = shape->mVertices[v].Length();
+                    largest = std::max(largest, length);
+                    movingVertices += length > 0.0;
+                }
+            }
+        }
+        if (shapes)
+            std::printf("blend shapes: %zu on %zu meshes, %zu with a non-zero default weight, %zu moved vertices in all, largest offset %.6g\n", shapes,
+                        meshesWithShapes, active, movingVertices, largest);
+    }
     std::printf("animations: %u\n", scene->mNumAnimations);
     const size_t animationFailures = checkAnimation(argv[1], scene, meshWorlds, scene->mRootNode) + checkMovingPrims(argv[1], scene, scene->mRootNode);
     if (animationFailures)

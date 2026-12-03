@@ -68,6 +68,7 @@
 #include <pxr/base/tf/span.h>
 #include <pxr/usd/usdSkel/animQuery.h>
 #include <pxr/usd/usdSkel/binding.h>
+#include <pxr/usd/usdSkel/blendShape.h>
 #include <pxr/usd/usdSkel/cache.h>
 #include <pxr/usd/usdSkel/root.h>
 #include <pxr/usd/usdSkel/skeleton.h>
@@ -385,6 +386,7 @@ struct Context
     size_t skeletonNodes = 0, jointNodeCount = 0, skinnedMeshes = 0, skinnedTooManyJoints = 0, skinnedCutPoints = 0;
     size_t skinnedUnweightedPoints = 0, skinnedFailed = 0, maxJointsPerMesh = 0, maxJointsRejected = 0;
     size_t skinnedSplitMeshes = 0, skinnedSplitParts = 0; // meshes cut into parts of at most 128 joints, and the parts they became
+    size_t morphMeshes = 0, morphShapes = 0, morphInbetweens = 0, morphActiveShapes = 0, morphBroken = 0; // blend shapes (step B1)
 
     // Skeleton animation (step U7c).
     std::vector<std::unique_ptr<aiAnimation>> animations;
@@ -1499,6 +1501,160 @@ void attachBones(aiMesh& mesh, size_t vertexCount, const SkinPoints& skin, Point
     ctx.maxJointsPerMesh = std::max(ctx.maxJointsPerMesh, joints.size());
 }
 
+// ---- Blend shapes (step B1) -------------------------------------------------------------------------------------------------------------
+//
+// The blend shapes of a skinned mesh (UsdSkelBindingAPI skel:blendShapes / skel:blendShapeTargets) become the viewer's morph targets: one
+// aiAnimMesh per shape holding the offsets of every vertex (the viewer's loader takes them as position deltas). The default weight of a
+// shape is the weight the skeleton's animation gives it at the earliest time (a face pose that never changes is one weights sample).
+// In-between shapes are not carried (the weight then moves the point linearly to the full shape).
+struct MorphPoints
+{
+    struct Target
+    {
+        std::string name;
+        std::vector<unsigned> index;   // the points the shape moves; empty: offsets run over all points
+        VtVec3fArray offsets, normalOffsets;
+        float weight = 0.0f;
+    };
+    bool valid = false;
+    std::vector<Target> targets;
+};
+
+MorphPoints prepareMorph(const UsdGeomMesh& usdMesh, size_t pointCount, Context& ctx)
+{
+    MorphPoints morph;
+    const auto skin = ctx.skinTargets.find(usdMesh.GetPath());
+    if (skin == ctx.skinTargets.end() || !skin->second.query.HasBlendShapes())
+        return morph;
+    const UsdSkelSkinningQuery& query = skin->second.query;
+    VtTokenArray names;
+    SdfPathVector targetPaths;
+    if (!query.GetBlendShapeOrder(&names) || !query.GetBlendShapeTargetsRel().GetForwardedTargets(&targetPaths) || names.empty()
+        || names.size() != targetPaths.size())
+    {
+        ++ctx.morphBroken;
+        return morph;
+    }
+
+    // Default weights: the skeleton animation's weights at the first time, taken over by blend shape name.
+    std::vector<float> weights(names.size(), 0.0f);
+    const UsdStageWeakPtr stage = usdMesh.GetPrim().GetStage();
+    const UsdSkelSkeletonQuery skeletonQuery = ctx.skelCache.GetSkelQuery(UsdSkelSkeleton(stage->GetPrimAtPath(skin->second.skeleton)));
+    if (skeletonQuery)
+    {
+        const UsdSkelAnimQuery anim = skeletonQuery.GetAnimQuery();
+        VtFloatArray animWeights;
+        if (anim && anim.ComputeBlendShapeWeights(&animWeights, ctx.time))
+        {
+            const VtTokenArray animOrder = anim.GetBlendShapeOrder();
+            std::map<TfToken, size_t> animIndex;
+            for (size_t i = 0; i < animOrder.size(); ++i)
+                animIndex[animOrder[i]] = i;
+            for (size_t i = 0; i < names.size(); ++i)
+            {
+                const auto found = animIndex.find(names[i]);
+                if (found != animIndex.end() && found->second < animWeights.size())
+                    weights[i] = animWeights[found->second];
+            }
+        }
+    }
+
+    morph.targets.resize(names.size());
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        MorphPoints::Target& target = morph.targets[i];
+        target.name = names[i].GetString();
+        target.weight = weights[i];
+        const UsdSkelBlendShape shape(stage->GetPrimAtPath(targetPaths[i]));
+        if (!shape)
+            continue; // a name without a shape prim: a target that moves nothing keeps the weights aligned
+        VtVec3fArray offsets, normalOffsets;
+        VtUIntArray indices;
+        shape.GetOffsetsAttr().Get(&offsets, ctx.time);
+        shape.GetNormalOffsetsAttr().Get(&normalOffsets, ctx.time);
+        if (!shape.GetPointIndicesAttr().Get(&indices, ctx.time))
+        {
+            // Older files author pointIndices as int[]; read whatever array type is there.
+            VtValue value;
+            if (shape.GetPointIndicesAttr().Get(&value, ctx.time))
+            {
+                if (value.IsHolding<VtIntArray>())
+                    for (int v : value.UncheckedGet<VtIntArray>())
+                        indices.push_back(static_cast<unsigned>(v));
+            }
+        }
+        const bool sparse = !indices.empty();
+        if ((sparse && indices.size() != offsets.size()) || (!sparse && !offsets.empty() && offsets.size() != pointCount))
+        {
+            ++ctx.morphBroken;
+            continue;
+        }
+        target.offsets = std::move(offsets);
+        if (normalOffsets.size() == target.offsets.size())
+            target.normalOffsets = std::move(normalOffsets);
+        target.index.assign(indices.begin(), indices.end());
+        ctx.morphInbetweens += shape.GetInbetweens().size();
+        if (std::fabs(target.weight) > 1e-4f)
+            ++ctx.morphActiveShapes;
+    }
+    morph.valid = true;
+    ++ctx.morphMeshes;
+    ctx.morphShapes += names.size();
+    return morph;
+}
+
+// Adds the aiAnimMeshes of a mesh made from a mesh prim with blend shapes; pointOf(i) is the USD point of mesh vertex i.
+template <class PointOf>
+void attachMorph(aiMesh& mesh, size_t vertexCount, size_t pointCount, const MorphPoints& morph, PointOf pointOf)
+{
+    const size_t count = morph.targets.size();
+    mesh.mNumAnimMeshes = static_cast<unsigned>(count);
+    mesh.mAnimMeshes = new aiAnimMesh*[count]{};
+    std::vector<int> slot(pointCount, -1); // point -> position in the shape's (sparse) offsets
+    for (size_t t = 0; t < count; ++t)
+    {
+        const MorphPoints::Target& target = morph.targets[t];
+        auto* anim = new aiAnimMesh;
+        anim->mName = aiString(target.name);
+        anim->mWeight = target.weight;
+        anim->mNumVertices = static_cast<unsigned>(vertexCount);
+        anim->mVertices = new aiVector3D[vertexCount]{};
+        const bool normals = !target.normalOffsets.empty();
+        if (normals)
+            anim->mNormals = new aiVector3D[vertexCount]{};
+        if (!target.offsets.empty())
+        {
+            if (target.index.empty())
+                for (size_t p = 0; p < pointCount; ++p)
+                    slot[p] = static_cast<int>(p);
+            else
+                for (size_t k = 0; k < target.index.size(); ++k)
+                    if (target.index[k] < pointCount)
+                        slot[target.index[k]] = static_cast<int>(k);
+            for (size_t i = 0; i < vertexCount; ++i)
+            {
+                const int k = slot[pointOf(i)];
+                if (k < 0)
+                    continue;
+                const GfVec3f& d = target.offsets[static_cast<size_t>(k)];
+                anim->mVertices[i] = aiVector3D(d[0], d[1], d[2]);
+                if (normals)
+                {
+                    const GfVec3f& n = target.normalOffsets[static_cast<size_t>(k)];
+                    anim->mNormals[i] = aiVector3D(n[0], n[1], n[2]);
+                }
+            }
+            if (target.index.empty())
+                std::fill(slot.begin(), slot.end(), -1);
+            else
+                for (const unsigned point : target.index)
+                    if (point < pointCount)
+                        slot[point] = -1;
+        }
+        mesh.mAnimMeshes[t] = anim;
+    }
+}
+
 // Cuts the triangles of one mesh into parts that each use at most MaxJointsPerMesh joints (greedy, first fit from the most recent part, so
 // neighbouring triangles tend to stay together). A mesh within the limit stays whole. `tris` are the corner indices into `vertices`.
 std::vector<std::vector<unsigned>> partitionByJoints(const std::vector<unsigned>& selected, const std::vector<unsigned>& tris,
@@ -1584,8 +1740,12 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
     usdMesh.GetFaceVertexIndicesAttr().Get(&indices, t);
     const size_t np = points.size(), nFaces = counts.size(), nCorners = indices.size();
     SkinPoints skin;
+    MorphPoints morph;
     if (allowSkin)
+    {
         skin = prepareSkin(usdMesh, np, ctx);
+        morph = prepareMorph(usdMesh, np, ctx);
+    }
     if (nFaces == 0 || nCorners == 0)
     {
         ++ctx.emptyMeshes;
@@ -1991,6 +2151,8 @@ std::vector<int> convertMesh(const UsdGeomMesh& usdMesh, const std::string& name
         }
         if (skin.valid)
             attachBones(*mesh, vertexCount, skin, [&](size_t i) { return static_cast<size_t>(vertexAt(i).point); }, ctx);
+        if (morph.valid)
+            attachMorph(*mesh, vertexCount, np, morph, [&](size_t i) { return static_cast<size_t>(vertexAt(i).point); });
         mesh->mNumFaces = static_cast<unsigned>(selected.size());
         mesh->mFaces = new aiFace[mesh->mNumFaces];
         for (size_t i = 0; i < selected.size(); ++i)
@@ -3326,6 +3488,16 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         w.push_back("USD skeletons: " + std::to_string(ctx.skeletonNodes) + " skeletons with " + std::to_string(ctx.jointNodeCount) + " joints imported as nodes; "
             + std::to_string(ctx.skinnedMeshes) + " skinned meshes are bound to them (most joints in one mesh: " + std::to_string(ctx.maxJointsPerMesh)
             + (ctx.clipsBuilt ? ")." : "). They are shown in their authored pose."));
+    if (ctx.morphMeshes)
+    {
+        std::string line = "USD blend shapes: " + std::to_string(ctx.morphShapes) + " shapes on " + std::to_string(ctx.morphMeshes) + " meshes imported as morph targets ("
+            + std::to_string(ctx.morphActiveShapes) + " with a non-zero weight at the first time)";
+        if (ctx.morphInbetweens)
+            line += "; " + std::to_string(ctx.morphInbetweens) + " in-between shapes are not carried (their weights move the points linearly)";
+        w.push_back(line + ".");
+    }
+    if (ctx.morphBroken)
+        w.push_back("USD warning: " + std::to_string(ctx.morphBroken) + " blend shapes could not be read (inconsistent point counts or names); they move nothing.");
     if (ctx.clipsBuilt)
     {
         std::string line = "USD animation: " + std::to_string(ctx.clipsBuilt) + " clips imported (" + std::to_string(ctx.clipJointChannels) + " joint channels, "
@@ -3359,6 +3531,8 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
         size_t count = entry.second;
         if (entry.first == "SkelAnimation")
             count = count > ctx.clipsBuilt ? count - ctx.clipsBuilt : 0; // the ones bound to a skeleton became clips
+        if (entry.first == "BlendShape")
+            count = count > ctx.morphShapes ? count - ctx.morphShapes : 0; // the ones some skinned mesh uses became morph targets
         if (count)
             w.push_back("USD note: " + std::to_string(count) + " prims of type " + entry.first + " are not imported yet.");
     }
