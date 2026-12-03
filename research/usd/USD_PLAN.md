@@ -6,11 +6,20 @@ Labels: **[Obs]** read in a source or in this repository, **[Hyp]** not confirme
 
 ## 1. Where the work stands
 
-| Done and committed on `feature/usd` | U1 to U6 (import and export of geometry, materials, textures, `.usda`/`.usdc`/`.usdz`), import fixes, texture transform, second UV set, clear coat textures |
+Refreshed 3 December 2026.
+
+| Done, committed on `feature/usd` (nothing pushed) | U1 to U6 (import and export of geometry, materials, textures, `.usda`/`.usdc`/`.usdz`), import fixes, texture transform, second UV set, clear coat; V1 (material variant sets as the viewer's variant list) and `MaterialXBake` (`40e7fa7`, `a7009d5`); research register and plan (`0af469e`); C1 colour spaces for colour textures (`1a25a34`); U7b to U7e (skeleton, skin, clips, 128-joint split, animation variant sets, moving prims); U7f export of skeletons, skins, clips and material variants; faster export (original image bytes) and import (one hash per image); import progress fixes |
 |---|---|
-| Written, uncommitted, **awaiting the owner's build and test** | V1 (material variant sets, glTF-style variant list); embedded-texture fix for variant materials; unlit shader support; MaterialX colour-graph evaluator `MaterialXBake`; the spike tool's `survey`, `variants`, `usda`, `bake` commands; the source register and this plan |
-| Confirmed by the owner in the viewer | glove and seahorse variants with textures; chameleon variant list. **Not yet seen:** Blue and Camo with the baked textures |
-| Not started | V2 to V4 (further variants), lazy loading, U8 packaging, U9 test sheet and release notes |
+| Written, uncommitted, awaiting the owner's viewer test | Variant-collection fix for geometry-changing variant sets (expired prim handles, `HumanFemale.usd` failed to load) and the guide-purpose skeleton fix (skeleton under a guide prim was dropped, the skinned meshes of `HumanFemale.walk.usd` collapsed). Both are in `Importer.cpp`; checked outside the viewer with `import_check` (skeleton of 66 joints found, 89 skinned meshes bound, one clip) |
+| Decided | U7d part 2 (more than 4 influences per point) is **dropped** by the owner on 3 December 2026; decision 2 of section 6 is superseded. 18,608 of 78,735 points of the HumanFemale files have more than 4 influences; look at that figure in motion before reopening the question |
+| Not started | R0 remainder, L1 lazy loading, V2 to V4 (further variants), C1 leftovers, M1, U8 packaging, U9 test sheet and release notes |
+
+### Gaps found while testing (not yet planned)
+
+- **Blend shapes:** 1,229 `BlendShape` prims of the HumanFemale files are not imported; the face rig depends on them. Needs a viewer morph-target mapping (the viewer has morph target animation for glTF).
+- **Animated visibility:** not imported (time-sampled `visibility`).
+- **Geometry variants:** HumanFemale has nine non-material sets (`geometricLOD` full/medium/low swapping geometry files; `rigComplexity` high/faceBones/reduced swapping the skeleton and weights). Today only the file's own selection is shown. **[Rec]** V2 starts with LOD sets (one geometry choice per set, the Variants panel gets a set level); rig sets and blend shapes follow later.
+- **Known U7f limits:** later clips' node animation is not written, rigid attachments below joints are not written, colours are written as sRGB, a mesh instanced in several nodes gets variants on its first path only.
 
 ## 2. Principles
 
@@ -30,7 +39,7 @@ Labels: **[Obs]** read in a source or in this repository, **[Hyp]** not confirme
 - **Result of the corpus run (2 December 2026, done):** 1,283 assets were opened through the linked library (OpenUSD 26.5) with `usd_spike info`. 1,275 opened; 8 were rejected with a parse error and none crashed the tool. The 8 are test cases of the supplemental material that probe behaviour the 26.5 text parser does not accept: an animation-spline file (`splines.usda`, errors about undefined knot values and negative tangent widths), inherit paths that contain variant selections, connection lists set to `None`, and a clip file. The core specification's own compliance rules say a disagreement between the specification and the OpenUSD reference is an error in one of them (A1, Compliance Disagreements); for the importer it means these constructs cannot appear in files the application can open. Commands: `out/usd/corpus/run_corpus.sh`; per-file codes in `out/usd/corpus/results.txt`. The package-checker extension and the 4 GB refusal are still to do (small).
 - **Gate:** none needed for the corpus run; the remaining two items are small code changes. Size: small.
 
-### V1. Close the material variants (needs the owner's test)
+### V1. Close the material variants (done, committed `40e7fa7`)
 
 The owner builds and runs the six tests of `out/usd/V1_RUNSHEET.md`, chiefly the chameleon (Blue and Camo with baked textures), then says commit. Two commits are proposed: one for V1 with the texture fix and unlit support, one for `MaterialXBake` (separate, as AGENTS.md asks for unrelated changes). **[Dec]** whether to commit the research files in the same pass.
 
@@ -48,7 +57,7 @@ Design **[Obs]** from F13 and F14: the viewer already skins from `aiMesh` bones 
 
 **Status 2 December 2026:** U7b is done and committed (`6b32758`; viewer confirmed, bind-pose property verified to 3e-6 by `tools/usd/import_check`). U7c is written (clips per skeleton animation, loader hook), checked outside the viewer against OpenUSD's own skinned points at several frames (exact for drummer, robot, biplane, chameleon; about 0.5 percent off for hummingbird and seahorse because of the 4-influence cut, U7d), and awaits the owner's build (`out/usd/U7C_RUNSHEET.md`).
 
-**U7d part 1 (2 December 2026):** the 128-joint limit is lifted without touching the shaders by cutting such a mesh into parts of at most 128 joints at import (seahorse body: 2 parts); verified outside the viewer, awaiting the owner's build (`out/usd/U7D_RUNSHEET.md`). Part 2, the 4-influence limit, is an open owner question: measured cost of keeping 4 is 0.3 to 0.5 percent of model size; lifting it costs +32 bytes on every vertex and changes in six shaders, the path tracer, MVF and the exporter.
+**U7d part 1 (2 December 2026):** the 128-joint limit is lifted without touching the shaders by cutting such a mesh into parts of at most 128 joints at import (seahorse body: 2 parts); verified outside the viewer, awaiting the owner's build (`out/usd/U7D_RUNSHEET.md`). Part 2, the 4-influence limit, was an open owner question and is dropped (3 December 2026): measured cost of keeping 4 is 0.3 to 0.5 percent of model size; lifting it costs +32 bytes on every vertex and changes in six shaders, the path tracer, MVF and the exporter.
 
 **U7f (3 December 2026), done and committed (`bf4340b`; owner built and tested):** export of skeletons (one Skeleton per joint tree, SkelRoot at the common ancestor), skinned meshes (4 largest influences, geomBind), one SkelAnimation per clip (several clips become a variant set `Animation`; nodes that are not joints animate through `xformOp:transform` samples for the first clip only), and material variants (bindings only inside the variants, a restoring default variant). Round trips agree to about 1e-5 of model size (`tools/usd/export_check`). Related commits: channel lookup by node name in the scene exporter (`a333a6c`, fixed the drummer), original PNG/JPEG bytes written unchanged on export plus one hash per embedded image on import (`f916b10`; owner: import and export noticeably faster), import progress counters clamped and a 'Creating meshes' status (`1a609e3`). Known limits: later clips' node animation, rigid attachments below joints, colours written as sRGB, a mesh instanced in several nodes gets variants on its first path only. **Decision (owner, 3 December 2026): the 4-influence limit stays; no measurement pass, no influence setting.**
 
@@ -96,8 +105,8 @@ R0 now, in parallel with the owner's V1 test. Then V1 commit, then U7b, U7c, U7e
 ## 6. Decisions of the owner (2 December 2026)
 
 1. **[Owner]** Commit V1 and `MaterialXBake` as two separate commits, only when the owner signals after the test.
-2. **[Owner]** U7d goes ahead: lift the 128-joint and 4-influence limits, accepting the change to the shared skinning shaders. Consequence: the glTF skinning sample assets become a mandatory regression run at that gate.
+2. **[Owner]** U7d goes ahead: lift the 128-joint and 4-influence limits, accepting the change to the shared skinning shaders. **Superseded 3 December 2026:** the 128-joint limit is lifted by cutting meshes into parts; the 4-influence limit stays (no setting, no measurement pass). Consequence: the glTF skinning sample assets become a mandatory regression run at that gate.
 3. **[Owner]** L1 (lazy loading) and V2 (general variants) start after U7, each on its own.
 4. **[Owner]** C1 (colour spaces) is implemented as early as appropriate. **[Rec]** Slot it right after the V1 commit and before U7b: it is small, independent of skinning, and touches the same texture embed code as V1, so doing it on top of an untested V1 would muddy the owner's test.
 
-Resulting order: V1 test and commits, C1, U7b, U7c, U7d, U7e, U7f, then L1 and V2 as separate designs, then M1, U8, U9.
+Resulting order: V1 test and commits, C1, U7b, U7c, U7d, U7e, U7f (all done), then L1 and V2 as separate designs, then M1, U8, U9.
