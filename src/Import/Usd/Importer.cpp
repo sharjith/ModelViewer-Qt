@@ -47,6 +47,7 @@
 #include <pxr/usd/sdf/path.h>
 #include <pxr/usd/sdf/valueTypeName.h>
 #include <pxr/usd/usd/attribute.h>
+#include <pxr/usd/usd/colorSpaceAPI.h>
 #include <pxr/usd/usd/editContext.h>
 #include <pxr/usd/usd/relationship.h>
 #include <pxr/usd/usd/variantSets.h>
@@ -729,7 +730,8 @@ int mtlxWrapOf(const UsdShadeShader& node, const char* name, UsdTimeCode time)
 }
 
 // The colour space a texture declares for its image (AOUSD Core Specification, Color): the colorSpace metadata of the file attribute, else the
-// UsdUVTexture sourceColorSpace token. Empty for "auto", "raw" and nothing authored. A ColorSpaceAPI on an ancestor prim is not read yet.
+// UsdUVTexture sourceColorSpace token, else a ColorSpaceAPI (colorSpace:name) on the shader's prim or the nearest ancestor that has one. Empty for
+// "auto", "raw" and nothing authored.
 std::string declaredColourSpace(const UsdShadeShader& node, UsdTimeCode t)
 {
     if (const UsdShadeInput file = node.GetInput(TfToken("file")))
@@ -745,6 +747,12 @@ std::string declaredColourSpace(const UsdShadeShader& node, UsdTimeCode t)
             return source.value.UncheckedGet<TfToken>().GetString();
         if (source.value.IsHolding<std::string>())
             return source.value.UncheckedGet<std::string>();
+    }
+    if (!source.present || source.fromNode)
+    {
+        const TfToken inherited = UsdColorSpaceAPI::ComputeColorSpaceName(node.GetPrim());
+        if (!inherited.IsEmpty())
+            return inherited.GetString();
     }
     return std::string();
 }
