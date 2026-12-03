@@ -561,6 +561,24 @@ int main(int argc, char** argv)
                         meshesWithShapes, active, movingVertices, largest);
     }
     std::printf("animations: %u\n", scene->mNumAnimations);
+    for (unsigned a = 0; a < scene->mNumAnimations; ++a)
+    {
+        const aiAnimation* animation = scene->mAnimations[a];
+        for (unsigned c = 0; c < animation->mNumMorphMeshChannels; ++c)
+        {
+            const aiMeshMorphAnim* channel = animation->mMorphMeshChannels[c];
+            std::printf("morph channel: clip '%s' node '%s' %u keys, %u weights per key; first key", animation->mName.C_Str(), channel->mName.C_Str(),
+                        channel->mNumKeys, channel->mNumKeys ? channel->mKeys[0].mNumValuesAndWeights : 0u);
+            for (unsigned k = 0; k < channel->mNumKeys; ++k)
+            {
+                std::printf(" t=%.3f[", channel->mKeys[k].mTime);
+                for (unsigned i = 0; i < channel->mKeys[k].mNumValuesAndWeights && i < 4; ++i)
+                    std::printf("%s%.2f", i ? " " : "", channel->mKeys[k].mWeights[i]);
+                std::printf("]");
+            }
+            std::printf("\n");
+        }
+    }
     const size_t animationFailures = checkAnimation(argv[1], scene, meshWorlds, scene->mRootNode) + checkMovingPrims(argv[1], scene, scene->mRootNode);
     if (animationFailures)
         std::printf("animation check: %zu frame checks differ from OpenUSD\n", animationFailures);

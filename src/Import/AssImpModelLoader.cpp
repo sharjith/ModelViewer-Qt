@@ -4342,6 +4342,34 @@ void AssImpModelLoader::parseSceneAnimations()
 			}
 		}
 
+		// Weights of morph targets (the USD importer writes them): one channel per mesh node, every target's weight at each key.
+		for (unsigned int channelIndex = 0; channelIndex < animation->mNumMorphMeshChannels; ++channelIndex)
+		{
+			const aiMeshMorphAnim* channel = animation->mMorphMeshChannels[channelIndex];
+			if (!channel || channel->mNumKeys == 0)
+				continue;
+
+			GltfAnimationChannel weightChannel;
+			weightChannel.targetNodeName = QString::fromUtf8(channel->mName.C_Str());
+			weightChannel.targetPath = GltfAnimationTargetPath::Weights;
+			weightChannel.weightKeys.reserve(channel->mNumKeys);
+			for (unsigned int keyIndex = 0; keyIndex < channel->mNumKeys; ++keyIndex)
+			{
+				const aiMeshMorphKey& key = channel->mKeys[keyIndex];
+				unsigned int targetCount = 0;
+				for (unsigned int i = 0; i < key.mNumValuesAndWeights; ++i)
+					targetCount = std::max(targetCount, key.mValues[i] + 1);
+				GltfAnimationWeightsKey weightKey;
+				weightKey.timeSeconds = key.mTime / ticksPerSecond;
+				weightKey.values.resize(static_cast<int>(targetCount));
+				for (unsigned int i = 0; i < key.mNumValuesAndWeights; ++i)
+					weightKey.values[static_cast<int>(key.mValues[i])] = static_cast<float>(key.mWeights[i]);
+				weightChannel.weightKeys.append(std::move(weightKey));
+			}
+			clip.channels.append(weightChannel);
+			clip.hasMorphAnimations = true;
+		}
+
 		_animationData.clips.append(clip);
 	}
 
@@ -4350,8 +4378,12 @@ void AssImpModelLoader::parseSceneAnimations()
 	if (!lowerPath.endsWith(QLatin1String(".gltf")) && !lowerPath.endsWith(QLatin1String(".glb")))
 	{
 		_animationData.hasNodeAnimations = false;
+		_animationData.hasMorphAnimations = false;
 		for (const GltfAnimationClip& clip : std::as_const(_animationData.clips))
+		{
 			_animationData.hasNodeAnimations |= clip.hasNodeTransforms;
+			_animationData.hasMorphAnimations |= clip.hasMorphAnimations;
+		}
 		return;
 	}
 

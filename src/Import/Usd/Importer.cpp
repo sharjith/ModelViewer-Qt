@@ -387,6 +387,13 @@ struct Context
     size_t skinnedUnweightedPoints = 0, skinnedFailed = 0, maxJointsPerMesh = 0, maxJointsRejected = 0;
     size_t skinnedSplitMeshes = 0, skinnedSplitParts = 0; // meshes cut into parts of at most 128 joints, and the parts they became
     size_t morphMeshes = 0, morphShapes = 0, morphInbetweens = 0, morphActiveShapes = 0, morphBroken = 0; // blend shapes (step B1)
+    struct MorphMesh
+    {
+        SdfPath skeleton;
+        std::vector<TfToken> names; // the mesh's blend shape names, in the order of its morph targets
+    };
+    std::map<SdfPath, MorphMesh> morphMeshByPath; // mesh prim -> the blend shapes it got as morph targets (step B2)
+    size_t morphChannels = 0;                     // weight channels of the clips
 
     // Skeleton animation (step U7c).
     std::vector<std::unique_ptr<aiAnimation>> animations;
@@ -1598,6 +1605,7 @@ MorphPoints prepareMorph(const UsdGeomMesh& usdMesh, size_t pointCount, Context&
             ++ctx.morphActiveShapes;
     }
     morph.valid = true;
+    ctx.morphMeshByPath[usdMesh.GetPath()] = Context::MorphMesh{ skin->second.skeleton, std::vector<TfToken>(names.begin(), names.end()) };
     ++ctx.morphMeshes;
     ctx.morphShapes += names.size();
     return morph;
@@ -2311,6 +2319,92 @@ bool skelChannels(const UsdSkelSkeletonQuery& query, const std::vector<std::stri
     return any;
 }
 
+using MorphChannelList = std::vector<std::unique_ptr<aiMeshMorphAnim>>;
+
+// The blend shape weight channels of the animation bound to `query` (absolute times): one per mesh bound to the skeleton whose weights
+// change. A channel holds every weight of the mesh's morph targets at each sample (weights the animation does not name stay 0), and is named
+// by the mesh's node (uniquify makes that name one the viewer can find). Returns false when no weight changes.
+bool morphWeightChannels(const UsdSkelSkeletonQuery& query, const SdfPath& skeleton, Context& ctx, const std::function<void(aiNode&)>& uniquify,
+                         MorphChannelList& out, double& firstTime, double& lastTime)
+{
+    const UsdSkelAnimQuery anim = query.GetAnimQuery();
+    if (!anim)
+        return false;
+    std::vector<double> times;
+    if (!anim.GetBlendShapeWeightTimeSamples(&times) || times.size() < 2)
+        return false; // weights that never change are the morph targets' default weights
+    constexpr size_t MaxSamples = 100000;
+    if (times.size() > MaxSamples)
+    {
+        ctx.note("blend shape weights with more than 100000 time samples are not imported");
+        return false;
+    }
+    const VtTokenArray order = anim.GetBlendShapeOrder();
+    std::map<TfToken, size_t> animIndex;
+    for (size_t i = 0; i < order.size(); ++i)
+        animIndex[order[i]] = i;
+    std::vector<VtFloatArray> frames(times.size());
+    for (size_t f = 0; f < times.size(); ++f)
+        if (!anim.ComputeBlendShapeWeights(&frames[f], UsdTimeCode(times[f])))
+            frames[f].clear();
+
+    bool any = false;
+    for (const auto& entry : ctx.morphMeshByPath)
+    {
+        if (entry.second.skeleton != skeleton)
+            continue;
+        const auto node = ctx.nodeByPath.find(entry.first);
+        if (node == ctx.nodeByPath.end())
+            continue; // a mesh built for a variant: its node is not part of the file's own tree
+        const std::vector<TfToken>& names = entry.second.names;
+        const size_t n = names.size();
+        std::vector<long> source(n, -1);
+        for (size_t i = 0; i < n; ++i)
+        {
+            const auto found = animIndex.find(names[i]);
+            if (found != animIndex.end())
+                source[i] = static_cast<long>(found->second);
+        }
+        std::vector<float> values(times.size() * n, 0.0f);
+        bool changes = false;
+        for (size_t f = 0; f < times.size(); ++f)
+            for (size_t i = 0; i < n; ++i)
+            {
+                if (source[i] < 0 || static_cast<size_t>(source[i]) >= frames[f].size())
+                    continue;
+                const float value = frames[f][static_cast<size_t>(source[i])];
+                values[f * n + i] = value;
+                if (f > 0 && std::fabs(value - values[i]) > 1e-6f)
+                    changes = true;
+            }
+        if (!changes)
+            continue;
+        uniquify(*node->second);
+        auto channel = std::make_unique<aiMeshMorphAnim>();
+        channel->mName = node->second->mName;
+        channel->mNumKeys = static_cast<unsigned>(times.size());
+        channel->mKeys = new aiMeshMorphKey[times.size()];
+        for (size_t f = 0; f < times.size(); ++f)
+        {
+            aiMeshMorphKey& key = channel->mKeys[f];
+            key.mTime = times[f];
+            key.mNumValuesAndWeights = static_cast<unsigned>(n);
+            key.mValues = new unsigned[n];
+            key.mWeights = new double[n];
+            for (size_t i = 0; i < n; ++i)
+            {
+                key.mValues[i] = static_cast<unsigned>(i);
+                key.mWeights[i] = values[f * n + i];
+            }
+        }
+        out.push_back(std::move(channel));
+        any = true;
+    }
+    firstTime = times.front();
+    lastTime = times.back();
+    return any;
+}
+
 // The channel of a prim whose transform has time samples (absolute times).
 std::unique_ptr<aiNodeAnim> primChannel(const aiNode& node, const UsdGeomXformable& xformable, const std::vector<double>& times)
 {
@@ -2431,18 +2525,21 @@ void buildClips(aiNode* root, Context& ctx)
     };
     std::vector<Moving> moving;
     int renamed = 0;
+    const std::function<void(aiNode&)> uniquify = [&](aiNode& node) {
+        if (census[node.mName.C_Str()] > 1)
+        {
+            --census[node.mName.C_Str()];
+            node.mName = aiString(std::string(node.mName.C_Str()) + "#" + std::to_string(++renamed));
+            census[node.mName.C_Str()] = 1;
+        }
+    };
     for (const Context::MovingNode& m : ctx.movingNodes)
     {
         const UsdGeomXformable xformable(m.prim);
         std::vector<double> times;
         if (!xformable || !xformable.GetTimeSamples(&times) || times.size() < 2)
             continue;
-        if (census[m.node->mName.C_Str()] > 1)
-        {
-            --census[m.node->mName.C_Str()];
-            m.node->mName = aiString(std::string(m.node->mName.C_Str()) + "#" + std::to_string(++renamed));
-            census[m.node->mName.C_Str()] = 1;
-        }
+        uniquify(*m.node);
         moving.push_back({ m.node, m.prim, std::move(times) });
     }
 
@@ -2450,6 +2547,7 @@ void buildClips(aiNode* root, Context& ctx)
     {
         std::string name;
         ChannelList channels;
+        MorphChannelList morphs;
         double first = 0, last = 0;
     };
     std::vector<Pending> pending;
@@ -2457,8 +2555,22 @@ void buildClips(aiNode* root, Context& ctx)
         forEachAnimationState(skeleton.prim, ctx, [&](const std::string& variantName, const UsdSkelSkeletonQuery& query) {
             Pending clip;
             size_t frames = 0;
-            if (!skelChannels(query, skeleton.names, skeleton.staticLocal, ctx, clip.channels, clip.first, clip.last, frames))
+            const bool joints = skelChannels(query, skeleton.names, skeleton.staticLocal, ctx, clip.channels, clip.first, clip.last, frames);
+            double morphFirst = 0, morphLast = 0;
+            const bool weights = morphWeightChannels(query, skeleton.prim.GetPath(), ctx, uniquify, clip.morphs, morphFirst, morphLast);
+            if (!joints && !weights)
                 return;
+            if (!joints)
+            {
+                clip.first = morphFirst;
+                clip.last = morphLast;
+            }
+            else if (weights)
+            {
+                clip.first = std::min(clip.first, morphFirst);
+                clip.last = std::max(clip.last, morphLast);
+            }
+            ctx.morphChannels += clip.morphs.size();
             clip.name = !variantName.empty() ? variantName : query.GetAnimQuery().GetPrim().GetName().GetString();
             ctx.clipJointChannels += clip.channels.size();
             ctx.clipFrames += frames;
@@ -2504,6 +2616,16 @@ void buildClips(aiNode* root, Context& ctx)
             for (unsigned k = 0; k < channel->mNumScalingKeys; ++k)
                 channel->mScalingKeys[k].mTime -= origin;
             animation->mChannels[c] = channel;
+        }
+        animation->mNumMorphMeshChannels = static_cast<unsigned>(clip.morphs.size());
+        if (!clip.morphs.empty())
+            animation->mMorphMeshChannels = new aiMeshMorphAnim*[clip.morphs.size()]{};
+        for (size_t c = 0; c < clip.morphs.size(); ++c)
+        {
+            aiMeshMorphAnim* channel = clip.morphs[c].release();
+            for (unsigned k = 0; k < channel->mNumKeys; ++k)
+                channel->mKeys[k].mTime -= origin;
+            animation->mMorphMeshChannels[c] = channel;
         }
         ++ctx.clipsBuilt;
         ctx.clipChannels += animation->mNumChannels;
@@ -3502,6 +3624,8 @@ ImportResult Importer::read(const std::string& utf8Path, const Options& options)
     {
         std::string line = "USD animation: " + std::to_string(ctx.clipsBuilt) + " clips imported (" + std::to_string(ctx.clipJointChannels) + " joint channels, "
             + std::to_string(ctx.clipFrames) + " skeleton time samples";
+        if (ctx.morphChannels)
+            line += ", " + std::to_string(ctx.morphChannels) + " blend shape weight channels";
         if (ctx.movingPrims)
             line += ", " + std::to_string(ctx.movingPrims) + " moving prims in every clip";
         line += "; longest " + std::to_string(ctx.clipSeconds) + " s at " + std::to_string(ctx.timeCodesPerSecond)
