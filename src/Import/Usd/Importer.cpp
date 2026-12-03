@@ -1576,19 +1576,16 @@ MorphPoints prepareMorph(const UsdGeomMesh& usdMesh, size_t pointCount, Context&
         if (!shape)
             continue; // a name without a shape prim: a target that moves nothing keeps the weights aligned
         VtVec3fArray offsets, normalOffsets;
-        VtUIntArray indices;
+        VtIntArray indices; // the schema types pointIndices as int[]
         shape.GetOffsetsAttr().Get(&offsets, ctx.time);
         shape.GetNormalOffsetsAttr().Get(&normalOffsets, ctx.time);
         if (!shape.GetPointIndicesAttr().Get(&indices, ctx.time))
         {
-            // Older files author pointIndices as int[]; read whatever array type is there.
-            VtValue value;
-            if (shape.GetPointIndicesAttr().Get(&value, ctx.time))
-            {
-                if (value.IsHolding<VtIntArray>())
-                    for (int v : value.UncheckedGet<VtIntArray>())
-                        indices.push_back(static_cast<unsigned>(v));
-            }
+            // The schema says int[]; hand-made files sometimes author uint[].
+            VtUIntArray unsignedIndices;
+            if (shape.GetPointIndicesAttr().Get(&unsignedIndices, ctx.time))
+                for (const unsigned v : unsignedIndices)
+                    indices.push_back(static_cast<int>(v));
         }
         const bool sparse = !indices.empty();
         if ((sparse && indices.size() != offsets.size()) || (!sparse && !offsets.empty() && offsets.size() != pointCount))

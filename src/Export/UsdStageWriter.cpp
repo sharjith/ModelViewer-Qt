@@ -53,6 +53,7 @@
 #include <pxr/usd/usdGeom/xformable.h>
 #include <pxr/usd/usdSkel/animation.h>
 #include <pxr/usd/usdSkel/bindingAPI.h>
+#include <pxr/usd/usdSkel/blendShape.h>
 #include <pxr/usd/usdSkel/root.h>
 #include <pxr/usd/usdSkel/skeleton.h>
 #include <pxr/usd/usdShade/material.h>
@@ -492,6 +493,8 @@ struct SkeletonPlan
     std::vector<unsigned> meshes;            // scene meshes skinned by it
     std::map<const aiNode*, size_t> indexOf; // joint node -> index in joints
     std::map<unsigned, aiMatrix4x4> geomBind;// per mesh (column vectors)
+    std::map<unsigned, std::vector<std::string>> blendNames; // per mesh with blend shapes: their names in target order (step B4)
+    std::map<unsigned, std::vector<float>> blendDefaults;    // and their default weights
     SdfPath path;                            // the Skeleton prim, once written
 };
 
@@ -854,6 +857,74 @@ std::vector<double> unionTimes(const std::vector<const aiNodeAnim*>& channels)
     return times;
 }
 
+// The blend shapes of a skinned mesh (step B4): the scene's morph targets (aiAnimMesh, absolute positions) become BlendShape prims below the mesh,
+// with sparse offsets (only the points that move), bound by skel:blendShapes / skel:blendShapeTargets. A target without a name of its own gets
+// one made from the mesh's name; the names are what a SkelAnimation's blendShapeWeights refer to.
+void writeBlendShapes(Run& run, SkeletonPlan& skeleton, unsigned meshIndex, const aiMesh* mesh, const UsdPrim& prim, UsdSkelBindingAPI& binding)
+{
+    if (mesh->mNumAnimMeshes == 0 || !mesh->mAnimMeshes)
+        return;
+    std::unordered_set<std::string> used, usedNames;
+    VtTokenArray names;
+    SdfPathVector targets;
+    std::vector<std::string>& nameList = skeleton.blendNames[meshIndex];
+    std::vector<float>& defaults = skeleton.blendDefaults[meshIndex];
+    for (unsigned t = 0; t < mesh->mNumAnimMeshes; ++t)
+    {
+        const aiAnimMesh* target = mesh->mAnimMeshes[t];
+        std::string wanted = target && target->mName.length ? target->mName.C_Str() : std::string();
+        if (wanted.empty() || wanted.rfind("target_", 0) == 0)
+            wanted = prim.GetName().GetString() + "_" + (wanted.empty() ? "target_" + std::to_string(t) : wanted);
+        // The shape's name (what weights refer to) is kept as it is, colons of namespaced names included; only the prim's name is made valid.
+        std::string name = wanted;
+        for (int i = 2; usedNames.count(name) != 0; ++i)
+            name = wanted + "_" + std::to_string(i);
+        usedNames.insert(name);
+        const SdfPath path = prim.GetPath().AppendChild(TfToken(primName(wanted, "BlendShape", used)));
+        UsdSkelBlendShape shape = UsdSkelBlendShape::Define(run.stage, path);
+        VtVec3fArray offsets, normalOffsets;
+        VtIntArray indices; // the schema types pointIndices as int[]
+        if (target && target->mNumVertices == mesh->mNumVertices && target->mVertices)
+        {
+            const bool withNormals = target->mNormals && mesh->mNormals;
+            std::vector<unsigned> moved;
+            for (unsigned v = 0; v < mesh->mNumVertices; ++v)
+            {
+                const aiVector3D d = target->mVertices[v] - mesh->mVertices[v];
+                const aiVector3D dn = withNormals ? target->mNormals[v] - mesh->mNormals[v] : aiVector3D();
+                if (d.SquareLength() > 1e-14f || dn.SquareLength() > 1e-14f)
+                    moved.push_back(v);
+            }
+            const bool dense = moved.size() == mesh->mNumVertices;
+            for (const unsigned v : moved)
+            {
+                const aiVector3D d = target->mVertices[v] - mesh->mVertices[v];
+                offsets.push_back(GfVec3f(finite(d.x, run.nonFiniteValues), finite(d.y, run.nonFiniteValues), finite(d.z, run.nonFiniteValues)));
+                if (withNormals)
+                {
+                    const aiVector3D dn = target->mNormals[v] - mesh->mNormals[v];
+                    normalOffsets.push_back(GfVec3f(dn.x, dn.y, dn.z));
+                }
+                if (!dense)
+                    indices.push_back(static_cast<int>(v));
+            }
+        }
+        shape.CreateOffsetsAttr().Set(offsets);
+        if (!normalOffsets.empty())
+            shape.CreateNormalOffsetsAttr().Set(normalOffsets);
+        if (!indices.empty())
+            shape.CreatePointIndicesAttr().Set(indices);
+        names.push_back(TfToken(name));
+        targets.push_back(path);
+        nameList.push_back(name);
+        defaults.push_back(target ? target->mWeight : 0.0f);
+    }
+    binding.CreateBlendShapesAttr().Set(names);
+    binding.CreateBlendShapeTargetsRel().SetTargets(targets);
+    ++run.result.blendShapeMeshes;
+    run.result.blendShapes += names.size();
+}
+
 void writeSkinning(Run& run, SkinningPlan& plan, const std::map<unsigned, SdfPath>& meshPath, const std::map<const aiNode*, SdfPath>& nodePath)
 {
     const aiScene* scene = run.scene;
@@ -919,6 +990,7 @@ void writeSkinning(Run& run, SkinningPlan& plan, const std::map<unsigned, SdfPat
             const auto geom = skeleton.geomBind.find(m);
             if (geom != skeleton.geomBind.end() && !(geom->second == aiMatrix4x4()))
                 binding.CreateGeomBindTransformAttr().Set(toUsd(geom->second));
+            writeBlendShapes(run, skeleton, m, mesh, prim, binding);
             ++run.result.skinnedMeshes;
         }
     }
@@ -929,7 +1001,10 @@ void writeSkinning(Run& run, SkinningPlan& plan, const std::map<unsigned, SdfPat
 void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*, SdfPath>& nodePath)
 {
     const aiScene* scene = run.scene;
-    if (scene->mNumAnimations == 0)
+    bool anyBlendShapes = false;
+    for (const SkeletonPlan& skeleton : plan.skeletons)
+        anyBlendShapes = anyBlendShapes || !skeleton.blendNames.empty();
+    if (scene->mNumAnimations == 0 && !anyBlendShapes)
         return;
     double stageRate = 0.0;
     double endCode = 0.0;
@@ -952,11 +1027,67 @@ void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*,
         UsdPrim skeletonPrim = run.stage->GetPrimAtPath(skeleton.path);
         std::vector<std::pair<std::string, SdfPath>> clips; // name, SkelAnimation prim
         std::unordered_set<std::string> clipNames;
+
+        // Blend shapes (step B4): every name of the skeleton's meshes once (a name that two meshes share is one weight) and its default weight.
+        std::vector<std::string> blendOrder;
+        std::map<std::string, float> blendDefault;
+        bool anyDefault = false;
+        for (const auto& entry : skeleton.blendNames)
+            for (size_t i = 0; i < entry.second.size(); ++i)
+                if (blendDefault.emplace(entry.second[i], skeleton.blendDefaults[entry.first][i]).second)
+                {
+                    blendOrder.push_back(entry.second[i]);
+                    anyDefault = anyDefault || std::fabs(skeleton.blendDefaults[entry.first][i]) > 1e-6f;
+                }
+        using WeightKeys = std::vector<std::pair<double, float>>; // animation ticks, weight
+        const auto weightAt = [](const WeightKeys& keys, double ticks) {
+            if (ticks <= keys.front().first)
+                return keys.front().second;
+            if (ticks >= keys.back().first)
+                return keys.back().second;
+            const auto upper = std::upper_bound(keys.begin(), keys.end(), ticks, [](double t, const std::pair<double, float>& k) { return t < k.first; });
+            const auto lower = upper - 1;
+            const double span = upper->first - lower->first;
+            const double f = span > 0.0 ? (ticks - lower->first) / span : 0.0;
+            return static_cast<float>(lower->second + (upper->second - lower->second) * f);
+        };
+
         for (unsigned a = 0; a < scene->mNumAnimations; ++a)
         {
             const aiAnimation* animation = scene->mAnimations[a];
             if (!animation)
                 continue;
+            // the weight series this animation gives the skeleton's blend shapes (a channel names the node of its mesh; the first mesh that
+            // carries a shape name decides its series)
+            std::map<std::string, WeightKeys> series;
+            for (unsigned c = 0; !blendOrder.empty() && c < animation->mNumMorphMeshChannels; ++c)
+            {
+                const aiMeshMorphAnim* channel = animation->mMorphMeshChannels[c];
+                const auto node = channel ? run.nodeByName.find(channel->mName.C_Str()) : run.nodeByName.end();
+                if (node == run.nodeByName.end())
+                    continue;
+                for (unsigned i = 0; i < node->second->mNumMeshes; ++i)
+                {
+                    const auto names = skeleton.blendNames.find(node->second->mMeshes[i]);
+                    if (names == skeleton.blendNames.end())
+                        continue;
+                    std::set<size_t> seen;
+                    for (unsigned k = 0; k < channel->mNumKeys; ++k)
+                    {
+                        const aiMeshMorphKey& key = channel->mKeys[k];
+                        for (unsigned w = 0; w < key.mNumValuesAndWeights; ++w)
+                        {
+                            if (key.mValues[w] >= names->second.size())
+                                continue;
+                            const std::string& name = names->second[key.mValues[w]];
+                            if (series.count(name) && !seen.count(key.mValues[w]))
+                                continue; // an earlier mesh already gave this shape's series
+                            seen.insert(key.mValues[w]);
+                            series[name].emplace_back(key.mTime, static_cast<float>(key.mWeights[w]));
+                        }
+                    }
+                }
+            }
             std::vector<const aiNodeAnim*> channels;
             std::vector<size_t> jointOfChannel;
             for (unsigned c = 0; c < animation->mNumChannels; ++c)
@@ -971,10 +1102,8 @@ void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*,
                 channels.push_back(channel);
                 jointOfChannel.push_back(joint->second);
             }
-            if (channels.empty())
-                continue;
-            const std::vector<double> times = unionTimes(channels);
-            if (times.empty())
+            const std::vector<double> times = channels.empty() ? std::vector<double>() : unionTimes(channels);
+            if (times.empty() && series.empty())
                 continue;
             const std::string name = primName(animation->mName.C_Str(), "Animation", clipNames);
             const SdfPath animationPath = skeleton.path.AppendChild(TfToken(name));
@@ -983,6 +1112,45 @@ void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*,
             for (const size_t j : jointOfChannel)
                 joints.push_back(TfToken(skeleton.jointPath[j]));
             usdAnimation.CreateJointsAttr().Set(joints);
+            if (!series.empty() || anyDefault)
+            {
+                // blendShapeWeights: a sample at every time any series has a key; a shape the animation does not move keeps its default weight
+                std::set<double> weightTimes;
+                for (const auto& entry : series)
+                    for (const auto& key : entry.second)
+                        weightTimes.insert(key.first);
+                VtTokenArray shapeNames;
+                for (const std::string& shape : blendOrder)
+                    shapeNames.push_back(TfToken(shape));
+                usdAnimation.CreateBlendShapesAttr().Set(shapeNames);
+                UsdAttribute weightsAttr = usdAnimation.CreateBlendShapeWeightsAttr();
+                for (const double ticks : weightTimes)
+                {
+                    VtFloatArray weights;
+                    for (const std::string& shape : blendOrder)
+                    {
+                        const auto own = series.find(shape);
+                        weights.push_back(own != series.end() ? weightAt(own->second, ticks) : blendDefault[shape]);
+                    }
+                    const double code = codeOf(animation, ticks);
+                    endCode = std::max(endCode, code);
+                    weightsAttr.Set(weights, UsdTimeCode(code));
+                }
+                if (weightTimes.empty())
+                {
+                    VtFloatArray weights;
+                    for (const std::string& shape : blendOrder)
+                        weights.push_back(blendDefault[shape]);
+                    weightsAttr.Set(weights);
+                }
+                run.result.blendShapeChannels += series.size();
+            }
+            if (times.empty())
+            {
+                clips.emplace_back(name, animationPath);
+                ++run.result.clips;
+                continue;
+            }
             UsdAttribute translationsAttr = usdAnimation.CreateTranslationsAttr();
             UsdAttribute rotationsAttr = usdAnimation.CreateRotationsAttr();
             UsdAttribute scalesAttr = usdAnimation.CreateScalesAttr();
@@ -1008,6 +1176,24 @@ void writeAnimations(Run& run, SkinningPlan& plan, const std::map<const aiNode*,
             }
             clips.emplace_back(name, animationPath);
             ++run.result.clips;
+        }
+        if (clips.empty() && anyDefault)
+        {
+            // no clip, but a pose of the blend shapes (the face of the skeleton example): an animation that holds the weights only
+            const std::string name = primName("Pose", "Pose", clipNames);
+            const SdfPath animationPath = skeleton.path.AppendChild(TfToken(name));
+            UsdSkelAnimation pose = UsdSkelAnimation::Define(run.stage, animationPath);
+            pose.CreateJointsAttr().Set(VtTokenArray());
+            VtTokenArray shapeNames;
+            VtFloatArray weights;
+            for (const std::string& shape : blendOrder)
+            {
+                shapeNames.push_back(TfToken(shape));
+                weights.push_back(blendDefault[shape]);
+            }
+            pose.CreateBlendShapesAttr().Set(shapeNames);
+            pose.CreateBlendShapeWeightsAttr().Set(weights);
+            clips.emplace_back(name, animationPath);
         }
         if (clips.empty())
             continue;
@@ -1336,6 +1522,18 @@ Result write(const aiScene* scene, const Options& options)
         writeSkinning(run, plan, run.meshPath, run.nodePath);
         writeAnimations(run, plan, run.nodePath);
         run.droppedUnderJoints += 0;
+        {
+            // blend shapes are carried by skinned meshes (UsdSkel binds them through a skeleton)
+            std::set<unsigned> skinned;
+            for (const SkeletonPlan& skeleton : plan.skeletons)
+                skinned.insert(skeleton.meshes.begin(), skeleton.meshes.end());
+            size_t unskinned = 0;
+            for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+                if (scene->mMeshes[m] && scene->mMeshes[m]->mNumAnimMeshes > 0 && !skinned.count(m))
+                    ++unskinned;
+            if (unskinned)
+                run.notes.insert(std::to_string(unskinned) + " meshes with morph targets have no skeleton; their morph targets are not written (USD binds blend shapes through a skeleton)");
+        }
         if (plan.unresolvedBones)
             run.notes.insert(std::to_string(plan.unresolvedBones) + " skinned meshes have bones whose node names are missing or not unique; they are written without skinning");
         if (plan.inconsistentMeshes)

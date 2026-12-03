@@ -1606,7 +1606,11 @@ aiMesh* SceneGraphExporter::buildMeshFromSceneMesh(const SceneMesh* mesh, unsign
     if (!assimpMesh)
         return nullptr;
 
-    const std::vector<Vertex> verts = assimpMesh->vertices();
+    // With morph targets the live vertices already carry the current (default) weights. The morph
+    // targets are written as deltas on top of the rest shape, so export the rest shape; otherwise
+    // the default weights are applied twice when the file is read back.
+    const std::vector<Vertex> verts = assimpMesh->getMorphTargets().isEmpty() ? assimpMesh->vertices()
+                                                                              : assimpMesh->baseVertices();
     std::vector<unsigned int> indices = assimpMesh->indices();
 
     // Point and line meshes (plots, pathlines) are drawn unindexed: the vertex order is the primitive order.
@@ -1838,7 +1842,7 @@ aiMesh* SceneGraphExporter::buildMeshFromSceneMesh(const SceneMesh* mesh, unsign
                 }
 
                 // Morph target name (glTF extras.targetNames[i]).
-                am->mName.Set(std::string("target_") + std::to_string(mi));
+                am->mName.Set(mt.name.empty() ? std::string("target_") + std::to_string(mi) : mt.name);
                 am->mWeight = (mi < defWeights.size()) ? defWeights[mi] : 0.0f;
 
                 out->mAnimMeshes[mi] = am;

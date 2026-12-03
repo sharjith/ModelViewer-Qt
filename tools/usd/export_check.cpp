@@ -206,6 +206,7 @@ int main(int argc, char** argv)
         walk(s->mRootNode, 0);
         return 0;
     }
+    bool absoluteTargets = false; // the first scene's morph targets were turned into absolute positions before the export
     const bool compareOnly = argc > 3 && std::string(argv[3]) == "cmp"; // compare argv[1] with an existing file argv[2]
     if (!compareOnly)
     {
@@ -250,9 +251,20 @@ int main(int argc, char** argv)
         for (const auto& entry : a.variantShownMeshes)
             for (const unsigned mesh : entry.second)
                 options.visibilityVariants.push_back({ mesh, entry.first, true });
+        // The importer's morph targets hold offsets; the viewer's export scene holds absolute positions (SceneGraphExporter): do the same.
+        for (unsigned m = 0; m < a.scene->mNumMeshes; ++m)
+        {
+            aiMesh* mesh = a.scene->mMeshes[m];
+            for (unsigned t = 0; mesh && t < mesh->mNumAnimMeshes; ++t)
+                if (mesh->mAnimMeshes[t] && mesh->mAnimMeshes[t]->mVertices && mesh->mAnimMeshes[t]->mNumVertices == mesh->mNumVertices)
+                    for (unsigned v = 0; v < mesh->mNumVertices; ++v)
+                        mesh->mAnimMeshes[t]->mVertices[v] += mesh->mVertices[v];
+        }
+        absoluteTargets = true;
         const UsdExport::Result written = UsdExport::write(a.scene.get(), options);
         for (const std::string& warning : written.warnings)
             std::printf("export warning: %s\n", warning.c_str());
+        std::printf("blend shapes written: %zu on %zu meshes, %zu animated weight series\n", written.blendShapes, written.blendShapeMeshes, written.blendShapeChannels);
         if (!written.success)
         {
             std::fprintf(stderr, "export failed: %s\n", written.message.c_str());
@@ -438,6 +450,85 @@ int main(int argc, char** argv)
         }
         for (const double fraction : { 0.0, 0.25, 0.5, 0.75, 1.0 })
             compare(ca, cb, seconds * fraction, "clip");
+    }
+    // blend shapes (step B4): the same targets (names, default weights, offsets) and the same animated weights after the round trip
+    {
+        size_t shapesA = 0, shapesB = 0, namesDiffer = 0, countsDiffer = 0;
+        float worstOffset = 0.0f, worstWeight = 0.0f;
+        for (unsigned m = 0; m < sa->mNumMeshes && m < sb->mNumMeshes; ++m)
+        {
+            const aiMesh* ma = sa->mMeshes[m];
+            const aiMesh* mb = sb->mMeshes[m];
+            shapesA += ma->mNumAnimMeshes;
+            shapesB += mb->mNumAnimMeshes;
+            if (ma->mNumAnimMeshes != mb->mNumAnimMeshes)
+            {
+                ++countsDiffer;
+                continue;
+            }
+            for (unsigned t = 0; t < ma->mNumAnimMeshes; ++t)
+            {
+                const aiAnimMesh* ta = ma->mAnimMeshes[t];
+                const aiAnimMesh* tb = mb->mAnimMeshes[t];
+                if (!ta || !tb || ta->mNumVertices != tb->mNumVertices)
+                {
+                    ++countsDiffer;
+                    continue;
+                }
+                if (ta->mName != tb->mName)
+                {
+                    if (++namesDiffer <= 3)
+                        std::printf("    target name '%s' became '%s'\n", ta->mName.C_Str(), tb->mName.C_Str());
+                }
+                worstWeight = std::max(worstWeight, std::fabs(ta->mWeight - tb->mWeight));
+                for (unsigned v = 0; v < ta->mNumVertices && ta->mVertices && tb->mVertices; ++v)
+                {
+                    const aiVector3D offsetA = absoluteTargets ? ta->mVertices[v] - ma->mVertices[v] : ta->mVertices[v];
+                    worstOffset = std::max(worstOffset, (offsetA - tb->mVertices[v]).Length());
+                }
+            }
+        }
+        size_t seriesA = 0, seriesB = 0, seriesDiffer = 0;
+        float worstSeries = 0.0f;
+        for (unsigned c = 0; c < sa->mNumAnimations; ++c)
+        {
+            const aiAnimation* ca = sa->mAnimations[c];
+            const aiAnimation* cb = clipNamed(sb, ca->mName.C_Str());
+            for (unsigned i = 0; i < ca->mNumMorphMeshChannels; ++i)
+            {
+                ++seriesA;
+                const aiMeshMorphAnim* channelA = ca->mMorphMeshChannels[i];
+                // the node of a mesh can be renamed by the re-import (the exporter writes an Xform and a Mesh of one name): pair the channels by order
+                const aiMeshMorphAnim* channelB = cb && i < cb->mNumMorphMeshChannels ? cb->mMorphMeshChannels[i] : nullptr;
+                if (!channelB || channelB->mNumKeys != channelA->mNumKeys)
+                {
+                    ++seriesDiffer;
+                    continue;
+                }
+                const double rateA = ca->mTicksPerSecond > 0.0 ? ca->mTicksPerSecond : 1.0;
+                const double rateB = cb->mTicksPerSecond > 0.0 ? cb->mTicksPerSecond : 1.0;
+                for (unsigned k = 0; k < channelA->mNumKeys; ++k)
+                {
+                    const aiMeshMorphKey& keyA = channelA->mKeys[k];
+                    const aiMeshMorphKey& keyB = channelB->mKeys[k];
+                    worstSeries = std::max(worstSeries, static_cast<float>(std::fabs(keyA.mTime / rateA - keyB.mTime / rateB)));
+                    for (unsigned w = 0; w < keyA.mNumValuesAndWeights && w < keyB.mNumValuesAndWeights; ++w)
+                        worstSeries = std::max(worstSeries, static_cast<float>(std::fabs(keyA.mWeights[w] - keyB.mWeights[w])));
+                }
+            }
+            for (unsigned j = 0; cb && j < cb->mNumMorphMeshChannels; ++j)
+                ++seriesB;
+        }
+        if (shapesA || shapesB || seriesA || seriesB)
+        {
+            const bool ok = shapesA == shapesB && countsDiffer == 0 && namesDiffer == 0 && worstOffset < 1e-3f && worstWeight < 1e-5f && seriesDiffer == 0
+                            && seriesA == seriesB && worstSeries < 1e-3f;
+            std::printf("blend shapes: %zu -> %zu targets (%zu mesh/target mismatches, %zu names differ), worst offset %.5g, worst default weight %.5g; "
+                        "weight series: %zu -> %zu (%zu differ), worst time/weight difference %.5g: %s\n",
+                        shapesA, shapesB, countsDiffer, namesDiffer, worstOffset, worstWeight, seriesA, seriesB, seriesDiffer, worstSeries, ok ? "ok" : "DIFFERS");
+            if (!ok)
+                ++failures;
+        }
     }
     std::printf("%s\n", failures ? "ROUND TRIP DIFFERS" : "round trip ok");
     return failures ? 4 : 0;

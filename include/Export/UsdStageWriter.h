@@ -112,6 +112,7 @@ struct Result
     std::vector<std::string> warnings;    // what the file could not represent
     size_t meshes = 0, triangles = 0, nodes = 0, materials = 0;
     size_t skeletons = 0, joints = 0, skinnedMeshes = 0, clips = 0, movingNodes = 0; // step U7f
+    size_t blendShapes = 0, blendShapeMeshes = 0, blendShapeChannels = 0; // step B4: BlendShape prims, the meshes that carry them, animated weight series
     size_t variants = 0;                  // material variants written
 };
 

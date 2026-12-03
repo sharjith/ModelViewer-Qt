@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <string>
 #include <vector>
 
 // Interleaved per-vertex data used by SceneMesh for meshopt optimisation,
@@ -41,6 +42,7 @@ static_assert(sizeof(Vertex) == sizeof(float) * (4 + 3 + 3 + 3 + 3 + 8 + 4 + 4),
 // SceneMesh::applyMorphWeights() to blend _baseVertices into _vertices.
 struct MorphTargetData
 {
+	std::string name; // the target's name when the file gives one (USD blend shapes); empty otherwise
 	std::vector<glm::vec3> positionDeltas;
 	std::vector<glm::vec3> normalDeltas;
 	std::vector<glm::vec3> tangentDeltas;

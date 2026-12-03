@@ -2803,6 +2803,7 @@ AssImpMeshData AssImpModelLoader::processMesh(aiMesh* mesh, const aiScene* scene
 				continue;
 
 			MorphTargetData morphTarget;
+			morphTarget.name = animMesh->mName.C_Str();
 			defaultMorphWeights.append(animMesh->mWeight);
 
 			if (animMesh->mVertices)

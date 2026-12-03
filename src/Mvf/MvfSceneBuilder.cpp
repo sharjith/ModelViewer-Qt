@@ -5,6 +5,8 @@
 #include "SceneGraph.h"
 #include "SceneNode.h"
 #include "TextureLocationManager.h"
+#include "EmbeddedImageBytes.h"
+#include "EmbeddedTextureImage.h"
 #include "GltfCameraData.h"
 #include "RenderableMesh.h"
 #include "LengthUnits.h"
@@ -1573,15 +1575,59 @@ MVFPackage buildMVFPackage(const SceneGraph& sceneGraph,
                 resolvedPath = meta.resolvedPath;
             }
 
-            const QString ext = QFileInfo(resolvedPath).suffix().toLower();
+            QString ext = QFileInfo(resolvedPath).suffix().toLower();
+            QByteArray fileData;
 
-            QFile f(resolvedPath);
-            if (!f.exists() || !f.open(QIODevice::ReadOnly))
+            if (origUri.startsWith(QStringLiteral("embedded://")))
             {
-                package.skippedImages.append(resolvedPath);
-                continue;
+                // An image that came inside the source file (USD package, other formats) has no file: it is an identity key. Take its
+                // original bytes from the import registry, or encode the decoded pixels the meshes still hold.
+                EmbeddedImageBytes::Entry entry;
+                if (EmbeddedImageBytes::find(origUri, &entry))
+                {
+                    fileData = entry.bytes;
+                    ext = entry.jpeg ? QStringLiteral("jpg") : QStringLiteral("png");
+                }
+                else
+                {
+                    for (const SceneMesh* mesh : meshStore)
+                    {
+                        if (!mesh)
+                            continue;
+                        for (const ::Material::Texture& texture : mesh->textures())
+                        {
+                            if (QString::fromStdString(texture.path) != origUri || texture.imageData.isNull())
+                                continue;
+                            try
+                            {
+                                fileData = EmbeddedTextureImage::png(texture.imageData);
+                                ext = QStringLiteral("png");
+                            }
+                            catch (const std::exception&)
+                            {
+                            }
+                            break;
+                        }
+                        if (!fileData.isEmpty())
+                            break;
+                    }
+                }
+                if (fileData.isEmpty())
+                {
+                    package.skippedImages.append(origUri);
+                    continue;
+                }
             }
-            const QByteArray fileData = f.readAll();
+            else
+            {
+                QFile f(resolvedPath);
+                if (!f.exists() || !f.open(QIODevice::ReadOnly))
+                {
+                    package.skippedImages.append(resolvedPath);
+                    continue;
+                }
+                fileData = f.readAll();
+            }
             if (fileData.isEmpty())
             {
                 package.skippedImages.append(resolvedPath);
