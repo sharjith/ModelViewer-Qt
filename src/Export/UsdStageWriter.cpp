@@ -496,6 +496,7 @@ struct SkeletonPlan
     std::map<unsigned, std::vector<std::string>> blendNames; // per mesh with blend shapes: their names in target order (step B4)
     std::map<unsigned, std::vector<float>> blendDefaults;    // and their default weights
     SdfPath path;                            // the Skeleton prim, once written
+    bool synthetic = false;                  // a one-joint skeleton made only to carry the blend shapes of a mesh that has none (joints is empty)
 };
 
 struct SkinningPlan
@@ -781,6 +782,41 @@ SkinningPlan planSkinning(Run& run)
                 kept.push_back(m);
         skeleton.meshes = kept;
     }
+
+    // Meshes with morph targets that no skeleton skins: USD binds blend shapes through a skeleton, so each gets a one-joint skeleton of its own
+    // (identity bind, the joint never moves, weight 1 on every point) beside the mesh, below the node that holds it. The node becomes the SkelRoot.
+    {
+        std::set<unsigned> skinned;
+        for (const SkeletonPlan& skeleton : plan.skeletons)
+            skinned.insert(skeleton.meshes.begin(), skeleton.meshes.end());
+        for (unsigned m = 0; m < scene->mNumMeshes; ++m)
+        {
+            const aiMesh* mesh = scene->mMeshes[m];
+            if (!mesh || mesh->mNumAnimMeshes == 0 || skinned.count(m) || !nodeOfMesh.count(m) || plan.jointNodes.count(nodeOfMesh.at(m)))
+                continue;
+            SkeletonPlan skeleton;
+            skeleton.synthetic = true;
+            skeleton.parent = nodeOfMesh.at(m);
+            skeleton.meshes.push_back(m);
+            skeleton.jointParent.push_back(-1);
+            skeleton.jointPath.push_back("Root");
+            skeleton.bind.push_back(aiMatrix4x4());
+            skeleton.rest.push_back(aiMatrix4x4());
+            plan.skeletons.push_back(std::move(skeleton));
+            plan.skelRootNodes.insert(nodeOfMesh.at(m));
+        }
+        // a SkelRoot does not nest in another: keep the topmost
+        std::set<const aiNode*> topmost;
+        for (const aiNode* root : plan.skelRootNodes)
+        {
+            bool nested = false;
+            for (const aiNode* other : plan.skelRootNodes)
+                nested = nested || (other != root && isAncestorOrSelf(other, root, parentOf));
+            if (!nested)
+                topmost.insert(root);
+        }
+        plan.skelRootNodes = topmost;
+    }
     return plan;
 }
 
@@ -934,12 +970,12 @@ void writeSkinning(Run& run, SkinningPlan& plan, const std::map<unsigned, SdfPat
         const auto parentPath = nodePath.find(skeleton.parent);
         if (parentPath == nodePath.end())
             continue;
-        const std::string rootName = skeleton.joints.empty() ? "Skeleton" : skeleton.joints.front()->mName.C_Str();
+        const std::string rootName = skeleton.synthetic ? std::string("Morph") : skeleton.joints.empty() ? "Skeleton" : skeleton.joints.front()->mName.C_Str();
         skeleton.path = parentPath->second.AppendChild(TfToken(primName(rootName + "_skeleton", "Skeleton", skeletonNames)));
         UsdSkelSkeleton usdSkeleton = UsdSkelSkeleton::Define(run.stage, skeleton.path);
         VtTokenArray joints;
         VtMatrix4dArray bind, rest;
-        for (size_t i = 0; i < skeleton.joints.size(); ++i)
+        for (size_t i = 0; i < skeleton.jointPath.size(); ++i)
         {
             joints.push_back(TfToken(skeleton.jointPath[i]));
             bind.push_back(toUsd(skeleton.bind[i]));
@@ -970,6 +1006,12 @@ void writeSkinning(Run& run, SkinningPlan& plan, const std::map<unsigned, SdfPat
                 for (unsigned w = 0; w < bone->mNumWeights; ++w)
                     if (bone->mWeights[w].mVertexId < mesh->mNumVertices && bone->mWeights[w].mWeight > 0.0f)
                         influences[bone->mWeights[w].mVertexId].emplace_back(static_cast<int>(b), bone->mWeights[w].mWeight);
+            }
+            if (skeleton.synthetic)
+            {
+                meshJoints.push_back(TfToken(skeleton.jointPath.front()));
+                for (auto& list : influences)
+                    list.emplace_back(0, 1.0f);
             }
             size_t width = 1;
             for (const auto& list : influences)
@@ -1523,7 +1565,7 @@ Result write(const aiScene* scene, const Options& options)
         writeAnimations(run, plan, run.nodePath);
         run.droppedUnderJoints += 0;
         {
-            // blend shapes are carried by skinned meshes (UsdSkel binds them through a skeleton)
+            // blend shapes are carried by skinned meshes (UsdSkel binds them through a skeleton; a mesh without one gets a one-joint skeleton)
             std::set<unsigned> skinned;
             for (const SkeletonPlan& skeleton : plan.skeletons)
                 skinned.insert(skeleton.meshes.begin(), skeleton.meshes.end());
@@ -1532,7 +1574,7 @@ Result write(const aiScene* scene, const Options& options)
                 if (scene->mMeshes[m] && scene->mMeshes[m]->mNumAnimMeshes > 0 && !skinned.count(m))
                     ++unskinned;
             if (unskinned)
-                run.notes.insert(std::to_string(unskinned) + " meshes with morph targets have no skeleton; their morph targets are not written (USD binds blend shapes through a skeleton)");
+                run.notes.insert(std::to_string(unskinned) + " meshes with morph targets are not held by a writable node; their morph targets are not written");
         }
         if (plan.unresolvedBones)
             run.notes.insert(std::to_string(plan.unresolvedBones) + " skinned meshes have bones whose node names are missing or not unique; they are written without skinning");
