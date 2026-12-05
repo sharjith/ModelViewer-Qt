@@ -1,8 +1,10 @@
 #pragma once
 
 #include <QDialog>
+#include <QSet>
 #include <QVector3D>
 #include <QVector>
+#include <vector>
 
 class QLabel;
 class QPushButton;
@@ -26,17 +28,12 @@ class QCloseEvent;
 // listed color, so Show Only/Hide can act on the combined result
 // immediately.
 //
-// Unlike FilterByMaterialDialog's list, this one is NOT selectable/
-// clickable - every color in the list is always part of the active filter,
-// there's no separate "which rows are currently chosen" state. "Armed" is
-// simply "the list is non-empty": opening with a prior viewport selection
-// seeds the list with that selection's distinct representative colors (real
-// user intent, so it's immediately live); opening with no prior selection
-// starts with an empty list, nothing live, Show Only/Hide disabled until
-// the user adds at least one color. This deliberately has no default target
-// color at all (the old single-swatch design defaulted to white, which
-// looked like a confirmed choice and silently matched/missed meshes before
-// the user had chosen anything).
+// Rows are selectable (click toggles a row), as in FilterByMaterialDialog: only the SELECTED colors drive the filter and the live
+// viewport selection. A color that is added (Add, pick from mesh, Auto-Detect) or seeded from the viewport selection when the
+// dialog opens starts unselected, and opening the dialog never changes the viewport selection - nothing is live until the user
+// selects a row. Rows follow the viewport selection both ways: a row shows as selected while it matches at least one mesh and
+// every mesh it matches is selected in the viewport (kept in step on every viewport selection change), and deselecting the
+// last selected row clears the viewport selection. Show Only/Hide are enabled while at least one selected row matches a mesh.
 //
 // Two more ways to get a color into the list, both added after the initial
 // manual-picking-only design proved fragile in practice (a color guessed or
@@ -114,8 +111,21 @@ private slots:
 	// _suppressLiveSelectionPush's doc comment for why an undo-triggered
 	// rebuild must never push a new command.
 	void onUndoStackIndexChanged();
+	// A row was clicked (selected/deselected by the user): the selected rows are the colors that drive the filter.
+	void onRowSelectionChanged();
+	// The viewport selection changed (any source): rows follow it, without pushing anything back (see syncRowsFromViewerSelection()).
+	void onViewerSelectionChanged();
 
 private:
+	// Sets each row's selected state from the viewport selection: selected when the color matches at least one mesh and every mesh it
+	// matches is selected. Only updates the display and the labels - never pushes a selection.
+	void syncRowsFromViewerSelection();
+	// Recomputes _matches (the meshes each color matches within the tolerance) against a fresh mesh store. One pass over the meshes;
+	// every other step (labels, live selection, following the viewport) then works from these lists instead of scanning the scene.
+	void computeMatches();
+	// Pushes a selection as this dialog's own (undo-merged), remembering it so its echo from the viewport is not taken as a change.
+	void pushSelection(const QSet<int>& selection);
+
 	// Removes _colors[index] and rebuilds the list - called from each row's
 	// own inline remove button (there's no row-selection to remove "the
 	// selected row" from, by design - see this class's doc comment).
@@ -162,6 +172,11 @@ private:
 
 	ModelViewer* _modelViewer; // not owned - dialog is a child of the ModelViewer's window
 	QVector<QVector3D> _colors;
+	QVector<bool> _chosen; // parallel to _colors: the row is selected, so the color drives the filter
+	std::vector<std::vector<int>> _matches; // parallel to _colors: the mesh indices each color matches (see computeMatches())
+	QSet<int> _lastPushed;                  // the selection this dialog pushed last; a viewport selection equal to it is not a change
+	bool _hasPushed = false;
+	bool _applyingSelection = false; // set while this dialog's own selection push runs (its selectionChanged() echo is not a sync)
 	float _tolerance = 0.05f; // Euclidean distance in linear RGB, shared across every listed color
 
 	QGroupBox* _colorsGroup = nullptr;

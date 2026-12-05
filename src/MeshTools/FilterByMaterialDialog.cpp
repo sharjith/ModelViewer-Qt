@@ -36,6 +36,7 @@
 #include <QUndoStack>
 #include <QSignalBlocker>
 #include <QSettings>
+#include <QScopedValueRollback>
 
 #include <algorithm>
 #include <numeric>
@@ -213,6 +214,8 @@ FilterByMaterialDialog::FilterByMaterialDialog(ModelViewer* modelViewer, QWidget
 	layout->addLayout(buttonRow);
 
 	connect(_list, &QListWidget::itemSelectionChanged, this, &FilterByMaterialDialog::onRowChanged);
+	if (_modelViewer && _modelViewer->getViewportWidget())
+		connect(_modelViewer->getViewportWidget(), &ViewportWidget::selectionChanged, this, &FilterByMaterialDialog::onViewerSelectionChanged);
 	connect(_list, &QListWidget::itemDoubleClicked, this, &FilterByMaterialDialog::onItemDoubleClicked);
 	connect(_hoverTimer, &QTimer::timeout, this, &FilterByMaterialDialog::showHoverPreview);
 	connect(_list, &QWidget::customContextMenuRequested, this, &FilterByMaterialDialog::onListContextMenuRequested);
@@ -359,6 +362,9 @@ void FilterByMaterialDialog::rebuildGroups()
 {
 	if (!_modelViewer || !_modelViewer->getViewportWidget())
 		return;
+
+	// A rebuild is never a user's row click: nothing in it (clearing and refilling the list included) may push a selection.
+	const QScopedValueRollback<bool> holdLiveSelection(_suppressLiveSelectionPush, true);
 
 	const QString previousSearch = _searchBox ? _searchBox->text() : QString();
 	// Restore which rows should be highlighted after rebuild - derived from
@@ -547,16 +553,9 @@ void FilterByMaterialDialog::applyLiveSelection()
 	if (!_modelViewer)
 		return;
 
-	// No row picked yet (fresh open, or the user deliberately Ctrl-clicked
-	// to clear the list selection) - unlike FilterByColorDialog, an empty
-	// row selection here isn't a real "zero matches" query result, it's
-	// "nothing chosen." Leave the live viewport selection exactly as it
-	// was rather than forcing it to empty, so opening this dialog (or
-	// clearing its selection) never clobbers whatever the user already had
-	// selected before touching it.
-	if (_list->selectedItems().isEmpty())
-		return;
-
+	// No row selected: this only runs for a real row click or deselect (a rebuild and the viewport-selection sync never push), so it
+	// means the user deselected the last row - the viewport selection the rows drove is cleared. (A fresh open has no row selected
+	// and no click, so it leaves the viewport selection alone.)
 	const std::vector<int> group = selectedGroups();
 	const QSet<int> newSelection(group.cbegin(), group.cend());
 
@@ -573,7 +572,42 @@ void FilterByMaterialDialog::applyLiveSelection()
 
 	// mergeSource == this: consecutive row clicks while this dialog stays
 	// open collapse into one undo step (see SelectionCommand's mergeWith()).
+	const QScopedValueRollback<bool> applying(_applyingSelection, true);
 	_modelViewer->setSelectionWithUndo(newSelection, this);
+}
+
+void FilterByMaterialDialog::onViewerSelectionChanged()
+{
+	if (_applyingSelection)
+		return; // the echo of this dialog's own push
+	syncRowsFromViewerSelection();
+}
+
+void FilterByMaterialDialog::syncRowsFromViewerSelection()
+{
+	if (!_modelViewer)
+		return;
+	const std::vector<int> liveVec = _modelViewer->getSelectedIDs();
+	const QSet<int> live(liveVec.cbegin(), liveVec.cend());
+	{
+		const QSignalBlocker blocker(_list); // not a user click: onRowChanged() (and its push) must not run
+		for (int i = 0; i < _list->count(); ++i)
+		{
+			QListWidgetItem* item = _list->item(i);
+			const int groupIndex = item->data(Qt::UserRole).toInt();
+			bool whole = false;
+			if (groupIndex >= 0 && groupIndex < static_cast<int>(_groups.size()) && !_groups[groupIndex].empty())
+			{
+				const std::vector<int>& group = _groups[groupIndex];
+				whole = std::all_of(group.cbegin(), group.cend(), [&live](int meshIndex) { return live.contains(meshIndex); });
+			}
+			if (item->isSelected() != whole)
+				item->setSelected(whole);
+		}
+	}
+	const bool hasSelection = !_list->selectedItems().isEmpty();
+	_showOnlyButton->setEnabled(hasSelection);
+	_hideButton->setEnabled(hasSelection);
 }
 
 void FilterByMaterialDialog::onRowChanged()
@@ -725,7 +759,10 @@ void FilterByMaterialDialog::onListContextMenuRequested(const QPoint& pos)
 	// (and therefore what Edit Material operates on) already matches.
 	if (!item->isSelected())
 	{
-		_list->clearSelection();
+		{
+			const QSignalBlocker blocker(_list); // the clear is not "the last row deselected": do not clear the viewport selection
+			_list->clearSelection();
+		}
 		item->setSelected(true);
 	}
 

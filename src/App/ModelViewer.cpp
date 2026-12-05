@@ -5515,8 +5515,10 @@ void ModelViewer::filterSelectionByColor()
 	{
 		// Seed the target color list from the DISTINCT representative
 		// colors of the current selection - real prior intent (the user
-		// already selected these meshes), so the dialog opens already
-		// live, matching every mesh close to any of them. Deduped within a
+		// already selected these meshes). The rows start unselected and the
+		// dialog changes nothing in the viewport until the user selects a
+		// row (rows that stand for the current selection then show as
+		// selected, see FilterByColorDialog::syncRowsFromViewerSelection()). Deduped within a
 		// small epsilon so near-identical colors (e.g. minor shading
 		// variance across a multi-mesh selection) don't spam the list with
 		// near-duplicate rows. Empty if nothing was selected - the dialog

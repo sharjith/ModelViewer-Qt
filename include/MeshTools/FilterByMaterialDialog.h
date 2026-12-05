@@ -87,6 +87,8 @@ protected:
 
 private slots:
 	void onRowChanged();
+	// The viewport selection changed (any source): the rows follow it - a row is selected while every mesh of its group is selected.
+	void onViewerSelectionChanged();
 	void onFilterTextChanged(const QString& text);
 	void onItemDoubleClicked(QListWidgetItem* item);
 	void onShowOnlyClicked();
@@ -123,6 +125,9 @@ private:
 	// consecutive pushes coalesce into one undo step) - no-ops if it already
 	// matches the live selection.
 	void applyLiveSelection();
+	// Sets the rows' selected state from the viewport selection (a row is selected when its WHOLE group is selected) and refreshes the
+	// Show Only/Hide buttons. Never pushes a selection.
+	void syncRowsFromViewerSelection();
 
 	// Union of the mesh groups for every currently-selected row (dedup'd -
 	// see the caller).
@@ -183,4 +188,6 @@ private:
 	// is still fine to do during this window; only the live-selection push
 	// itself needs suppressing.
 	bool _suppressLiveSelectionPush = false;
+	// Set while this dialog's own selection push runs: the selectionChanged() echo of it is not a reason to re-sync the rows.
+	bool _applyingSelection = false;
 };

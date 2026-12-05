@@ -31,6 +31,7 @@
 #include <QUndoStack>
 #include <QSignalBlocker>
 #include <QSettings>
+#include <QScopedValueRollback>
 
 #include <algorithm>
 #include <cmath>
@@ -74,6 +75,7 @@ FilterByColorDialog::FilterByColorDialog(ModelViewer* modelViewer,
 	: QDialog(parent)
 	, _modelViewer(modelViewer)
 	, _colors(initialColors)
+	, _chosen(initialColors.size(), false)
 {
 	setWindowTitle(tr("Filter by Color"));
 	resize(400, 420);
@@ -101,7 +103,9 @@ FilterByColorDialog::FilterByColorDialog(ModelViewer* modelViewer,
 	colorsLayout->addLayout(sortRow);
 
 	_list = new QListWidget(_colorsGroup);
-	_list->setSelectionMode(QAbstractItemView::NoSelection);
+	// A plain click selects that row alone (the earlier one is deselected); Shift extends a range, Ctrl toggles a row - as the material
+	// list. The selected rows are the colors that drive the filter.
+	_list->setSelectionMode(QAbstractItemView::ExtendedSelection);
 	_list->setFocusPolicy(Qt::NoFocus);
 	// Matches FilterByMaterialDialog's context-menu setup exactly (policy +
 	// signal on the list widget itself, not its viewport - see that class's
@@ -168,6 +172,7 @@ FilterByColorDialog::FilterByColorDialog(ModelViewer* modelViewer,
 	connect(_toleranceSlider, &QSlider::valueChanged, this, &FilterByColorDialog::onToleranceChanged);
 	connect(_sortByMatchCountCheck, &QCheckBox::toggled, this, &FilterByColorDialog::rebuildColorList);
 	connect(_list, &QWidget::customContextMenuRequested, this, &FilterByColorDialog::onListContextMenuRequested);
+	connect(_list, &QListWidget::itemSelectionChanged, this, &FilterByColorDialog::onRowSelectionChanged);
 	connect(_showOnlyButton, &QPushButton::clicked, this, &FilterByColorDialog::onShowOnlyClicked);
 	connect(_hideButton, &QPushButton::clicked, this, &FilterByColorDialog::onHideClicked);
 
@@ -185,6 +190,7 @@ FilterByColorDialog::FilterByColorDialog(ModelViewer* modelViewer,
 		{
 			connect(viewport, &ViewportWidget::colorPicked, this, &FilterByColorDialog::onColorPicked);
 			connect(viewport, &ViewportWidget::colorPickArmedChanged, this, &FilterByColorDialog::onColorPickArmedChanged);
+			connect(viewport, &ViewportWidget::selectionChanged, this, &FilterByColorDialog::onViewerSelectionChanged);
 		}
 
 		// Rebuilds on ANY undo/redo/push on this document - a mesh's
@@ -214,6 +220,7 @@ FilterByColorDialog::FilterByColorDialog(ModelViewer* modelViewer,
 
 	loadSettings();
 	rebuildColorList();
+	syncRowsFromViewerSelection(); // rows that already stand for the viewport selection show as selected; nothing is pushed
 }
 
 void FilterByColorDialog::showEvent(QShowEvent* event)
@@ -223,6 +230,7 @@ void FilterByColorDialog::showEvent(QShowEvent* event)
 	// another document tab - recompute against a fresh mesh store rather
 	// than trusting a stale snapshot. _colors itself is user-authored state
 	// and doesn't need rebuilding, just re-matching.
+	computeMatches();
 	updateMatches();
 }
 
@@ -287,6 +295,7 @@ void FilterByColorDialog::onAddColorClicked()
 	_colors.push_back(QVector3D(static_cast<float>(picked.redF()),
 	                             static_cast<float>(picked.greenF()),
 	                             static_cast<float>(picked.blueF())));
+	_chosen.push_back(false); // a new color starts unselected
 	rebuildColorList();
 }
 
@@ -301,7 +310,8 @@ void FilterByColorDialog::onAutoDetectClicked()
 	for (SceneMesh* mesh : meshStore)
 		sceneColors.push_back(meshRepresentativeColor(mesh));
 
-	_colors = dedupedColors(_colors, sceneColors);
+	_colors = dedupedColors(_colors, sceneColors); // keeps the existing colors in place and appends the new ones
+	_chosen.resize(_colors.size());                 // new colors start unselected
 	rebuildColorList();
 }
 
@@ -322,6 +332,7 @@ void FilterByColorDialog::onColorPicked(const QVector3D& color)
 		return;
 
 	_colors.push_back(color);
+	_chosen.push_back(false); // a picked color starts unselected
 	rebuildColorList();
 }
 
@@ -339,8 +350,15 @@ void FilterByColorDialog::removeColorAt(int index)
 {
 	if (index < 0 || index >= _colors.size())
 		return;
+	const bool wasChosen = _chosen.value(index, false);
 	_colors.removeAt(index);
+	_chosen.removeAt(index);
 	rebuildColorList();
+	// Removing the last selected row is deselecting it: the viewport selection it drove is cleared.
+	if (wasChosen && !_chosen.contains(true) && _modelViewer && !_suppressLiveSelectionPush && !_modelViewer->getSelectedIDs().empty())
+	{
+		pushSelection(QSet<int>{});
+	}
 }
 
 void FilterByColorDialog::rebuildColorList()
@@ -351,20 +369,10 @@ void FilterByColorDialog::rebuildColorList()
 	// a shaded part's true representative color, or a genuine app bug) is
 	// visible per-row instead of silently vanishing into the aggregate
 	// count below the list.
+	computeMatches();
 	std::vector<int> perColorMatchCount(_colors.size(), 0);
-	if (_modelViewer && _modelViewer->getViewportWidget())
-	{
-		const std::vector<SceneMesh*> meshStore = _modelViewer->getViewportWidget()->getMeshStore();
-		for (SceneMesh* mesh : meshStore)
-		{
-			const QVector3D color = meshRepresentativeColor(mesh);
-			for (int c = 0; c < _colors.size(); ++c)
-			{
-				if ((color - _colors[c]).length() <= _tolerance)
-					++perColorMatchCount[c];
-			}
-		}
-	}
+	for (int c = 0; c < _colors.size(); ++c)
+		perColorMatchCount[c] = static_cast<int>(_matches[c].size());
 
 	// Reorders _colors itself (not just a display copy) - harmless to the
 	// union-match semantics, which don't care about list order, and keeps
@@ -379,18 +387,27 @@ void FilterByColorDialog::rebuildColorList()
 		});
 
 		QVector<QVector3D> sortedColors;
+		QVector<bool> sortedChosen;
+		std::vector<std::vector<int>> sortedMatches;
 		std::vector<int> sortedCounts;
 		sortedColors.reserve(_colors.size());
+		sortedChosen.reserve(_colors.size());
 		sortedCounts.reserve(_colors.size());
 		for (int idx : order)
 		{
 			sortedColors.push_back(_colors[idx]);
+			sortedChosen.push_back(_chosen[idx]);
+			sortedMatches.push_back(std::move(_matches[idx]));
 			sortedCounts.push_back(perColorMatchCount[idx]);
 		}
 		_colors = sortedColors;
+		_chosen = sortedChosen;
+		_matches = std::move(sortedMatches);
 		perColorMatchCount = sortedCounts;
 	}
 
+	// The rebuild is not a user click: the rows' selected state is restored from _chosen without onRowSelectionChanged() running.
+	const QSignalBlocker listBlocker(_list);
 	_list->clear();
 	for (int i = 0; i < _colors.size(); ++i)
 	{
@@ -434,6 +451,7 @@ void FilterByColorDialog::rebuildColorList()
 
 		item->setSizeHint(rowWidget->sizeHint());
 		_list->setItemWidget(item, rowWidget);
+		item->setSelected(_chosen[i]);
 	}
 
 	updateGroupBoxTitle();
@@ -463,26 +481,21 @@ void FilterByColorDialog::updateMatches()
 	if (!_modelViewer || !_modelViewer->getViewportWidget())
 		return;
 
-	std::vector<SceneMesh*> meshStore = _modelViewer->getViewportWidget()->getMeshStore();
+	if (_matches.size() != static_cast<std::size_t>(_colors.size()))
+		computeMatches();
 
-	std::vector<int> matchingIndices;
-	for (int i = 0; i < static_cast<int>(meshStore.size()); ++i)
-	{
-		const QVector3D color = meshRepresentativeColor(meshStore[i]);
-		for (const QVector3D& target : _colors)
-		{
-			if ((color - target).length() <= _tolerance)
-			{
-				matchingIndices.push_back(i);
-				break;
-			}
-		}
-	}
+	// the union of the selected colors' meshes, from the lists computeMatches() made (no scan of the scene here)
+	QSet<int> newSelection;
+	for (int c = 0; c < _colors.size(); ++c)
+		if (_chosen[c])
+			for (const int meshIndex : _matches[c])
+				newSelection.insert(meshIndex);
+	std::vector<int> matchingIndices(newSelection.cbegin(), newSelection.cend());
 
-	const bool hasColors = !_colors.isEmpty();
+	const bool hasColors = _chosen.contains(true); // only the selected rows drive the filter
 	const bool hasMatches = !matchingIndices.empty();
 	_matchCountLabel->setText(!hasColors
-		? tr("Add a color to start filtering.")
+		? (_colors.isEmpty() ? tr("Add a color to start filtering.") : tr("Select one or more colors to start filtering."))
 		: hasMatches
 			? tr("%1 mesh(es) match.").arg(matchingIndices.size())
 			: tr("No meshes match any listed color within the current tolerance."));
@@ -501,14 +514,12 @@ void FilterByColorDialog::updateMatches()
 	_showOnlyButton->setEnabled(emphasize);
 	_hideButton->setEnabled(emphasize);
 
-	// An empty color list is "not armed" (see this class's header doc
-	// comment) - leave the live viewport selection exactly as it was rather
-	// than forcing it to empty, so opening this dialog (or removing every
-	// listed color) never clobbers whatever the user already had selected.
+	// No selected row is "not armed" (see this class's header doc comment) - leave the live viewport selection exactly as it was
+	// rather than forcing it to empty, so opening this dialog never clobbers whatever the user already had selected. (Deselecting
+	// the last row clears it explicitly, in onRowSelectionChanged().)
 	if (!hasColors)
 		return;
 
-	const QSet<int> newSelection(matchingIndices.cbegin(), matchingIndices.cend());
 	const std::vector<int> currentIds = _modelViewer->getSelectedIDs();
 	const QSet<int> currentSelection(currentIds.cbegin(), currentIds.cend());
 	if (newSelection == currentSelection)
@@ -523,7 +534,105 @@ void FilterByColorDialog::updateMatches()
 	// mergeSource == this: consecutive add/remove/tolerance tweaks while
 	// this dialog stays open collapse into one undo step (see
 	// SelectionCommand's mergeWith()).
-	_modelViewer->setSelectionWithUndo(newSelection, this);
+	pushSelection(newSelection);
+}
+
+void FilterByColorDialog::computeMatches()
+{
+	_matches.assign(static_cast<std::size_t>(_colors.size()), std::vector<int>());
+	if (!_modelViewer || !_modelViewer->getViewportWidget())
+		return;
+	const std::vector<SceneMesh*> meshStore = _modelViewer->getViewportWidget()->getMeshStore();
+	for (int i = 0; i < static_cast<int>(meshStore.size()); ++i)
+	{
+		const QVector3D color = meshRepresentativeColor(meshStore[i]);
+		for (int c = 0; c < _colors.size(); ++c)
+			if ((color - _colors[c]).length() <= _tolerance)
+				_matches[c].push_back(i);
+	}
+}
+
+void FilterByColorDialog::pushSelection(const QSet<int>& selection)
+{
+	if (!_modelViewer)
+		return;
+	const QScopedValueRollback<bool> applying(_applyingSelection, true);
+	_lastPushed = selection;
+	_hasPushed = true;
+	_modelViewer->setSelectionWithUndo(selection, this);
+}
+
+void FilterByColorDialog::onRowSelectionChanged()
+{
+	for (int r = 0; r < _list->count(); ++r)
+	{
+		QListWidgetItem* item = _list->item(r);
+		const int index = item->data(Qt::UserRole).toInt();
+		if (index >= 0 && index < _chosen.size())
+			_chosen[index] = item->isSelected();
+	}
+	if (!_chosen.contains(true) && _modelViewer && !_suppressLiveSelectionPush && !_modelViewer->getSelectedIDs().empty())
+	{
+		// the last selected row was deselected: the viewport selection it drove is cleared
+		pushSelection(QSet<int>{});
+	}
+	updateMatches();
+}
+
+void FilterByColorDialog::onViewerSelectionChanged()
+{
+	if (_applyingSelection)
+		return; // the echo of this dialog's own push: the rows already show what the user chose
+	if (_hasPushed)
+	{
+		// an echo that arrives after the push returned (queued or repainted later) is not a change either
+		const std::vector<int> ids = _modelViewer ? _modelViewer->getSelectedIDs() : std::vector<int>();
+		if (QSet<int>(ids.cbegin(), ids.cend()) == _lastPushed)
+			return;
+	}
+	syncRowsFromViewerSelection();
+}
+
+void FilterByColorDialog::syncRowsFromViewerSelection()
+{
+	if (!_modelViewer || !_modelViewer->getViewportWidget())
+		return;
+	const std::vector<int> liveIds = _modelViewer->getSelectedIDs();
+	const QSet<int> live(liveIds.cbegin(), liveIds.cend());
+	// The viewport selection is what this dialog pushed itself (its own selection, seen again through the viewport signal or the undo
+	// stack's queued indexChanged()): the rows already show what the user chose, so nothing to follow. Without this check the rows of
+	// other colors that match the same meshes lit up after every click.
+	if (_hasPushed && live == _lastPushed)
+		return;
+	if (_matches.size() != static_cast<std::size_t>(_colors.size()))
+		computeMatches();
+	_hasPushed = false; // the viewport selection came from elsewhere: it is the reference now
+
+	QVector<bool> follow(_colors.size(), false);
+	if (!live.isEmpty())
+	{
+		for (int c = 0; c < _colors.size(); ++c)
+		{
+			const std::vector<int>& list = _matches[c];
+			follow[c] = !list.empty() && std::all_of(list.cbegin(), list.cend(), [&live](int meshIndex) { return live.contains(meshIndex); });
+		}
+	}
+	if (follow == _chosen)
+		return;
+	_chosen = follow;
+	{
+		const QSignalBlocker blocker(_list);
+		for (int r = 0; r < _list->count(); ++r)
+		{
+			QListWidgetItem* item = _list->item(r);
+			const int index = item->data(Qt::UserRole).toInt();
+			if (index >= 0 && index < _chosen.size())
+				item->setSelected(_chosen[index]);
+		}
+	}
+	// labels and buttons only: the viewport selection already is what it is
+	const QScopedValueRollback<bool> suppress(_suppressLiveSelectionPush, true);
+	updateMatches();
 }
 
 void FilterByColorDialog::onUndoStackIndexChanged()
@@ -542,6 +651,7 @@ void FilterByColorDialog::onUndoStackIndexChanged()
 	_suppressLiveSelectionPush = true;
 	rebuildColorList();
 	_suppressLiveSelectionPush = false;
+	syncRowsFromViewerSelection(); // the undo/redo may have changed the viewport selection: the rows follow it
 }
 
 void FilterByColorDialog::onShowOnlyClicked()
