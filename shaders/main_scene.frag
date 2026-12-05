@@ -283,6 +283,11 @@ uniform bool hasThicknessAlpha = false;
 uniform vec3 multiScatterColor;
 uniform bool hasVolumeScattering;
 uniform float sssObjectId = 0.0;
+// KHR_materials_scatter, thin-walled form (the ratified extension): the scatter strength and anisotropy are folded into the transmission and
+// the diffuse transmission lobe once per fragment (see "scatterThin" below); the screen-space scatter pass is not used for these materials.
+uniform bool  scatterThin = false;
+uniform float scatterStrength = 1.0;
+uniform float scatterAnisotropy = 0.0;
 
 // SSS capture pass: when true, only hasVolumeScattering surfaces are drawn and they
 // output raw linear diffuse irradiance (no tone mapping / gamma / alpha handling).
@@ -553,6 +558,7 @@ struct MaterialParams
 	float thickness;
 	float diffuseTransmissionFactor;
 	vec3  diffuseTransmissionColor;
+	float scatterFwd; // share of the diffuse transmission lobe that takes the back-lit light (1 = all; the scatter anisotropy moves it)
 	vec3  attenuationColor;
 	float attenuationDistance;
 	float dispersion;
@@ -3183,6 +3189,26 @@ MaterialParams gatherMaterialParams()
 		params.diffuseTransmissionColor *= sRGBToLinear(texture(diffuseTransmissionColorMap, getDiffuseTransmissionColorUV()).rgb);
 	}
 
+	// KHR_materials_scatter, thin-walled form (also the accepted raster stand-in for the volumetric form):
+	//   base = (1 - T) diffuse + T s scatter + T (1 - s) btdf  ==  (1 - T') ((1 - f) diffuse + f scatter) + T' btdf,  T' = T (1 - s), f = T s / (1 - T')
+	// so the transmission becomes T' and the scatter rides the diffuse transmission lobe with factor f, the scatter colour, and the lobe split
+	// (1 + g) / 2 back-lit, (1 - g) / 2 front-lit (as the web port, 5 Dec 2026, update 2). A material that has diffuse transmission of its own keeps the older behaviour.
+	params.scatterFwd = 1.0;
+	if (scatterThin && params.diffuseTransmissionFactor <= 0.0)
+	{
+		float scatterT = params.transmission;
+		float scatterS = clamp(scatterStrength, 0.0, 1.0);
+		float scatterTp = scatterT * (1.0 - scatterS);
+		params.diffuseTransmissionFactor = scatterT * scatterS / max(1.0 - scatterTp, 1e-4);
+		params.diffuseTransmissionColor = multiScatterColor;
+		// volumetric form (a volume thickness above 0): the light enters and leaves through the base colour's surface, so the scatter keeps its tint;
+		// the thin-walled form (no thickness) is the scatter colour alone, as the spec's formula
+		if (computeVolumeThickness(params.thickness) > 0.0)
+			params.diffuseTransmissionColor *= params.baseColor;
+		params.transmission = scatterTp;
+		params.scatterFwd = (1.0 + clamp(scatterAnisotropy, -0.999, 0.999)) * 0.5;
+	}
+
 	params.baseColor = clamp(params.baseColor, vec3(0.0), vec3(1.0));
 	params.sheenColor = clamp(params.sheenColor, vec3(0.0), vec3(1.0));
 	params.specularColor = max(params.specularColor, vec3(0.0));
@@ -3553,10 +3579,11 @@ void evaluateBaseDirect(in SurfaceFrame frame, in MaterialParams params, in vec3
 	if (!sssCapture && !interactionFastPath && params.diffuseTransmissionFactor > 0.0)
 	{
 		diffuseOut *= (1.0 - params.diffuseTransmissionFactor);
-		if (NdotLBack > 0.0)
+		float scatterLight = params.scatterFwd * NdotLBack + (1.0 - params.scatterFwd) * NdotL;
+		if (scatterLight > 0.0)
 		{
-			vec3 diffuseBTDF = lightIntensity * NdotLBack * (params.diffuseTransmissionColor / PI) * lightFactor;
-			if (diffuseTransmissionThickness > 0.0)
+			vec3 diffuseBTDF = lightIntensity * scatterLight * (params.diffuseTransmissionColor / PI) * lightFactor;
+			if (diffuseTransmissionThickness > 0.0 && !scatterThin)
 			{
 				diffuseBTDF = calculateVolumeAttenuation(
 					diffuseBTDF,
@@ -3566,7 +3593,7 @@ void evaluateBaseDirect(in SurfaceFrame frame, in MaterialParams params, in vec3
 					params.attenuationDistance
 				);
 			}
-			if (hasVolumeScattering && diffuseTransmissionThickness > 0.0)
+			if (hasVolumeScattering && !scatterThin && diffuseTransmissionThickness > 0.0)
 			{
 				diffuseBTDF *= (vec3(1.0) - multiToSingleScatter());
 			}
@@ -3649,8 +3676,9 @@ void evaluateBaseIBL(in SurfaceFrame frame, in MaterialParams params, out vec3 d
 	if (!sssCapture && !interactionFastPath && params.diffuseTransmissionFactor > 0.0)
 	{
 		vec3 backNormalIBL = transformNormalForIBL(normalize(-frame.N));
-		vec3 diffuseTransmissionIBL = texture(irradianceMap, backNormalIBL).rgb * envMapExposure * params.diffuseTransmissionColor;
-		if (diffuseTransmissionThickness > 0.0)
+		vec3 backIrradianceIBL = texture(irradianceMap, backNormalIBL).rgb * envMapExposure;
+		vec3 diffuseTransmissionIBL = (params.scatterFwd * backIrradianceIBL + (1.0 - params.scatterFwd) * irradiance) * params.diffuseTransmissionColor;
+		if (diffuseTransmissionThickness > 0.0 && !scatterThin)
 		{
 			diffuseTransmissionIBL = calculateVolumeAttenuation(
 				diffuseTransmissionIBL,
@@ -3660,7 +3688,7 @@ void evaluateBaseIBL(in SurfaceFrame frame, in MaterialParams params, out vec3 d
 				params.attenuationDistance
 			);
 		}
-		if (hasVolumeScattering && diffuseTransmissionThickness > 0.0)
+		if (hasVolumeScattering && !scatterThin && diffuseTransmissionThickness > 0.0)
 		{
 			diffuseTransmissionIBL *= (vec3(1.0) - multiToSingleScatter());
 		}
@@ -4247,7 +4275,7 @@ vec4 calculatePBRLightingKHR(int renderMode, float side)
 	if (sssCapture)
 	{
 		vec3 captureColor = vec3(0.0);
-		if (hasVolumeScattering)
+		if (hasVolumeScattering && !scatterThin)
 		{
 			vec3 singleScatter = multiToSingleScatter();
 			float dtFactor = max(params.diffuseTransmissionFactor, 0.0);
@@ -4301,7 +4329,7 @@ vec4 calculatePBRLightingKHR(int renderMode, float side)
 
 	vec3 outRGB = composeLayeredPBR(frame, params, layers);
 
-	if (hasVolumeScattering && !interactionFastPath)
+	if (hasVolumeScattering && !scatterThin && !interactionFastPath)
 	{
 		float diffuseTransmissionThickness = computeVolumeThickness(params.thickness);
 		if (params.diffuseTransmissionFactor > 0.0 && diffuseTransmissionThickness > 0.0)

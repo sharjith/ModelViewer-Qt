@@ -217,6 +217,9 @@ namespace
 			// -- Misc, not covered by any set above --
 			+ vec3Key(mat.multiScatterColor()) + QLatin1Char('|')
 			+ b(mat.hasVolumeScattering()) + QLatin1Char('|')
+			+ b(mat.scatterThin()) + QLatin1Char('|')
+			+ f(mat.scatterStrength()) + QLatin1Char('|')
+			+ f(mat.scatterAnisotropy()) + QLatin1Char('|')
 			+ b(mat.isOpacityMapInverted()) + QLatin1Char('|')
 			+ b(mat.hasThicknessAlpha()) + QLatin1Char('|')
 			+ f(mat.uvTilingU()) + QLatin1Char('|')

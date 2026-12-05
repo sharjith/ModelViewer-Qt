@@ -2017,10 +2017,15 @@ void MaterialProcessor::processGltf2CoreAndExtensions(
 			}
 		}
 
-		// --- KHR_materials_volume_scatter ---
-		if (extRoot.contains("KHR_materials_volume_scatter") && extRoot.value("KHR_materials_volume_scatter").isObject())
+		// --- KHR_materials_scatter (ratified name; older files and assets use KHR_materials_volume_scatter) ---
+		// The ratified name wins when a material carries both.
+		const QString scatterExtension =
+			(extRoot.contains("KHR_materials_scatter") && extRoot.value("KHR_materials_scatter").isObject())
+			? QStringLiteral("KHR_materials_scatter")
+			: QStringLiteral("KHR_materials_volume_scatter");
+		if (extRoot.contains(scatterExtension) && extRoot.value(scatterExtension).isObject())
 		{
-			QJsonObject scatter = extRoot.value("KHR_materials_volume_scatter").toObject();
+			QJsonObject scatter = extRoot.value(scatterExtension).toObject();
 
 			// Support both legacy and newer sample-asset naming.
 			const QString scatterColorKey =
@@ -2040,7 +2045,14 @@ void MaterialProcessor::processGltf2CoreAndExtensions(
 					);
 					mat.setMultiScatterColor(multiScatterColor);
 					mat.setHasVolumeScattering(true);
-					qDebug() << "KHR_materials_volume_scatter:" << scatterColorKey << "=" << multiScatterColor;
+					if (scatterExtension == QLatin1String("KHR_materials_scatter"))
+					{
+						// the ratified extension: strength and anisotropy; the raster shader uses its thin-walled form
+						mat.setScatterThin(true);
+						mat.setScatterStrength(qBound(0.0f, static_cast<float>(scatter.value("scatterStrengthFactor").toDouble(1.0)), 1.0f));
+						mat.setScatterAnisotropy(qBound(-0.999f, static_cast<float>(scatter.value("scatterAnisotropy").toDouble(0.0)), 0.999f));
+					}
+					qDebug() << scatterExtension << ":" << scatterColorKey << "=" << multiScatterColor;
 					appliedAny = true;
 				}
 			}

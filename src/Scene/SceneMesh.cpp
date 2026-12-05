@@ -1917,6 +1917,9 @@ quint64 SceneMesh::computeUniformStateSignature(bool includeSelection) const
 
 	mixBool(hash, _material.hasThicknessAlpha());
 	mixBool(hash, _material.hasVolumeScattering());
+	mixBool(hash, _material.scatterThin());
+	mixFloat(hash, _material.scatterStrength());
+	mixFloat(hash, _material.scatterAnisotropy());
 	mixBool(hash, _material.isGLTFMaterial());
 	mixBool(hash, _material.isOpacityMapInverted());
 

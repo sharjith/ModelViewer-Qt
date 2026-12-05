@@ -3667,6 +3667,9 @@ Material Material::fromVariantMap(const QVariantMap& m)
 	if (m.contains("unlit"))            mat._unlit = readBool(m.value("unlit"), mat._unlit);
 	if (m.contains("multiScatterColor")) mat._multiScatterColor = readVec3(m.value("multiScatterColor"), mat._multiScatterColor);
 	if (m.contains("hasVolumeScattering")) mat._hasVolumeScattering = readBool(m.value("hasVolumeScattering"), mat._hasVolumeScattering);
+	if (m.contains("scatterThin")) mat._scatterThin = readBool(m.value("scatterThin"), mat._scatterThin);
+	if (m.contains("scatterStrength")) mat._scatterStrength = qBound(0.0f, readFloat(m.value("scatterStrength"), mat._scatterStrength), 1.0f);
+	if (m.contains("scatterAnisotropy")) mat._scatterAnisotropy = qBound(-0.999f, readFloat(m.value("scatterAnisotropy"), mat._scatterAnisotropy), 0.999f);
 
 	// KHR_materials_clearcoat
 	if (m.contains("clearcoat"))        mat._clearcoat = readFloat(m.value("clearcoat"), mat._clearcoat);
@@ -3964,6 +3967,9 @@ QVariantMap Material::toVariantMap() const
 	m.insert("unlit", QVariant(isUnlit()));
 	m.insert("multiScatterColor", vec3ToList(multiScatterColor()));
 	m.insert("hasVolumeScattering", QVariant(hasVolumeScattering()));
+	m.insert("scatterThin", QVariant(scatterThin()));
+	m.insert("scatterStrength", QVariant(scatterStrength()));
+	m.insert("scatterAnisotropy", QVariant(scatterAnisotropy()));
 	m.insert("clearcoat", QVariant(clearcoat()));
 	m.insert("clearcoatRoughness", QVariant(clearcoatRoughness()));
 	m.insert("sheenColor", vec3ToList(sheenColor()));

@@ -359,8 +359,12 @@ QJsonObject GltfMaterialWriter::extensionsFor(const Material& material, const QS
     if (material.hasVolumeScattering())
     {
         QJsonObject body;
-        body.insert(QStringLiteral("multiscatterColor"), vec3Array(material.multiScatterColor()));
-        use("KHR_materials_volume_scatter", body);
+        body.insert(QStringLiteral("multiscatterColorFactor"), vec3Array(material.multiScatterColor()));
+        if (material.scatterThin() && !isZero(material.scatterStrength() - 1.0f))
+            body.insert(QStringLiteral("scatterStrengthFactor"), number(material.scatterStrength()));
+        if (material.scatterThin() && !isZero(material.scatterAnisotropy()))
+            body.insert(QStringLiteral("scatterAnisotropy"), number(material.scatterAnisotropy()));
+        use("KHR_materials_scatter", body); // the ratified name; the importer still reads the older KHR_materials_volume_scatter
     }
 
     // Iridescence

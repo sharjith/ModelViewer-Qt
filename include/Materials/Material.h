@@ -759,6 +759,14 @@ public:
 	QVector3D multiScatterColor() const { return _multiScatterColor; }
 	void setHasVolumeScattering(bool hasVolumeScattering) { _hasVolumeScattering = hasVolumeScattering; }
 	bool hasVolumeScattering() const { return _hasVolumeScattering; }
+	// KHR_materials_scatter (the ratified extension, thin-walled form): set when the material came from it. The raster shader then folds the
+	// scatter into the transmission: strength s, anisotropy g (see main_scene.frag). Defaults give the spec's values.
+	void setScatterThin(bool thin) { _scatterThin = thin; }
+	bool scatterThin() const { return _scatterThin; }
+	void setScatterStrength(float strength) { _scatterStrength = strength; }
+	float scatterStrength() const { return _scatterStrength; }
+	void setScatterAnisotropy(float anisotropy) { _scatterAnisotropy = anisotropy; }
+	float scatterAnisotropy() const { return _scatterAnisotropy; }
 
 	// --- Map path API ---
 	QString albedoMapPath() const { return _albedoMapPath; }
@@ -1343,6 +1351,9 @@ private:
 	// KHR_materials_scattering
 	QVector3D _multiScatterColor = QVector3D(1.0f, 1.0f, 1.0f);  // Default: white (no scattering effect)
 	bool _hasVolumeScattering = false;
+	bool _scatterThin = false;
+	float _scatterStrength = 1.0f;
+	float _scatterAnisotropy = 0.0f;
 
 	// Material-wide UV transform (panel + preview)
 	float _uvTilingU = 1.0f, _uvTilingV = 1.0f;

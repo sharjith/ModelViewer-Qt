@@ -1569,6 +1569,9 @@ void RenderableMesh::setupUniforms()
 	// KHR_materials_scattering
 	_prog->setUniformValue("multiScatterColor", _material.multiScatterColor());
 	_prog->setUniformValue("hasVolumeScattering", _material.hasVolumeScattering());
+	_prog->setUniformValue("scatterThin", _material.scatterThin());
+	_prog->setUniformValue("scatterStrength", _material.scatterStrength());
+	_prog->setUniformValue("scatterAnisotropy", _material.scatterAnisotropy());
 
 	// KHR_materials_specular (2 uniforms)
 	_prog->setUniformValue("pbrLighting.specularFactor",
