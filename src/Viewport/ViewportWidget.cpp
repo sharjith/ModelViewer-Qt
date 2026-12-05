@@ -10829,7 +10829,10 @@ void ViewportWidget::setCommonUniforms(QOpenGLShaderProgram* prog, Camera* camer
 	const QVector3D worldUp = CoordinateSystemHelper::currentWorldUpVector(_viewCtrl.cameraUpAxisZUp());
 	QVector3D viewDir = _primaryCamera->getViewDir();
 	bool floorVisible = QVector3D::dotProduct(viewDir, worldUp) < 0.0f;
-	bool showShadows = (_renderCtrl.shadowsEnabled() && floorVisible && !interactionLowRes() && camera == _primaryCamera);
+	// Shadows follow the camera motion rules, but a playing animation does not switch them off, except on models above the size threshold
+	// (the shadow map is redone every frame while parts move).
+	const bool shadowsSuspended = cameraInteractionLowRes() || (interactionLowRes() && _displayedObjectsMemSize > MAX_MODEL_SIZE_BYTES);
+	bool showShadows = (_renderCtrl.shadowsEnabled() && floorVisible && !shadowsSuspended && camera == _primaryCamera);
 	const bool interactionFastPath = interactionLowRes() && (_displayedObjectsMemSize > MAX_MODEL_SIZE_BYTES);
 
 	prog->setUniformValue("shadowsEnabled", showShadows);
@@ -19984,6 +19987,12 @@ void ViewportWidget::onTurntableTimer()
 
 bool ViewportWidget::interactionLowRes() const
 {
+	return cameraInteractionLowRes() || (_animCtrl.animationTimer() && _animCtrl.animationTimer()->isActive());
+}
+
+// The same without a playing animation: shadows stay on while an animation plays (small and medium models), they are cast by the moving parts.
+bool ViewportWidget::cameraInteractionLowRes() const
+{
 	// Camera motion from any source: a drag (the flag), the coast after a drag, the turntable, the animated view / fit /
 	// zoom transitions and held navigation keys. Each of those used to depend on setting and clearing the flag by hand, and the
 	// turntable, the centre-on-selection animation and the keyboard navigation did not set it at all.
@@ -19991,7 +20000,7 @@ bool ViewportWidget::interactionLowRes() const
 	return _renderCtrl.lowResEnabled() || running(_inertiaTimer) || running(_turntableTimer)
 		|| running(_animateViewTimer) || running(_animateFitAllTimer) || running(_animateWindowZoomTimer)
 		|| running(_animateCenterScreenTimer) || !_keys.empty()
-		|| running(_explosionMotionTimer) || running(_animCtrl.animationTimer());
+		|| running(_explosionMotionTimer);
 }
 
 void ViewportWidget::onInertiaTimer()

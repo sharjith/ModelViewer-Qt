@@ -1437,6 +1437,7 @@ public slots:
 	// when the interaction fast path (coarse copies, single-sample rendering, no reflections or shadows) applies. The mouse
 	// release clears the low-resolution flag itself, so the coast would otherwise render at full quality.
 	bool interactionLowRes() const;
+	bool cameraInteractionLowRes() const;
 	void onTurntableTimer();
 	void setTurntableEnabled(bool enabled);
 	bool turntableEnabled() const { return _turntableTimer && _turntableTimer->isActive(); }
