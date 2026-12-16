@@ -204,6 +204,8 @@ protected:
 	void closeEvent(QCloseEvent* event) override;
 
 private:
+	// Workbench-style arrangement of the existing widgets (sections, preview card, footer); no new data paths.
+	void arrangeWorkbenchLayout();
 	// Texture management
 	struct MapSlot
 	{

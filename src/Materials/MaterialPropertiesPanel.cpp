@@ -44,6 +44,9 @@
 #include <QRegularExpression>
 #include <QSignalBlocker>
 #include <QBoxLayout>
+#include <QGridLayout>
+#include <algorithm>
+#include <QActionGroup>
 #include <functional>
 
 // ============================================================================
@@ -217,6 +220,62 @@ namespace
 	}
 }
 
+namespace {
+// One collapsible block of material property rows (Web: named disclosure groups).
+class MaterialSection : public QWidget
+{
+public:
+	MaterialSection(const QString& title, bool open, QWidget* parent)
+		: QWidget(parent), _open(open)
+	{
+		auto* outer = new QVBoxLayout(this);
+		outer->setContentsMargins(0, 0, 0, 0);
+		outer->setSpacing(0);
+		_header = new QToolButton(this);
+		_header->setCheckable(true);
+		_header->setChecked(open);
+		_header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+		_header->setText(title);
+		_header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+		_header->setStyleSheet(QStringLiteral(
+			"QToolButton { text-align: left; font-weight: 600; padding: 5px 6px; border: 0; border-bottom: 1px solid palette(mid); }"
+			"QToolButton:hover { background: palette(midlight); }"));
+		_body = new QWidget(this);
+		_grid = new QGridLayout(_body);
+		_grid->setContentsMargins(8, 5, 6, 8);
+		_grid->setHorizontalSpacing(8);
+		_grid->setVerticalSpacing(5);
+		outer->addWidget(_header);
+		outer->addWidget(_body);
+		refresh();
+		QObject::connect(_header, &QToolButton::toggled, _header, [this](bool on) {
+			if (!_filtering) _open = on;
+			refresh();
+		});
+	}
+	QGridLayout* grid() const { return _grid; }
+	// While a search is active, sections with hits open and sections without disappear.
+	void setFilter(bool filtering, bool anyMatch)
+	{
+		_filtering = filtering;
+		setVisible(!filtering || anyMatch);
+		refresh(filtering ? anyMatch : _open);
+	}
+private:
+	void refresh() { refresh(_header->isChecked()); }
+	void refresh(bool showBody)
+	{
+		_body->setVisible(showBody);
+		_header->setArrowType(showBody ? Qt::DownArrow : Qt::RightArrow);
+	}
+	QToolButton* _header = nullptr;
+	QWidget* _body = nullptr;
+	QGridLayout* _grid = nullptr;
+	bool _open = false;
+	bool _filtering = false;
+};
+}
+
 // ============================================================================
 // Constructor / Destructor
 // ============================================================================
@@ -226,6 +285,7 @@ MaterialPropertiesPanel::MaterialPropertiesPanel(QWidget* parent)
 	, _ui(new Ui::MaterialPropertiesPanel)
 {
 	_ui->setupUi(this);
+	arrangeWorkbenchLayout();
 
 	if (_ui->comboBoxTexMode)
 		populatePreviewTexModeCombo(_ui->comboBoxTexMode);
@@ -465,6 +525,212 @@ MaterialPropertiesPanel::MaterialPropertiesPanel(QWidget* parent)
 		connect(_ui->wireframeCheck, &QCheckBox::toggled, this, &MaterialPropertiesPanel::onWireframeToggled);
 	if (_ui->unlitCheck)
 		connect(_ui->unlitCheck, &QCheckBox::toggled, this, &MaterialPropertiesPanel::onUnlitToggled);
+}
+
+void MaterialPropertiesPanel::arrangeWorkbenchLayout()
+{
+	auto* mainLayout = qobject_cast<QVBoxLayout*>(layout());
+	auto* topLayout = qobject_cast<QBoxLayout*>(_ui->libraryFrame ? _ui->libraryFrame->layout() : nullptr);
+	auto* previewGrid = qobject_cast<QGridLayout*>(_ui->previewFrame ? _ui->previewFrame->layout() : nullptr);
+	auto* propertyGrid = qobject_cast<QGridLayout*>(_ui->scrollContents ? _ui->scrollContents->layout() : nullptr);
+	if (!mainLayout || !topLayout || !previewGrid || !propertyGrid || !_ui->propertiesTabWidget) return;
+
+	// ---- Section navigation: Library / Properties / Textures / Physical -------------------------------------------
+	auto* nav = new QWidget(this);
+	nav->setStyleSheet(QStringLiteral(
+		"QToolButton { padding: 5px 12px; border: 1px solid transparent; border-radius: 7px; }"
+		"QToolButton:hover:!checked { background: palette(midlight); }"
+		"QToolButton:checked { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"));
+	auto* navLayout = new QHBoxLayout(nav);
+	navLayout->setContentsMargins(4, 4, 4, 2);
+	navLayout->setSpacing(3);
+	auto* navGroup = new QActionGroup(nav);
+	navGroup->setExclusive(true);
+	const QStringList sections { tr("Library"), tr("Properties"), tr("Textures"), tr("Physical") };
+	QList<QToolButton*> navButtons;
+	for (int i = 0; i < sections.size(); ++i) {
+		auto* button = new QToolButton(nav);
+		button->setText(sections[i]);
+		button->setCheckable(true);
+		button->setAutoExclusive(true);
+		navLayout->addWidget(button);
+		navButtons.append(button);
+	}
+	navLayout->addStretch();
+	mainLayout->insertWidget(0, nav);
+
+	// ---- Preview card stays visible in every section; its three selectors fold under "Preview settings" --------------
+	topLayout->removeWidget(_ui->previewFrame);
+	_ui->previewFrame->setParent(this);
+	mainLayout->insertWidget(1, _ui->previewFrame);
+	// A fixed preview height keeps the sphere the same size on every tab; the library list takes the rest.
+	_ui->previewWidget->setMinimumHeight(260);
+	_ui->previewWidget->setMaximumHeight(260);
+	// Same left/right inset as the library list and the tab pages below, so the card lines up on every tab.
+	previewGrid->setContentsMargins(3, 0, 3, 0);
+	// Keep the card and the tab row at their natural height; spare height goes to the library list / property pages.
+	_ui->previewFrame->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+	nav->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+	auto* settings = new QWidget(_ui->previewFrame);
+	auto* settingsGrid = new QGridLayout(settings);
+	settingsGrid->setContentsMargins(0, 0, 0, 0);
+	settingsGrid->setVerticalSpacing(4);
+	int settingsRow = 0;
+	for (auto pair : { qMakePair<QWidget*, QWidget*>(_ui->lblSampleModel, _ui->comboShape),
+		qMakePair<QWidget*, QWidget*>(_ui->lblLightingRig, _ui->comboEnv),
+		qMakePair<QWidget*, QWidget*>(_ui->lblTexMode, _ui->comboBoxTexMode) }) {
+		previewGrid->removeWidget(pair.first);
+		previewGrid->removeWidget(pair.second);
+		settingsGrid->addWidget(pair.first, settingsRow, 0);
+		settingsGrid->addWidget(pair.second, settingsRow, 1);
+		++settingsRow;
+	}
+	settingsGrid->setColumnStretch(1, 1);
+	settings->setVisible(false);
+	auto* settingsToggle = new QToolButton(_ui->previewFrame);
+	settingsToggle->setCheckable(true);
+	settingsToggle->setAutoRaise(true);
+	settingsToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	settingsToggle->setArrowType(Qt::RightArrow);
+	settingsToggle->setText(tr("Preview settings"));
+	connect(settingsToggle, &QToolButton::toggled, settings, [settings, settingsToggle](bool on) {
+		settings->setVisible(on);
+		settingsToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
+	});
+	previewGrid->addWidget(settingsToggle, 1, 0, 1, 2);
+	previewGrid->addWidget(settings, 2, 0, 1, 2);
+
+	// ---- Footer: Apply and Save stay at hand, everything else under "More actions" -------------------------------------
+	auto* footer = new QWidget(this);
+	auto* footerLayout = new QHBoxLayout(footer);
+	footerLayout->setContentsMargins(4, 2, 4, 4);
+	footerLayout->setSpacing(6);
+	for (QToolButton* button : { qobject_cast<QToolButton*>(_ui->applyButton), qobject_cast<QToolButton*>(_ui->saveButton) }) {
+		if (!button) continue;
+		if (auto* old = button->parentWidget() ? button->parentWidget()->layout() : nullptr) old->removeWidget(button);
+		button->setParent(footer);
+		button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+		button->setText(button == _ui->applyButton ? tr("Apply") : tr("Save"));
+		button->setMinimumHeight(30);
+		footerLayout->addWidget(button);
+	}
+	auto* more = new QToolButton(footer);
+	more->setText(tr("More actions") + QStringLiteral(" \u22EF"));
+	more->setPopupMode(QToolButton::InstantPopup);
+	more->setMinimumHeight(30);
+	auto* moreMenu = new QMenu(more);
+	struct MoreEntry { QToolButton* button; QString label; };
+	QList<MoreEntry> entries {
+		{ _ui->eyeDropper, tr("Eyedropper") }, { _ui->newButton, tr("New material") },
+		{ _ui->saveButtonAs, tr("Save as") }, { _ui->refreshTreeButton, tr("Reset from library") },
+		{ nullptr, QString() },
+		{ _ui->toolButtonClearAllMaps, tr("Clear maps") }, { _ui->toolButtonClearTextureCache, tr("Clear texture cache") },
+		{ nullptr, QString() },
+		{ _ui->deleteButton, tr("Delete material") } };
+	QList<QPair<QAction*, QToolButton*>> synced;
+	for (const MoreEntry& entry : entries) {
+		if (!entry.button) { moreMenu->addSeparator(); continue; }
+		QAction* action = moreMenu->addAction(entry.button->icon(), entry.label);
+		action->setCheckable(entry.button->isCheckable());
+		connect(action, &QAction::triggered, entry.button, &QToolButton::click);
+		connect(entry.button, &QToolButton::toggled, action, &QAction::setChecked);
+		synced.append({ action, entry.button });
+	}
+	// The original buttons keep their state logic; the menu mirrors it each time it opens.
+	connect(moreMenu, &QMenu::aboutToShow, moreMenu, [synced]() {
+		for (const auto& pair : synced) {
+			pair.first->setEnabled(pair.second->isEnabled());
+			pair.first->setChecked(pair.second->isChecked());
+		}
+	});
+	more->setMenu(moreMenu);
+	footerLayout->addStretch();
+	footerLayout->addWidget(more);
+	_ui->buttonFrame->setVisible(false);
+	mainLayout->addWidget(footer);
+
+	// ---- Properties: group the flat label/field rows into named disclosures, with a search box ---------------------
+	struct Group { QString title; QStringList markers; bool open; };
+	const QList<Group> groups {
+		{ tr("Basic appearance"), { "lblAlbedo", "lblMetalness", "lblRoughness", "lblOpacity" }, true },
+		{ tr("Surface options"), { "lblAlphathreshold", "lblShadingmodel", "lblBlendmode", "lblTwosided", "lblWireframe", "lblUnlit" }, false },
+		{ tr("Emission and occlusion"), { "lblEmissive", "lblAmbientOcclusion", "lblOcclusionStrength" }, false },
+		{ tr("Coat and sheen"), { "lblClearcoat", "lblSheen" }, false },
+		{ tr("Specular and anisotropy"), { "lblSpecular", "lblAnisotropy" }, false },
+		{ tr("Thin film"), { "lblIridescence" }, false },
+		{ tr("Transmission and refraction"), { "lblIor", "lblTransmission", "lblThickness", "lblAttenuation", "lblDispersion", "lblDiffuseTransmission", "lblDiffusetransmission" }, false } };
+	struct RowRecord { QList<QWidget*> widgets; QString text; int group = 0; };
+	QList<RowRecord> rows;
+	{
+		QMap<int, RowRecord> byRow;
+		for (int i = propertyGrid->count() - 1; i >= 0; --i) {
+			int row = 0, column = 0, rowSpan = 1, columnSpan = 1;
+			propertyGrid->getItemPosition(i, &row, &column, &rowSpan, &columnSpan);
+			QLayoutItem* item = propertyGrid->takeAt(i);
+			if (QWidget* widget = item ? item->widget() : nullptr) {
+				RowRecord& record = byRow[row];
+				record.widgets.prepend(widget);
+				if (auto* label = qobject_cast<QLabel*>(widget)) {
+					if (record.text.isEmpty()) record.text = label->text();
+					for (int g = 0; g < groups.size(); ++g)
+						for (const QString& marker : groups[g].markers)
+							if (widget->objectName().startsWith(marker)) record.group = g;
+				}
+			}
+			delete item;
+		}
+		for (auto it = byRow.constBegin(); it != byRow.constEnd(); ++it) rows.append(it.value());
+	}
+	QList<MaterialSection*> sectionWidgets;
+	QList<int> sectionRows(groups.size(), 0);
+	for (const Group& group : groups) {
+		auto* section = new MaterialSection(group.title, group.open, _ui->scrollContents);
+		sectionWidgets.append(section);
+	}
+	for (RowRecord& record : rows) {
+		MaterialSection* section = sectionWidgets[record.group];
+		const int row = sectionRows[record.group]++;
+		// Label first, field second, whichever order the original grid used.
+		QList<QWidget*> ordered = record.widgets;
+		std::stable_sort(ordered.begin(), ordered.end(), [](QWidget* a, QWidget* b) {
+			return qobject_cast<QLabel*>(a) && !qobject_cast<QLabel*>(b);
+		});
+		for (int c = 0; c < ordered.size(); ++c) {
+			ordered[c]->setParent(section->grid()->parentWidget());
+			section->grid()->addWidget(ordered[c], row, c);
+			if (auto* spin = qobject_cast<QDoubleSpinBox*>(ordered[c])) spin->setMaximumWidth(150);
+		}
+		section->grid()->setColumnStretch(1, 1);
+	}
+	auto* search = new QLineEdit(_ui->scrollContents);
+	search->setPlaceholderText(tr("Search material properties"));
+	search->setClearButtonEnabled(true);
+	propertyGrid->addWidget(search, 0, 0);
+	for (int i = 0; i < sectionWidgets.size(); ++i) propertyGrid->addWidget(sectionWidgets[i], i + 1, 0);
+	propertyGrid->setRowStretch(sectionWidgets.size() + 1, 1);
+	propertyGrid->setColumnStretch(0, 1);
+	connect(search, &QLineEdit::textChanged, this, [rows, sectionWidgets](const QString& text) {
+		const bool filtering = !text.trimmed().isEmpty();
+		QVector<bool> any(sectionWidgets.size(), false);
+		for (const RowRecord& record : rows) {
+			const bool match = !filtering || record.text.contains(text.trimmed(), Qt::CaseInsensitive);
+			for (QWidget* widget : record.widgets) widget->setVisible(match);
+			if (match) any[record.group] = true;
+		}
+		for (int i = 0; i < sectionWidgets.size(); ++i) sectionWidgets[i]->setFilter(filtering, any[i]);
+	});
+
+	// ---- Section switching: the tab bar is replaced by the navigation row above ---------------------------------
+	_ui->propertiesTabWidget->tabBar()->hide();
+	const auto showSection = [this, navButtons](int index) {
+		_ui->libraryFrame->setVisible(index == 0);
+		_ui->propertiesTabWidget->setVisible(index != 0);
+		if (index > 0) _ui->propertiesTabWidget->setCurrentIndex(index - 1);
+	};
+	for (int i = 0; i < navButtons.size(); ++i)
+		connect(navButtons[i], &QToolButton::toggled, this, [showSection, i](bool on) { if (on) showSection(i); });
+	navButtons[0]->setChecked(true);
+	showSection(0);
 }
 
 MaterialPropertiesPanel::~MaterialPropertiesPanel()
