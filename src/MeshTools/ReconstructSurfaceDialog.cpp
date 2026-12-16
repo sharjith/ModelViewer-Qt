@@ -1,4 +1,5 @@
 #include "ReconstructSurfaceDialog.h"
+#include "OperationBusyScope.h"
 #include "DialogLayoutHelpers.h"
 #include "ui_ReconstructSurfaceDialog.h"
 
@@ -197,6 +198,7 @@ void ReconstructSurfaceDialog::onGenerateClicked()
 		? tr("Reconstructing %1 points - this may take a while...").arg(totalPoints)
 		: tr("Generating..."));
 	ui->generateButton->setEnabled(false);
+	OperationBusyScope operationBusy(this);
 	MainWindow::showIndeterminateProgressBar();
 	MainWindow::setCancelButtonEnabled(false); // no cancellation mid-call is possible
 	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);

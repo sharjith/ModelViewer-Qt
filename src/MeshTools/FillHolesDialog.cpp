@@ -1,4 +1,5 @@
 #include "FillHolesDialog.h"
+#include "OperationBusyScope.h"
 #include "DialogLayoutHelpers.h"
 #include "ui_FillHolesDialog.h"
 
@@ -248,6 +249,7 @@ void FillHolesDialog::onGenerateClicked()
 
 	ui->statusLabel->setText(tr("Filling holes..."));
 	ui->generateButton->setEnabled(false);
+	OperationBusyScope operationBusy(this);
 	MainWindow::showIndeterminateProgressBar();
 	MainWindow::setCancelButtonEnabled(false); // no cancellation mid-call is possible
 	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);

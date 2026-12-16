@@ -1,4 +1,5 @@
 #include "RepairMeshDialog.h"
+#include "OperationBusyScope.h"
 #include "DialogLayoutHelpers.h"
 #include "ui_RepairMeshDialog.h"
 
@@ -143,6 +144,7 @@ void RepairMeshDialog::onGenerateClicked()
 
 	ui->statusLabel->setText(tr("Repairing..."));
 	ui->generateButton->setEnabled(false);
+	OperationBusyScope operationBusy(this);
 	MainWindow::showIndeterminateProgressBar();
 	MainWindow::setCancelButtonEnabled(false); // no cancellation mid-call is possible
 	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);

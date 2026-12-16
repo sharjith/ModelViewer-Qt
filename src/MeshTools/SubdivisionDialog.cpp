@@ -1,4 +1,5 @@
 #include "SubdivisionDialog.h"
+#include "OperationBusyScope.h"
 #include "DialogLayoutHelpers.h"
 #include "ui_SubdivisionDialog.h"
 
@@ -123,6 +124,7 @@ void SubdivisionDialog::onGenerateClicked()
 
 	ui->statusLabel->setText(tr("Generating..."));
 	ui->generateButton->setEnabled(false);
+	OperationBusyScope operationBusy(this);
 	MainWindow::showIndeterminateProgressBar();
 	MainWindow::setCancelButtonEnabled(false); // no cancellation mid-call is possible
 	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);

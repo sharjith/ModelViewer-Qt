@@ -1,4 +1,5 @@
 #include "ShrinkWrapDialog.h"
+#include "OperationBusyScope.h"
 #include "DialogLayoutHelpers.h"
 #include "ui_ShrinkWrapDialog.h"
 
@@ -186,6 +187,7 @@ void ShrinkWrapDialog::onGenerateClicked()
 	// style, not a determinate one (see MainWindow::showIndeterminateProgressBar()).
 	ui->statusLabel->setText(tr("Generating..."));
 	ui->generateButton->setEnabled(false);
+	OperationBusyScope operationBusy(this);
 	MainWindow::showIndeterminateProgressBar();
 	MainWindow::setCancelButtonEnabled(false); // no cancellation mid-call is possible
 	QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
