@@ -71,6 +71,8 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QMenu>
+#include <memory>
+#include <iterator>
 #include <QPainter>
 #include <QWidgetAction>
 #include <QProxyStyle>
@@ -1517,6 +1519,7 @@ void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
 	syncDocumentTabs();
+	updateSectionRailIcon();
 	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
 	// The tools act on a document; with only the Start Page open the rail is
 	// disabled, except in Recent (Start Page, Open, recent files).
@@ -1586,6 +1589,77 @@ void MainWindow::showWorkbenchCommandPalette()
 }
 
 namespace {
+// Rail button: a click runs the default action, a press-and-hold (or right-click) opens the choices popup,
+// like the Web's press-and-hold buttons. A hold does not also fire the click.
+class HoldToolButton : public QToolButton
+{
+public:
+	using QToolButton::QToolButton;
+	std::function<void()> onHold;
+protected:
+	void mousePressEvent(QMouseEvent* event) override
+	{
+		_held = false;
+		if (event->button() == Qt::LeftButton) {
+			if (!_timer) {
+				_timer = new QTimer(this);
+				_timer->setSingleShot(true);
+				connect(_timer, &QTimer::timeout, this, [this]() {
+					_held = true;
+					setDown(false);
+					if (onHold) onHold();
+				});
+			}
+			_timer->start(450);
+		}
+		QToolButton::mousePressEvent(event);
+	}
+	void mouseReleaseEvent(QMouseEvent* event) override
+	{
+		if (_timer) _timer->stop();
+		if (_held) { _held = false; setDown(false); return; }
+		QToolButton::mouseReleaseEvent(event);
+	}
+	void nextCheckState() override {} // the highlight mirrors the tool's real state, set from outside
+	void contextMenuEvent(QContextMenuEvent* event) override
+	{
+		if (_timer) _timer->stop();
+		_held = true;
+		if (onHold) onHold();
+		event->accept();
+	}
+private:
+	QTimer* _timer = nullptr;
+	bool _held = false;
+};
+
+// The Clipping Planes presets, in the order of the classic toolbar flyout (see ViewToolbar.cpp).
+struct SectionPreset { const char* icon; const char* name; bool xy, yz, zx, box; };
+const SectionPreset kSectionPresets[] = {
+	{ "clip_none", QT_TR_NOOP("No Clipping"), false, false, false, false },
+	{ "clip_xy", QT_TR_NOOP("XY Plane"), true, false, false, false },
+	{ "clip_yz", QT_TR_NOOP("YZ Plane"), false, true, false, false },
+	{ "clip_zx", QT_TR_NOOP("XZ Plane"), false, false, true, false },
+	{ "clip_yz_zx", QT_TR_NOOP("YZ + XZ"), false, true, true, false },
+	{ "clip_xy_zx", QT_TR_NOOP("XY + XZ"), true, false, true, false },
+	{ "clip_xy_yz", QT_TR_NOOP("XY + YZ"), true, true, false, false },
+	{ "clip_xy_yz_zx", QT_TR_NOOP("XY + YZ + XZ"), true, true, true, false },
+	{ "clip_box", QT_TR_NOOP("Box"), false, false, false, true },
+};
+// Index of the preset matching a viewport's current clipping state, or 0 ("No Clipping").
+int activeSectionPreset(const ViewportWidget* viewport)
+{
+	if (!viewport) return 0;
+	for (int i = 0; i < int(std::size(kSectionPresets)); ++i) {
+		const SectionPreset& p = kSectionPresets[i];
+		if (p.xy == viewport->xyClippingEnabled() && p.yz == viewport->yzClippingEnabled()
+			&& p.zx == viewport->zxClippingEnabled() && p.box == viewport->boxClippingEnabled()) return i;
+	}
+	return 0;
+}
+}
+
+namespace {
 // Larger icons for the Workbench choice popups (the Web popup uses 28 px).
 class WorkbenchPopupStyle : public QProxyStyle
 {
@@ -1644,6 +1718,18 @@ void addWorkbenchHeading(QMenu* menu, const QString& text)
 	action->setDefaultWidget(label);
 	menu->addAction(action);
 }
+}
+
+void MainWindow::updateSectionRailIcon()
+{
+	if (!_workbenchRail) return;
+	const ViewportWidget* viewport = activeMdiChild() ? activeMdiChild()->getViewportWidget() : nullptr;
+	const QString name = QLatin1String(kSectionPresets[activeSectionPreset(viewport)].icon);
+	for (QToolButton* button : _workbenchRail->findChildren<QToolButton*>()) {
+		if (!button->property("sectionTool").toBool() || button->property("clipIcon").toString() == name) continue;
+		button->setProperty("clipIcon", name);
+		button->setIcon(QIcon(QStringLiteral(":/icons/res/") + name + QStringLiteral(".png")));
+	}
 }
 
 void MainWindow::populateWorkbenchRail(int workspace)
@@ -1705,8 +1791,8 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		line->setFrameShape(QFrame::HLine);
 		_workbenchRailLayout->addWidget(line);
 	};
-	const auto group = [this](const QString& label, const QIcon& art, std::function<void(QMenu*)> fill) {
-		auto* tool = new QToolButton(_workbenchRail);
+	const auto group = [this](const QString& label, const QIcon& art, std::function<void(QMenu*)> fill, std::function<void()> click = {}, std::function<void()> firstClick = {}) -> QToolButton* {
+		auto* tool = new HoldToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
 		tool->setFixedSize(72, 70);
 		tool->setIconSize(QSize(34, 34));
@@ -1718,8 +1804,28 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		styleWorkbenchPopup(menu, tr("%1 choices").arg(label));
 		fill(menu);
 		// Pops out to the right of the rail button (Web placement "right"), with a chevron marking the group.
-		connect(tool, &QToolButton::clicked, menu, [tool, menu]() {
-			menu->popup(tool->mapToGlobal(QPoint(tool->width() + 4, 0)));
+		const auto openChoices = [tool, menu]() { menu->popup(tool->mapToGlobal(QPoint(tool->width() + 4, 0))); };
+		static_cast<HoldToolButton*>(tool)->onHold = openChoices;
+		tool->setToolTip(tr("%1: click for the current action; hold for choices").arg(label));
+		if (!click) {
+			// Default action = the last choice made from the popup; the first click opens the popup.
+			auto last = std::make_shared<QPointer<QAction>>();
+			// The button takes the icon and tip of the last choice, as the Web's remembered-choice tools do.
+			connect(menu, &QMenu::triggered, tool, [last, tool, label](QAction* action) {
+				*last = action;
+				if (!action->icon().isNull()) tool->setIcon(action->icon());
+				tool->setToolTip(QCoreApplication::translate("MainWindow", "%1: click for the current action; hold for choices").arg(action->text().remove(QLatin1Char('&'))));
+				Q_UNUSED(label);
+			});
+			click = [last, openChoices, firstClick]() {
+				if (*last && (*last)->isEnabled()) (*last)->trigger();
+				else if (firstClick) firstClick();
+				else openChoices();
+			};
+		}
+		// Run after the press has been painted released, so a long operation cannot leave the button looking pressed.
+		connect(tool, &QToolButton::clicked, tool, [tool, click]() {
+			QTimer::singleShot(0, tool, [click]() { click(); });
 		});
 		auto* chevron = new QLabel(QString(QChar(0x203A)), tool);
 		chevron->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -1727,6 +1833,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		chevron->setAlignment(Qt::AlignCenter);
 		chevron->setGeometry(tool->width() - 20, 0, 18, 28);
 		_workbenchRailLayout->addWidget(tool);
+		return tool;
 	};
 	custom(tr("Model Tree"), icon("navigation"), [this]() {
 		if (auto* child = activeMdiChild()) child->toggleNavigationPanel();
@@ -1738,7 +1845,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addActions(ui->menuViewStandardViews->actions());
 			menu->addSeparator();
 			menu->addActions(ui->menuViewAxonometricViews->actions());
-		});
+		}, [this]() { ui->actionViewIso->trigger(); });
 		group(tr("Camera"), icon("camera_orbit"), [this](QMenu* menu) {
 			addWorkbenchHeading(menu, tr("Camera modes"));
 			menu->addActions(ui->menuViewCamera->actions());
@@ -1752,6 +1859,9 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		});
 		group(tr("Projection"), icon("Perspective"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewProjection->actions());
+		}, [this]() {
+			// Toggles between perspective and the parallel projection used last.
+			(ui->actionViewPerspective->isChecked() ? ui->actionViewOrtho : ui->actionViewPerspective)->trigger();
 		});
 		group(tr("Display"), icon("shaded"), [this](QMenu* menu) {
 			addWorkbenchHeading(menu, tr("Display style"));
@@ -1767,11 +1877,39 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		fromName("actionViewTurntable", tr("Turntable"));
 	} else if (workspace == 1) {
 		// Mirrors the Web's Inspect group: Select, Measure, Section, Exploded view, Analysis.
-		group(tr("Select"), icon("select"), [this](QMenu* menu) {
+		QToolButton* selectTool = group(tr("Select"), icon("lasso_select"), [this](QMenu* menu) {
 			menu->addActions(ui->menuSelection->actions());
-		});
+		}, {}, [this]() { ui->actionViewLasso->trigger(); });
+		// Highlighted while lasso selection is armed (the Web's "on" state for this tool).
+		selectTool->setCheckable(true);
+		selectTool->setChecked(ui->actionViewLasso->isChecked());
+		connect(ui->actionViewLasso, &QAction::toggled, selectTool, &QToolButton::setChecked);
 		fromName("actionMeasure", tr("Measure"));
-		fromName("actionViewClipping", tr("Section"));
+		// Section: the clipping panel toggle plus the presets of the classic flyout; the icon follows the active planes.
+		if (QToolButton* sectionTool = group(tr("Section"), icon("clip_none"), [this](QMenu* menu) {
+			menu->addAction(ui->actionViewClipping);
+			menu->addSeparator();
+			auto presetActions = std::make_shared<QList<QAction*>>();
+			for (int i = 0; i < int(std::size(kSectionPresets)); ++i) {
+				const SectionPreset preset = kSectionPresets[i];
+				QAction* action = menu->addAction(QIcon(QStringLiteral(":/icons/res/") + QLatin1String(preset.icon) + QStringLiteral(".png")),
+					tr(preset.name));
+				action->setCheckable(true);
+				presetActions->append(action);
+				connect(action, &QAction::triggered, this, [this, preset]() {
+					if (auto* child = activeMdiChild())
+						if (auto* viewport = child->getViewportWidget())
+							viewport->applyClippingPreset(preset.xy, preset.yz, preset.zx, preset.box);
+				});
+				if (i == 0) menu->addSeparator();
+			}
+			connect(menu, &QMenu::aboutToShow, menu, [this, presetActions]() {
+				const ViewportWidget* viewport = activeMdiChild() ? activeMdiChild()->getViewportWidget() : nullptr;
+				const int active = activeSectionPreset(viewport);
+				for (int i = 0; i < presetActions->size(); ++i) (*presetActions)[i]->setChecked(i == active);
+			});
+		}, [this]() { ui->actionViewClipping->trigger(); }))
+			sectionTool->setProperty("sectionTool", true);
 		fromName("actionViewExploded", tr("Explode"));
 		group(tr("Analysis"), icon("surface_analysis"), [this, &icon, &onViewer](QMenu* menu) {
 			const auto analysis = [this](const char* command) {
@@ -1784,7 +1922,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addSeparator();
 			menu->addAction(icon("mesh_info"), tr("Mesh Information"), this, onViewer(&ModelViewer::displaySelectedMeshInfo));
 			menu->addAction(ui->actionMassProperties);
-		});
+		}, {}, [this]() { if (auto* child = activeMdiChild()) child->executeToolCommand(QStringLiteral("analysis")); });
 	} else if (workspace == 2) {
 		custom(tr("Transform"), icon("transformations"), [this]() { showTransformationsPropertiesPage(); });
 		custom(tr("Materials"), icon("material"), [this]() { showMaterialsPropertiesPage(); });
@@ -1803,7 +1941,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addAction(icon("mesh_union"), tr("Mesh Union"), this, onViewer(&ModelViewer::unionSelectedMeshes));
 			menu->addSeparator();
 			menu->addAction(icon("group_meshes"), tr("Group"), this, onViewer(&ModelViewer::groupSelectedMeshes));
-		});
+		}, {}, onViewer(&ModelViewer::mergeSelectedMeshes));
 		fromName("actionGenerateUVs", tr("UVs"));
 		fromName("actionAnnotate", tr("Annotate"));
 	} else if (workspace == 3) {
@@ -1814,7 +1952,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addActions(ui->menuViewRenderingMode->actions());
 			menu->addSeparator();
 			menu->addAction(ui->actionTextureDebugger);
-		});
+		}, [this]() { ui->actionViewRealistic->trigger(); });
 		fromName("actionRayTracing", tr("Ray Trace"));
 		// Same items, order and labels as the Web's Simulation and Plot 3D choices.
 		group(tr("Simulation"), icon("simulation.svg"), [this](QMenu* menu) {
@@ -1823,12 +1961,12 @@ void MainWindow::populateWorkbenchRail(int workspace)
 				[this]() { showSimulationResultsControls(); });
 			menu->addSeparator();
 			menu->addAction(ui->actionSimulationCompare);
-		});
+		}, [this]() { ui->actionOpenSimulationResult->trigger(); });
 		group(tr("Plot 3D"), icon("plot3d"), [this](QMenu* menu) {
 			menu->addAction(ui->actionAdd3DPlot);
 			menu->addAction(QIcon(QStringLiteral(":/icons/res/plot3d.png")), tr("3D Plot Controls"), this,
 				[this]() { showPlot3DControls(); });
-		});
+		}, [this]() { showPlot3DControls(); });
 	} else {
 		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
 		fromName("actionOpen", tr("Open"));
@@ -1846,6 +1984,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	_workbenchRailLayout->addStretch();
 	custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
 		[this]() { showWorkbenchCommandPalette(); });
+	updateSectionRailIcon();
 	updateWorkbenchHeader();
 }
 
@@ -1859,7 +1998,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
 	controls->setAttribute(Qt::WA_StyledBackground);
 	controls->setStyleSheet(QStringLiteral(
-		"QWidget#workbenchCanvasControls { background: rgba(35, 35, 35, 145); border: 1px solid rgba(235, 235, 235, 110); border-radius: 9px; }"
+		"QWidget#workbenchCanvasControls { background: transparent; border: 1px solid rgba(255, 255, 255, 150); border-radius: 5px; }"
 		"QToolButton { background: transparent; border: 0; padding: 5px; border-radius: 5px; }"
 		"QToolButton:hover { background: rgba(230, 230, 230, 65); }"
 		"QToolButton:checked { background: rgba(90, 165, 230, 115); }"));
@@ -1965,14 +2104,12 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	selectionMore->setMenu(ui->menuSelection);
 	selectionRow->addWidget(selectionMore);
 	selectionBar->adjustSize();
-	selectionBar->move((viewport->width() - selectionBar->width()) / 2,
-		viewport->height() - controls->height() - selectionBar->height() - 18);
+	selectionBar->move((viewport->width() - selectionBar->width()) / 2, 12);
 	const auto updateSelectionBar = [this, viewer, viewport, controls, selectionBar, count]() {
 		const int selected = viewer->getSelectedUuids().size();
 		count->setText(tr("%1 selected").arg(selected));
 		selectionBar->adjustSize();
-		selectionBar->move((viewport->width() - selectionBar->width()) / 2,
-			viewport->height() - controls->height() - selectionBar->height() - 18);
+		selectionBar->move((viewport->width() - selectionBar->width()) / 2, 12);
 		selectionBar->setVisible(_workbenchEnabled && selected > 0);
 		if (selectionBar->isVisible()) selectionBar->raise();
 	};
@@ -1981,6 +2118,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	if (auto* tree = viewer->getTreeModel())
 		connect(tree, &SceneTreeWidget::selectionUpdated, selectionBar, updateSelectionBar);
 	updateSelectionBar();
+	connect(viewport, &ViewportWidget::clippingPlanesChanged, this, [this]() { updateSectionRailIcon(); });
 	viewport->installEventFilter(this);
 }
 
@@ -2165,8 +2303,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 				controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
 				if (_workbenchEnabled) controls->raise();
 				if (auto* selection = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
-					selection->move((viewport->width() - selection->width()) / 2,
-						viewport->height() - controls->height() - selection->height() - 18);
+					selection->move((viewport->width() - selection->width()) / 2, 12); // top centre, as on the Web
 					if (_workbenchEnabled && selection->isVisible()) selection->raise();
 				}
 			}

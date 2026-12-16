@@ -1154,6 +1154,9 @@ public:
 	bool zxClippingEnabled() const { return _renderCtrl.zxClippingEnabled(); }
 	void setXYClippingEnabled(const bool& enabled) { _renderCtrl.setXYClippingEnabled(enabled); }
 	bool xyClippingEnabled() const { return _renderCtrl.xyClippingEnabled(); }
+	bool boxClippingEnabled() const { return _renderCtrl.boxClippingEnabled(); }
+	// Same as picking a preset in the Clipping Planes flyout: applies the combination and opens the panel.
+	void applyClippingPreset(bool xy, bool yz, bool zx, bool box);
 
 	void setClippingXFlipped(const bool& flipped) { _renderCtrl.setClippingXFlipped(flipped); }
 	bool clippingXFlipped() const { return _renderCtrl.clippingXFlipped(); }

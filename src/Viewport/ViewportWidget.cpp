@@ -437,16 +437,7 @@ _floorPlane(nullptr),
 	 // combination through the panel's own checkboxes (so its mutual-exclusion and
 	 // render-state handlers run as if the user had ticked them) and opens the
 	 // panel; the main button click is unchanged and only shows/hides it.
-	 connect(_viewToolbar, &ViewToolbar::clippingPresetRequested, this, [this](bool xy, bool yz, bool zx, bool box) {
-		 _clippingPlanesEditor->applyPreset(xy, yz, zx, box);
-		 // "No Clipping" (all false) just switches everything off - no reason to
-		 // pop the panel open for that; any real combination opens it.
-		 if (xy || yz || zx || box)
-		 {
-			 showClippingPlaneEditor(true);
-			 _viewToolbar->setSectionViewChecked(true);
-		 }
-		 });
+	 connect(_viewToolbar, &ViewToolbar::clippingPresetRequested, this, &ViewportWidget::applyClippingPreset);
 
 	 connect(_viewToolbar, &ViewToolbar::explodedViewToggled, this, [this](bool enabled) {
 		 showExplodedViewPanel(enabled);
@@ -3890,6 +3881,19 @@ void ViewportWidget::updateClippingPlane()
 	// cheap. The toolbar may not exist yet during early initialization.
 	if (_viewToolbar)
 		_viewToolbar->setClippingState(xyClippingEnabled(), yzClippingEnabled(), zxClippingEnabled(), _renderCtrl.boxClippingEnabled());
+}
+
+void ViewportWidget::applyClippingPreset(bool xy, bool yz, bool zx, bool box)
+{
+	_clippingPlanesEditor->applyPreset(xy, yz, zx, box);
+	// "No Clipping" (all false) just switches everything off - no reason to
+	// pop the panel open for that; any real combination opens it.
+	if (xy || yz || zx || box)
+	{
+		showClippingPlaneEditor(true);
+		if (_viewToolbar)
+			_viewToolbar->setSectionViewChecked(true);
+	}
 }
 
 void ViewportWidget::updatePlaneGizmos()

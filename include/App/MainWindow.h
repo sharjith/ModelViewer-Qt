@@ -230,6 +230,7 @@ private:
 	void applyWorkbenchLayout(bool enabled);
 	void setWorkbenchInspectorExpanded(bool expanded);
 	void syncDocumentTabs();
+	void updateSectionRailIcon();
 	void updateMdiClip();
 	void placeWorkbenchInspectorCard();
 	void populateWorkbenchRail(int workspace);
