@@ -272,7 +272,9 @@ Plot3DPanel::Plot3DPanel(ModelViewer* modelViewer, QWidget* parent)
 	barColumnsRow->addWidget(new QLabel(tr("Depth:"), this)); barColumnsRow->addWidget(_columnDepth);
 	barColumnsRow->addStretch();
 	mapping->addRow(tr("Bar options:"), barColumnsRow);
-	auto* scatterOptionsRow = new QHBoxLayout();
+	auto* scatterOptionsRows = new QVBoxLayout();
+	auto* scatterOptionsTop = new QHBoxLayout();
+	auto* scatterOptionsBottom = new QHBoxLayout();
 	_stemEnabled = new QCheckBox(tr("Draw stems to Base Z:"), this);
 	_errorBarsEnabled = new QCheckBox(tr("Show error bars (±Z):"), this);
 	_scatterFillEnabled = new QCheckBox(tr("Fill to Base Z:"), this);
@@ -284,15 +286,18 @@ Plot3DPanel::Plot3DPanel(ModelViewer* modelViewer, QWidget* parent)
 	_stemBaseZ->setRange(-1.0e12, 1.0e12);
 	_stemBaseZ->setDecimals(6);
 	_stemBaseZ->setValue(0.0);
-	scatterOptionsRow->addWidget(_stemEnabled);
-	scatterOptionsRow->addWidget(_stemBaseZ);
-	scatterOptionsRow->addWidget(_errorBarsEnabled);
-	scatterOptionsRow->addWidget(_columnError);
-	scatterOptionsRow->addWidget(_scatterFillEnabled);
-	scatterOptionsRow->addWidget(_fillToLabel);
-	scatterOptionsRow->addWidget(_columnFillTo);
-	scatterOptionsRow->addStretch();
-	mapping->addRow(tr("Scatter / line options:"), scatterOptionsRow);
+	scatterOptionsTop->addWidget(_stemEnabled);
+	scatterOptionsTop->addWidget(_stemBaseZ);
+	scatterOptionsTop->addWidget(_errorBarsEnabled);
+	scatterOptionsTop->addWidget(_columnError);
+	scatterOptionsTop->addStretch();
+	scatterOptionsBottom->addWidget(_scatterFillEnabled);
+	scatterOptionsBottom->addWidget(_fillToLabel);
+	scatterOptionsBottom->addWidget(_columnFillTo);
+	scatterOptionsBottom->addStretch();
+	scatterOptionsRows->addLayout(scatterOptionsTop);
+	scatterOptionsRows->addLayout(scatterOptionsBottom);
+	mapping->addRow(tr("Scatter / line options:"), scatterOptionsRows);
 	layout->addWidget(_mappingWidget);
 
 	// CSV time series: a vector field on a complete regular (t, x, y[, z]) grid, one row per node. Its own column choices (the
