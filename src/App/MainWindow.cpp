@@ -57,6 +57,7 @@
 
 #include <QMdiArea>
 #include <QMdiSubWindow>
+#include <QScopedValueRollback>
 #include <QDockWidget>
 #include <QAbstractScrollArea>
 #include <QBrush>
@@ -70,6 +71,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QMenu>
+#include <QPainter>
 #include <QWidgetAction>
 #include <QProxyStyle>
 #include <QFrame>
@@ -222,7 +224,10 @@ MainWindow::MainWindow(QWidget* parent)
 		// Default true, kept explicit: this is the whole point of routing the dock column through a splitter pane
 		// instead of relying on QMainWindow's own (non-collapsible) dock-area resize - see the header comment.
 		_rightPanelSplitter->setChildrenCollapsible(true);
-		_rightPanelSplitter->addWidget(_mdiArea);
+		_mdiClip = new QWidget();
+		_mdiArea->setParent(_mdiClip);
+		_mdiClip->installEventFilter(this);
+		_rightPanelSplitter->addWidget(_mdiClip);
 		_rightPanelSplitter->addWidget(_rightPanelWindow);
 		// The viewport is what should absorb extra space on a window resize; the panel column keeps whatever width
 		// the user last dragged it to (restoreState() below overrides this on every run after the first).
@@ -1129,6 +1134,16 @@ void MainWindow::setupWorkbenchUi()
 	ui->menuView->addAction(_workbenchLayoutAction);
 	connect(_workbenchLayoutAction, &QAction::toggled, this, &MainWindow::applyWorkbenchLayout);
 
+	_workbenchTabsRow = new QToolBar(tr("Documents"), this);
+	_workbenchTabsRow->setObjectName(QStringLiteral("workbenchTabsRow"));
+	_workbenchTabsRow->setMovable(false);
+	_workbenchTabsRow->setFloatable(false);
+	_workbenchTabsRow->setStyleSheet(QStringLiteral(
+		"QToolBar#workbenchTabsRow { border: 0; spacing: 6px; padding: 4px 7px 0 7px; }"
+		"QToolBar#workbenchTabsRow QToolButton { padding: 5px; border-radius: 5px; }"
+		"QToolBar#workbenchTabsRow QToolButton:hover { background: palette(midlight); }"));
+	addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
+	addToolBarBreak(Qt::TopToolBarArea);
 	_workbenchHeader = new QToolBar(tr("Workbench"), this);
 	_workbenchHeader->setObjectName(QStringLiteral("workbenchHeader"));
 	_workbenchHeader->setMovable(false);
@@ -1137,7 +1152,8 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchHeader->setStyleSheet(QStringLiteral(
 		"QToolBar#workbenchHeader { border: 0; border-bottom: 1px solid palette(mid); spacing: 6px; padding: 4px 7px; }"
 		"QToolBar#workbenchHeader QToolButton { padding: 5px; border-radius: 5px; }"
-		"QToolBar#workbenchHeader QToolButton:hover { background: palette(midlight); }"));
+		"QToolBar#workbenchHeader QToolButton:hover { background: palette(midlight); }"
+		"QToolBar#workbenchHeader QToolButton#workbenchHomeButton { padding: 0; }"));
 	addToolBar(Qt::TopToolBarArea, _workbenchHeader);
 	auto* menuButton = new QToolButton(_workbenchHeader);
 	menuButton->setObjectName(QStringLiteral("workbenchMenuButton"));
@@ -1150,23 +1166,69 @@ void MainWindow::setupWorkbenchUi()
 	for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
 		ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }) applicationMenu->addMenu(menu);
 	menuButton->setMenu(applicationMenu);
-	_workbenchHeader->addWidget(menuButton);
-	auto* homeButton = new QToolButton(_workbenchHeader);
+	_workbenchTabsRow->addWidget(menuButton);
+	_documentTabs = new QTabBar(_workbenchTabsRow);
+	_documentTabs->setObjectName(QStringLiteral("workbenchDocumentTabs"));
+	_documentTabs->setDocumentMode(true);
+	_documentTabs->setExpanding(false);
+	_documentTabs->setAutoHide(false);
+	_documentTabs->setTabsClosable(true);
+	_documentTabs->setMovable(true);
+	_documentTabs->setUsesScrollButtons(true);
+	_documentTabs->setIconSize(QSize(20, 20));
+	_documentTabs->setElideMode(Qt::ElideRight);
+	_documentTabs->installEventFilter(this);
+	_documentTabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+	_workbenchTabsRow->addWidget(_documentTabs);
+	connect(_documentTabs, &QTabBar::currentChanged, this, [this](int index) {
+		if (_syncingDocumentTabs || index < 0) return;
+		if (auto* real = _mdiArea->findChild<QTabBar*>()) real->setCurrentIndex(index);
+	});
+	connect(_documentTabs, &QTabBar::tabCloseRequested, this, [this](int index) {
+		if (auto* real = _mdiArea->findChild<QTabBar*>()) emit real->tabCloseRequested(index);
+	});
+	connect(_documentTabs, &QTabBar::tabMoved, this, [this](int from, int to) {
+		if (_syncingDocumentTabs) return;
+		if (auto* real = _mdiArea->findChild<QTabBar*>()) {
+			QScopedValueRollback<bool> guard(_syncingDocumentTabs, true);
+			real->moveTab(from, to);
+		}
+	});
+	if (auto* real = _mdiArea->findChild<QTabBar*>()) {
+		connect(real, &QTabBar::currentChanged, this, [this]() { syncDocumentTabs(); });
+		connect(real, &QTabBar::tabMoved, this, [this]() { syncDocumentTabs(); });
+	}
+	// New or destroyed document windows show up as child events of the MDI viewport.
+	_mdiArea->viewport()->installEventFilter(this);
+	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
+	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
-	homeButton->setIcon(QIcon(QStringLiteral(":/icons/res/logo.png")));
-	homeButton->setIconSize(QSize(25, 25));
+	{
+		constexpr int kLogoSize = 36;
+		const qreal ratio = devicePixelRatioF();
+		QPixmap logo = QPixmap(QStringLiteral(":/icons/res/logo.png"))
+			.scaled(QSize(kLogoSize, kLogoSize) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+		logo.setDevicePixelRatio(ratio);
+		homeButton->setPixmap(logo);
+	}
+	// Same width as the tool rail's button column so the logo is centred above the rail icons (as in the Web).
+	homeButton->setFixedSize(64, 46);
+	homeButton->setAlignment(Qt::AlignCenter);
+	homeButton->setCursor(Qt::PointingHandCursor);
 	homeButton->setToolTip(tr("Start Page"));
 	homeButton->setAccessibleName(tr("Start Page"));
-	connect(homeButton, &QToolButton::clicked, ui->actionStartPage, &QAction::trigger);
+	homeButton->installEventFilter(this);
 	_workbenchHeader->addWidget(homeButton);
-	_workbenchDocumentName = new QLabel(tr("Home"), _workbenchHeader);
-	_workbenchDocumentName->setMinimumWidth(125);
-	_workbenchDocumentName->setMaximumWidth(220);
-	_workbenchDocumentName->setToolTip(tr("Active document"));
-	_workbenchHeader->addWidget(_workbenchDocumentName);
-	_workbenchHeader->addAction(ui->actionOpen);
-	_workbenchHeader->addAction(ui->actionUndo);
-	_workbenchHeader->addAction(ui->actionRedo);
+	// The active document is named by its tab in the row above; the label stays for the header update code only.
+	_workbenchDocumentName = new QLabel(tr("Home"), this);
+	_workbenchDocumentName->hide();
+	// Collapse/show chevron for the tool rail, directly above the rail like the Web's.
+	auto* railCollapse = new QToolButton(_workbenchHeader);
+	railCollapse->setObjectName(QStringLiteral("workbenchRailCollapse"));
+	railCollapse->setAutoRaise(true);
+	railCollapse->setFixedSize(40, 40);
+	railCollapse->setIconSize(QSize(24, 24));
+	_workbenchHeader->addWidget(railCollapse);
 
 	_workbenchWorkspaces = new QTabBar(_workbenchHeader);
 	_workbenchWorkspaces->setObjectName(QStringLiteral("workbenchWorkspaces"));
@@ -1175,8 +1237,9 @@ void MainWindow::setupWorkbenchUi()
 	for (const QString& name : { tr("View"), tr("Inspect"), tr("Edit"), tr("Visualize"), tr("Recent") })
 		_workbenchWorkspaces->addTab(name);
 	_workbenchWorkspaces->setStyleSheet(QStringLiteral(
-		"QTabBar#workbenchWorkspaces::tab { padding: 7px 12px; margin: 1px; border-radius: 5px; }"
-		"QTabBar#workbenchWorkspaces::tab:selected { background: palette(highlight); color: palette(highlighted-text); }"
+		"QTabBar#workbenchWorkspaces { border: 1px solid rgba(150, 150, 150, 190); border-radius: 10px; padding: 2px; background: rgba(128, 128, 128, 28); }"
+		"QTabBar#workbenchWorkspaces::tab { padding: 6px 14px; margin: 1px; border: 1px solid transparent; border-radius: 7px; }"
+		"QTabBar#workbenchWorkspaces::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"
 		"QTabBar#workbenchWorkspaces::tab:hover:!selected { background: palette(midlight); }"));
 	_workbenchHeader->addWidget(_workbenchWorkspaces);
 	connect(_workbenchWorkspaces, &QTabBar::currentChanged, this, &MainWindow::populateWorkbenchRail);
@@ -1184,6 +1247,8 @@ void MainWindow::setupWorkbenchUi()
 	auto* spacer = new QWidget(_workbenchHeader);
 	spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	_workbenchHeader->addWidget(spacer);
+	_workbenchHeader->addAction(ui->actionUndo);
+	_workbenchHeader->addAction(ui->actionRedo);
 	auto* search = _workbenchHeader->addAction(tr("Search commands"));
 	search->setObjectName(QStringLiteral("workbenchSearchAction"));
 	search->setIcon(QIcon(QStringLiteral(":/icons/res/workbench_search.svg")));
@@ -1196,26 +1261,28 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchRailToggle->setIconSize(QSize(20, 20));
 	_workbenchRailToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 	_workbenchRailToggle->setChecked(!QSettings().value(QStringLiteral("UI/workbenchRailCollapsed"), false).toBool());
-	_workbenchHeader->addWidget(_workbenchRailToggle);
-	// Collapse handle on the rail's edge (Web: chevron beside the rail); stays visible when the rail is hidden.
-	auto* railHandle = new QToolButton(_workbenchShell);
-	railHandle->setObjectName(QStringLiteral("workbenchRailHandle"));
-	railHandle->setFixedSize(16, 48);
-	railHandle->setFont(QFont(railHandle->font().family(), 18, QFont::Bold));
-	railHandle->setStyleSheet(QStringLiteral(
-		"QToolButton { background: palette(window); border: 1px solid palette(mid); border-left: 0; border-radius: 0; border-top-right-radius: 7px; border-bottom-right-radius: 7px; padding: 0; }"
-		"QToolButton:hover { background: palette(midlight); }"));
-	railHandle->raise();
-	const auto syncRailHandle = [this, railHandle](bool shown) {
-		railHandle->setText(QString(QChar(shown ? 0x2039 : 0x203A)));
-		railHandle->setToolTip(shown ? tr("Collapse tool rail") : tr("Show tool rail"));
-		railHandle->move(shown ? _workbenchRail->width() : 0, 70);
-		railHandle->raise();
+	// The header chevron drives this state; the button itself is not shown (a second control for the same thing).
+	_workbenchRailToggle->hide();
+	_workbenchHeader->addAction(ui->actionOpen);
+	// A thin drawn chevron (like the Web's), in the theme's text colour, so it centres on the row exactly.
+	const auto chevron = [this](bool pointLeft) {
+		QPixmap pixmap(96, 96);
+		pixmap.fill(Qt::transparent);
+		QPainter painter(&pixmap);
+		painter.setRenderHint(QPainter::Antialiasing);
+		QPen pen(palette().color(QPalette::WindowText), 7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+		painter.setPen(pen);
+		const int x1 = pointLeft ? 58 : 38, x2 = pointLeft ? 36 : 60;
+		painter.drawPolyline(QPolygon({ QPoint(x1, 22), QPoint(x2, 48), QPoint(x1, 74) }));
+		return QIcon(pixmap);
 	};
-	syncRailHandle(_workbenchRailToggle->isChecked());
-	connect(_workbenchRailToggle, &QToolButton::toggled, railHandle, syncRailHandle);
-	connect(railHandle, &QToolButton::clicked, _workbenchRailToggle, &QToolButton::toggle);
-	railHandle->setVisible(_workbenchEnabled);
+	const auto syncRailCollapse = [this, railCollapse, chevron](bool shown) {
+		railCollapse->setIcon(chevron(shown));
+		railCollapse->setToolTip(shown ? tr("Collapse tool rail") : tr("Show tool rail"));
+	};
+	syncRailCollapse(_workbenchRailToggle->isChecked());
+	connect(_workbenchRailToggle, &QToolButton::toggled, railCollapse, syncRailCollapse);
+	connect(railCollapse, &QToolButton::clicked, _workbenchRailToggle, &QToolButton::toggle);
 	connect(_workbenchRailToggle, &QToolButton::toggled, this, [this](bool shown) {
 		QSettings().setValue(QStringLiteral("UI/workbenchRailCollapsed"), !shown);
 		_workbenchRail->setVisible(_workbenchEnabled && shown);
@@ -1285,6 +1352,10 @@ void MainWindow::setupWorkbenchUi()
 	closeInspector->setToolTip(tr("Close Inspector"));
 	connect(closeInspector, &QAction::triggered, _workbenchInspectorToggle, &QToolButton::click);
 
+	if (ui->actionOpenSimulationResult->icon().isNull())
+		ui->actionOpenSimulationResult->setIcon(QIcon(QStringLiteral(":/icons/res/simulation.svg")));
+	if (ui->actionSimulationCompare->icon().isNull())
+		ui->actionSimulationCompare->setIcon(QIcon(QStringLiteral(":/icons/res/compare_results.svg")));
 	const int savedWorkspace = QSettings().value(QStringLiteral("UI/workbenchWorkspace"), 1).toInt();
 	_workbenchWorkspaces->setCurrentIndex(qBound(0, savedWorkspace, _workbenchWorkspaces->count() - 1));
 	populateWorkbenchRail(_workbenchWorkspaces->currentIndex());
@@ -1301,8 +1372,8 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 		_workbenchLayoutAction->setChecked(enabled);
 	}
 	if (_workbenchHeader) _workbenchHeader->setVisible(enabled);
-	if (_workbenchShell)
-		if (auto* handle = _workbenchShell->findChild<QToolButton*>(QStringLiteral("workbenchRailHandle"))) handle->setVisible(enabled);
+	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled);
+	updateMdiClip();
 	const bool railVisible = enabled && (!_workbenchRailToggle || _workbenchRailToggle->isChecked());
 	if (_workbenchRail) _workbenchRail->setVisible(railVisible);
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
@@ -1332,6 +1403,38 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 		showWorkbenchInspectorRoute(_workbenchInspectorRoutes->currentIndex());
 		updateWorkbenchHeader();
 	}
+}
+
+void MainWindow::updateMdiClip()
+{
+	if (!_mdiClip || !_mdiArea) return;
+	// In Workbench the document tabs live in the header row, so the MDI area is moved up by the height of its own
+	// tab strip; that strip is then clipped by _mdiClip and the document fills the pane.
+	int shift = 0;
+	if (_workbenchEnabled)
+		if (auto* real = _mdiArea->findChild<QTabBar*>())
+			shift = std::max(0, real->height() > 0 ? real->height() : real->sizeHint().height());
+	_mdiArea->setGeometry(0, -shift, _mdiClip->width(), _mdiClip->height() + shift);
+}
+
+void MainWindow::syncDocumentTabs()
+{
+	if (!_documentTabs || !_mdiArea || _documentTabSyncQueued) return;
+	_documentTabSyncQueued = true;
+	QTimer::singleShot(0, this, [this]() {
+		_documentTabSyncQueued = false;
+		auto* real = _mdiArea ? _mdiArea->findChild<QTabBar*>() : nullptr;
+		if (!real || !_documentTabs) return;
+		QScopedValueRollback<bool> guard(_syncingDocumentTabs, true);
+		while (_documentTabs->count() > real->count()) _documentTabs->removeTab(_documentTabs->count() - 1);
+		while (_documentTabs->count() < real->count()) _documentTabs->addTab(QString());
+		for (int i = 0; i < real->count(); ++i) {
+			_documentTabs->setTabText(i, real->tabText(i));
+			_documentTabs->setTabIcon(i, real->tabIcon(i));
+		}
+		_documentTabs->setCurrentIndex(real->currentIndex());
+		updateMdiClip();
+	});
 }
 
 void MainWindow::placeWorkbenchInspectorCard()
@@ -1413,6 +1516,7 @@ void MainWindow::updateWorkbenchDockTabs()
 void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
+	syncDocumentTabs();
 	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
 	// The tools act on a document; with only the Start Page open the rail is
 	// disabled, except in Recent (Start Page, Open, recent files).
@@ -1509,7 +1613,7 @@ void styleWorkbenchPopup(QMenu* menu, const QString& title)
 		"QMenu::item { padding: 6px 14px 6px 44px; min-height: 28px; border: 1px solid transparent; border-radius: 6px; margin: 2px 2px; }"
 		"QMenu::item:selected { background: palette(midlight); border-color: palette(highlight); }"
 		"QMenu::item:checked { background: palette(highlight); color: palette(highlighted-text); }"
-		"QMenu::item:disabled { color: palette(mid); }"
+		"QMenu::item:disabled { color: palette(placeholder-text); }"
 		"QMenu::icon { left: 8px; }"
 		"QMenu::indicator { width: 0; height: 0; }"
 		"QMenu::separator { height: 1px; background: palette(mid); margin: 5px 4px; }"));
@@ -1592,6 +1696,10 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	const auto fromName = [this, &button](const char* name, const QString& label, const QIcon& fallback = QIcon()) {
 		button(findChild<QAction*>(QLatin1String(name)), label, fallback);
 	};
+	// Runs a ModelViewer command on whichever document is active when the entry is chosen.
+	const auto onViewer = [this](void (ModelViewer::*command)()) {
+		return [this, command]() { if (auto* child = activeMdiChild()) (child->*command)(); };
+	};
 	const auto separator = [this]() {
 		auto* line = new QFrame(_workbenchRail);
 		line->setFrameShape(QFrame::HLine);
@@ -1658,30 +1766,69 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		fromName("actionViewMulti", tr("Multi-view"));
 		fromName("actionViewTurntable", tr("Turntable"));
 	} else if (workspace == 1) {
+		// Mirrors the Web's Inspect group: Select, Measure, Section, Exploded view, Analysis.
+		group(tr("Select"), icon("select"), [this](QMenu* menu) {
+			menu->addActions(ui->menuSelection->actions());
+		});
 		fromName("actionMeasure", tr("Measure"));
 		fromName("actionViewClipping", tr("Section"));
 		fromName("actionViewExploded", tr("Explode"));
-		fromName("actionSurfaceAnalysis", tr("Analysis"));
-		fromName("actionMassProperties", tr("Mass"));
-		custom(tr("Mesh Info"), icon("mesh_info"), [this]() {
-			if (auto* child = activeMdiChild()) child->executeToolCommand(QStringLiteral("mesh_info"));
+		group(tr("Analysis"), icon("surface_analysis"), [this, &icon, &onViewer](QMenu* menu) {
+			const auto analysis = [this](const char* command) {
+				return [this, command]() { if (auto* child = activeMdiChild()) child->executeToolCommand(QLatin1String(command)); };
+			};
+			menu->addAction(icon("surface_analysis"), tr("Surface Analysis"), this, analysis("analysis"));
+			menu->addAction(icon("curvature_analysis"), tr("Curvature / Zebra Stripe"), this, analysis("curvature"));
+			menu->addAction(icon("wall_thickness"), tr("Wall Thickness / Draft Angle"), this, analysis("thickness"));
+			menu->addAction(icon("deviation_analysis"), tr("Deviation"), this, analysis("deviation"));
+			menu->addSeparator();
+			menu->addAction(icon("mesh_info"), tr("Mesh Information"), this, onViewer(&ModelViewer::displaySelectedMeshInfo));
+			menu->addAction(ui->actionMassProperties);
 		});
 	} else if (workspace == 2) {
 		custom(tr("Transform"), icon("transformations"), [this]() { showTransformationsPropertiesPage(); });
 		custom(tr("Materials"), icon("material"), [this]() { showMaterialsPropertiesPage(); });
-		fromName("actionShrinkWrap", tr("Shrink Wrap"));
-		fromName("actionSubdivideSurface", tr("Subdivide"));
-		fromName("actionRepairMesh", tr("Repair"));
-		fromName("actionFillHoles", tr("Fill Holes"));
+		group(tr("Mesh tools"), icon("mesh"), [this](QMenu* menu) {
+			for (QAction* action : { ui->actionShrinkWrap, ui->actionSubdivideSurface, ui->actionReconstructSurface,
+				ui->actionRepairMesh, ui->actionFillHoles }) menu->addAction(action);
+			menu->addSeparator();
+			menu->addAction(ui->actionPurgeRedundantNodes);
+		});
+		group(tr("Merge"), icon("merge_selected"), [this, &icon, &onViewer](QMenu* menu) {
+			menu->addAction(icon("duplicate_meshes"), tr("Duplicate"), this, onViewer(&ModelViewer::duplicateSelectedItems));
+			menu->addAction(icon("split_by_connectivity"), tr("Split by Connectivity"), this, onViewer(&ModelViewer::splitSelectedMeshesByConnectivity));
+			menu->addSeparator();
+			menu->addAction(icon("merge_by_adjacency"), tr("Merge by Adjacency"), this, onViewer(&ModelViewer::mergeSelectedMeshesByAdjacency));
+			menu->addAction(icon("merge_selected"), tr("Merge Selected"), this, onViewer(&ModelViewer::mergeSelectedMeshes));
+			menu->addAction(icon("mesh_union"), tr("Mesh Union"), this, onViewer(&ModelViewer::unionSelectedMeshes));
+			menu->addSeparator();
+			menu->addAction(icon("group_meshes"), tr("Group"), this, onViewer(&ModelViewer::groupSelectedMeshes));
+		});
 		fromName("actionGenerateUVs", tr("UVs"));
+		fromName("actionAnnotate", tr("Annotate"));
 	} else if (workspace == 3) {
 		custom(tr("Lighting"), icon("environment"), [this]() { showEnvironmentDockPage(); });
-		fromName("actionViewPbr", tr("PBR"));
+		group(tr("Rendering"), icon("pbr_mode"), [this](QMenu* menu) {
+			menu->addAction(ui->actionViewRealistic);
+			addWorkbenchHeading(menu, tr("Rendering mode"));
+			menu->addActions(ui->menuViewRenderingMode->actions());
+			menu->addSeparator();
+			menu->addAction(ui->actionTextureDebugger);
+		});
 		fromName("actionRayTracing", tr("Ray Trace"));
-		fromName("actionOpenSimulationResult", tr("Simulation"), icon("simulation.svg"));
-		custom(tr("Results"), icon("simulation.svg"), [this]() { showSimulationResultsControls(); });
-		fromName("actionAdd3DPlot", tr("Plot 3D"));
-		custom(tr("Plot controls"), icon("plot3d"), [this]() { showPlot3DControls(); });
+		// Same items, order and labels as the Web's Simulation and Plot 3D choices.
+		group(tr("Simulation"), icon("simulation.svg"), [this](QMenu* menu) {
+			menu->addAction(ui->actionOpenSimulationResult);
+			menu->addAction(QIcon(QStringLiteral(":/icons/res/simulation.svg")), tr("Simulation Results Controls"), this,
+				[this]() { showSimulationResultsControls(); });
+			menu->addSeparator();
+			menu->addAction(ui->actionSimulationCompare);
+		});
+		group(tr("Plot 3D"), icon("plot3d"), [this](QMenu* menu) {
+			menu->addAction(ui->actionAdd3DPlot);
+			menu->addAction(QIcon(QStringLiteral(":/icons/res/plot3d.png")), tr("3D Plot Controls"), this,
+				[this]() { showPlot3DControls(); });
+		});
 	} else {
 		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
 		fromName("actionOpen", tr("Open"));
@@ -1990,6 +2137,16 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
 	if (_workbenchInspectorFloating && watched == _rightPanelSplitter && event->type() == QEvent::Resize)
 		placeWorkbenchInspectorCard();
+	if (watched == _mdiClip && event->type() == QEvent::Resize)
+		updateMdiClip();
+	if (event->type() == QEvent::MouseButtonRelease && watched->objectName() == QLatin1String("workbenchHomeButton")) {
+		ui->actionStartPage->trigger();
+		return true;
+	}
+	if (_mdiArea && watched == _mdiArea->viewport()
+		&& (event->type() == QEvent::ChildAdded || event->type() == QEvent::ChildRemoved)) {
+		syncDocumentTabs();
+	}
 	if (_workbenchEnabled && event->type() == QEvent::MouseMove)
 		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls")))
@@ -2017,7 +2174,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 	if (event->type() == QEvent::ToolTip)
 	{
 		auto* tabBar = qobject_cast<QTabBar*>(watched);
-		if (tabBar && _mdiArea && tabBar->parentWidget() == _mdiArea)
+		if (tabBar && _mdiArea && (tabBar->parentWidget() == _mdiArea || tabBar == _documentTabs))
 		{
 			auto* helpEvent = static_cast<QHelpEvent*>(event);
 			const int index = tabBar->tabAt(helpEvent->pos());

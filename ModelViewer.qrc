@@ -143,6 +143,7 @@
         <file>res/surface_analysis.png</file>
         <file>res/plot3d.png</file>
         <file>res/simulation.svg</file>
+        <file>res/compare_results.svg</file>
         <file>res/layout.svg</file>
         <file>res/workbench_search.svg</file>
         <file>res/curvature_analysis.png</file>

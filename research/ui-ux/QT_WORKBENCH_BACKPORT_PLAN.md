@@ -56,6 +56,8 @@ Further owner screenshots requested desktop-specific cleanup: remove the tree's 
 
 The next gate is the owner's build and visual check of the Qt working tree. Do not infer a pass from this source review. Further dependent UI revisions should follow observed results, consistent with `AGENTS.md`.
 
+Group-popup parity, 16 December 2026: the Simulation, Plot 3D and Analysis rail groups were aligned with the Web `Main.js`/`TabletWorkbench.js` item lists (Simulation: Add Result, Simulation Results Controls, Compare/Exit Compare; Plot 3D: Add 3D Plot, 3D Plot Controls; Analysis: Surface Analysis, Curvature / Zebra Stripe, Wall Thickness / Draft Angle, Deviation, Mesh Information, Mass Properties). The Web-only `compare_results.svg` was copied from the Web `app/public/icons/` into `res/` and registered in `ModelViewer.qrc`; source and copy hash to `458E1F128377D8B18967546A782043C9EDCC55E267148EA1926A6649A2AF25E`. Not yet built or observed. The Web's click-for-default and hold-for-choices behaviour is not copied: the Qt rail opens the choices on click.
+
 ## Acceptance scenarios to retain in the plan
 
 - Open two documents with different selection, undo, environment, simulation and plot state; switch while an Inspector route or tool is open, then return. Only the active document receives actions.

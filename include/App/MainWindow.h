@@ -229,6 +229,8 @@ private:
 	void setupWorkbenchUi();
 	void applyWorkbenchLayout(bool enabled);
 	void setWorkbenchInspectorExpanded(bool expanded);
+	void syncDocumentTabs();
+	void updateMdiClip();
 	void placeWorkbenchInspectorCard();
 	void populateWorkbenchRail(int workspace);
 	void showWorkbenchCommandPalette();
@@ -284,6 +286,13 @@ private:
 	int _workbenchInspectorWidth = 330;
 	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
 	bool _workbenchInspectorFloating = false;
+	// Workbench document tabs: a mirror of the MDI area's own tab bar, shown in the full-width top row. The MDI area is
+	// hosted in _mdiClip and shifted up so its own (still functional) bar is clipped out of sight.
+	QTabBar* _documentTabs = nullptr;
+	QToolBar* _workbenchTabsRow = nullptr;
+	QWidget* _mdiClip = nullptr;
+	bool _syncingDocumentTabs = false;
+	bool _documentTabSyncQueued = false;
 	QAction* _workbenchExpandAction = nullptr;
 	QShortcut* _workbenchCardEscape = nullptr;
 	QDockWidget* _propertiesDock = nullptr;
