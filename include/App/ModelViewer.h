@@ -333,6 +333,7 @@ public:
 	// updateNavigationOverlayGeometry() repositions/resizes the overlay on
 	// viewport resize (see resizeEvent()) and on reveal/hide.
 	void attachNavigationOverlay();
+	void toggleNavigationPanel();
 	void updateNavigationOverlayGeometry();
 
 	// Called from ViewportWidget::mouseMoveEvent() on every passive move (no
@@ -969,6 +970,7 @@ protected:
 	void mouseMoveEvent(QMouseEvent* event);
 
 private:
+	bool prepareOperationDialog(QWidget* keep = nullptr);
 	// Builds the scene node/mesh/legend for a loaded simulation result (main thread; see openSimulationResult()).
 	void presentSimulationResult(const QString& path, LoadedSimulationResult& result);
 	// The world points a "plot over time"/"plot over line" pick collected (1 or 2, see requestSimulationPlotOverTime()

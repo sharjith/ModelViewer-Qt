@@ -18,6 +18,11 @@ class QMdiArea;
 class QMdiSubWindow;
 class QDockWidget;
 class QSplitter;
+class QToolBar;
+class QTabBar;
+class QVBoxLayout;
+class QToolButton;
+class QResizeEvent;
 class StatusBalloon;
 
 #ifdef _WIN32
@@ -64,6 +69,7 @@ public:
 	// document-switch event (e.g. ModelViewer's own eyedropperArmedChanged
 	// forwarding - see MaterialPropertiesPanel::setEyedropperChecked()).
 	bool isActiveDocument(ModelViewer* viewer) const { return viewer && viewer == _activeDocument; }
+	bool workbenchEnabled() const { return _workbenchEnabled; }
 
 	ModelViewer* createMdiChild();
 
@@ -88,6 +94,8 @@ public:
 	void showMaterialsPropertiesPage();
 	void showTransformationsPropertiesPage();
 	void showEnvironmentDockPage();
+	void showSimulationResultsControls();
+	void showPlot3DControls();
 
 	// Rebinds the shared Properties/Environment panels to the given document
 	// (or clears/disables them if nullptr). Called from
@@ -154,6 +162,7 @@ public:
 
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override;
+	void resizeEvent(QResizeEvent* event) override;
 	MainWindow(QWidget* parent = Q_NULLPTR);
 	void showEvent(QShowEvent* event);
 	void closeEvent(QCloseEvent* event);
@@ -217,6 +226,16 @@ private:
 	// cancelled or failed, or a document is still busy. promptShown: a question was shown (the exit confirmation is then skipped).
 	bool reviewUnsavedDocuments(bool exiting, bool& promptShown);
 	void activateDocumentForClose(ModelViewer* viewer);
+	void setupWorkbenchUi();
+	void applyWorkbenchLayout(bool enabled);
+	void setWorkbenchInspectorExpanded(bool expanded);
+	void placeWorkbenchInspectorCard();
+	void populateWorkbenchRail(int workspace);
+	void showWorkbenchCommandPalette();
+	void updateWorkbenchHeader();
+	void showWorkbenchInspectorRoute(int route);
+	void updateWorkbenchDockTabs();
+	void installWorkbenchCanvasControls(ModelViewer* viewer);
 
 	// Wraps a newly constructed ModelViewer in a QMdiSubWindow and adds it
 	// to _mdiArea. Used by both createMdiChild() and on_actionNew_triggered().
@@ -250,6 +269,23 @@ private:
 	QMdiArea* _mdiArea = nullptr;
 	QMainWindow* _rightPanelWindow = nullptr;
 	QSplitter* _rightPanelSplitter = nullptr;
+	QWidget* _workbenchShell = nullptr;
+	QWidget* _workbenchRail = nullptr;
+	QVBoxLayout* _workbenchRailLayout = nullptr;
+	QToolBar* _workbenchHeader = nullptr;
+	QToolBar* _workbenchInspectorHeader = nullptr;
+	QTabBar* _workbenchWorkspaces = nullptr;
+	QTabBar* _workbenchInspectorRoutes = nullptr;
+	QLabel* _workbenchDocumentName = nullptr;
+	QToolButton* _workbenchInspectorToggle = nullptr;
+	QToolButton* _workbenchRailToggle = nullptr;
+	QAction* _workbenchLayoutAction = nullptr;
+	bool _workbenchEnabled = false;
+	int _workbenchInspectorWidth = 330;
+	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
+	bool _workbenchInspectorFloating = false;
+	QAction* _workbenchExpandAction = nullptr;
+	QShortcut* _workbenchCardEscape = nullptr;
 	QDockWidget* _propertiesDock = nullptr;
 	QDockWidget* _environmentDock = nullptr;
 	QDockWidget* _documentDock = nullptr;

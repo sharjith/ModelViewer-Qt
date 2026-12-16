@@ -268,6 +268,9 @@ void QuickHelpDialog::setupViewToolbarTab()
 			"navigation input")}
 	};
 
+	content += createSection(tr("Toolbar Tabs"),
+		tr("<p>File contains document commands, Standard contains view controls, Tools contains mesh and inspection tools, "
+		   "and Visualization contains Ray Tracing, Simulation and Plot 3D. Hold a Simulation or Plot 3D button for its controls and related actions.</p>"));
 	content += createSection(tr("Toolbar Buttons"), "") + createTable(headers, rows);
 
 	content += createSection(tr("Auto-Hide Behavior"),

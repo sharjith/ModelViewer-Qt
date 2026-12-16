@@ -1,4 +1,4 @@
-﻿
+
 #include <QApplication>
 #include <QCoreApplication>
 #include <QCursor>
@@ -9,11 +9,16 @@
 #include <QDir>
 #include <QSettings>
 #include <QSignalBlocker>
+#include <QResizeEvent>
 #include <QInputDialog>
 #include <QLineEdit>
+#include <QFontMetrics>
+#include <QFont>
+#include <QMouseEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
+#include <QListWidget>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -62,6 +67,12 @@
 #include <QTabWidget>
 #include <QSplitter>
 #include <QTabBar>
+#include <QToolBar>
+#include <QToolButton>
+#include <QMenu>
+#include <QWidgetAction>
+#include <QProxyStyle>
+#include <QFrame>
 #include <QHelpEvent>
 #include <QToolTip>
 #include <QSet>
@@ -84,6 +95,7 @@
 #include "SelectionSetsPanel.h"
 #include "SceneStatesPanel.h"
 #include "SimulationPanel.h"
+#include "SceneTreeWidget.h"
 
 #if defined _WIN32 && QT_VERSION_MAJOR == 5
 #include <QWinTaskbarProgress>
@@ -217,7 +229,29 @@ MainWindow::MainWindow(QWidget* parent)
 		_rightPanelSplitter->setStretchFactor(0, 1);
 		_rightPanelSplitter->setStretchFactor(1, 0);
 		_rightPanelSplitter->setSizes({ 1000, 320 });
-		setCentralWidget(_rightPanelSplitter);
+		_workbenchShell = new QWidget(this);
+		auto* shellLayout = new QHBoxLayout(_workbenchShell);
+		shellLayout->setContentsMargins(0, 0, 0, 0);
+		shellLayout->setSpacing(0);
+		_workbenchRail = new QWidget(_workbenchShell);
+		_workbenchRail->setObjectName(QStringLiteral("workbenchRail"));
+		_workbenchRail->setFixedWidth(78);
+		auto* railShell = new QVBoxLayout(_workbenchRail);
+		railShell->setContentsMargins(0, 0, 0, 0);
+		auto* railScroll = new QScrollArea(_workbenchRail);
+		railScroll->setFrameShape(QFrame::NoFrame);
+		railScroll->setWidgetResizable(true);
+		railScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		auto* railContent = new QWidget(railScroll);
+		_workbenchRailLayout = new QVBoxLayout(railContent);
+		_workbenchRailLayout->setContentsMargins(3, 5, 3, 5);
+		_workbenchRailLayout->setSpacing(3);
+		railScroll->setWidget(railContent);
+		railShell->addWidget(railScroll);
+		_workbenchRail->hide();
+		shellLayout->addWidget(_workbenchRail);
+		shellLayout->addWidget(_rightPanelSplitter, 1);
+		setCentralWidget(_workbenchShell);
 
 		// Single activation source, unlike Qt-ADS's multi-area document
 		// splitting - one connection covers every document-switch case.
@@ -1059,6 +1093,7 @@ MainWindow::MainWindow(QWidget* parent)
 
 	StartupSplash::report(tr("Restoring window layout..."), 55);
 	readSettings();
+	setupWorkbenchUi();
 
 	setAttribute(Qt::WA_DeleteOnClose);
 
@@ -1086,9 +1121,758 @@ QMenu* MainWindow::recentFilesMenu() const
 	return recentFileSubMenuAct ? recentFileSubMenuAct->menu() : nullptr;
 }
 
+void MainWindow::setupWorkbenchUi()
+{
+	_workbenchLayoutAction = new QAction(tr("Workbench Layout"), this);
+	_workbenchLayoutAction->setCheckable(true);
+	ui->menuView->addSeparator();
+	ui->menuView->addAction(_workbenchLayoutAction);
+	connect(_workbenchLayoutAction, &QAction::toggled, this, &MainWindow::applyWorkbenchLayout);
+
+	_workbenchHeader = new QToolBar(tr("Workbench"), this);
+	_workbenchHeader->setObjectName(QStringLiteral("workbenchHeader"));
+	_workbenchHeader->setMovable(false);
+	_workbenchHeader->setFloatable(false);
+	_workbenchHeader->setIconSize(QSize(22, 22));
+	_workbenchHeader->setStyleSheet(QStringLiteral(
+		"QToolBar#workbenchHeader { border: 0; border-bottom: 1px solid palette(mid); spacing: 6px; padding: 4px 7px; }"
+		"QToolBar#workbenchHeader QToolButton { padding: 5px; border-radius: 5px; }"
+		"QToolBar#workbenchHeader QToolButton:hover { background: palette(midlight); }"));
+	addToolBar(Qt::TopToolBarArea, _workbenchHeader);
+	auto* menuButton = new QToolButton(_workbenchHeader);
+	menuButton->setObjectName(QStringLiteral("workbenchMenuButton"));
+	menuButton->setText(QString(QChar(0x2630)));
+	menuButton->setFont(QFont(menuButton->font().family(), 19));
+	menuButton->setAccessibleName(tr("Application menu"));
+	menuButton->setToolTip(tr("Application menu"));
+	menuButton->setPopupMode(QToolButton::InstantPopup);
+	auto* applicationMenu = new QMenu(menuButton);
+	for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
+		ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }) applicationMenu->addMenu(menu);
+	menuButton->setMenu(applicationMenu);
+	_workbenchHeader->addWidget(menuButton);
+	auto* homeButton = new QToolButton(_workbenchHeader);
+	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
+	homeButton->setIcon(QIcon(QStringLiteral(":/icons/res/logo.png")));
+	homeButton->setIconSize(QSize(25, 25));
+	homeButton->setToolTip(tr("Start Page"));
+	homeButton->setAccessibleName(tr("Start Page"));
+	connect(homeButton, &QToolButton::clicked, ui->actionStartPage, &QAction::trigger);
+	_workbenchHeader->addWidget(homeButton);
+	_workbenchDocumentName = new QLabel(tr("Home"), _workbenchHeader);
+	_workbenchDocumentName->setMinimumWidth(125);
+	_workbenchDocumentName->setMaximumWidth(220);
+	_workbenchDocumentName->setToolTip(tr("Active document"));
+	_workbenchHeader->addWidget(_workbenchDocumentName);
+	_workbenchHeader->addAction(ui->actionOpen);
+	_workbenchHeader->addAction(ui->actionUndo);
+	_workbenchHeader->addAction(ui->actionRedo);
+
+	_workbenchWorkspaces = new QTabBar(_workbenchHeader);
+	_workbenchWorkspaces->setObjectName(QStringLiteral("workbenchWorkspaces"));
+	_workbenchWorkspaces->setExpanding(false);
+	_workbenchWorkspaces->setDrawBase(false);
+	for (const QString& name : { tr("View"), tr("Inspect"), tr("Edit"), tr("Visualize"), tr("Recent") })
+		_workbenchWorkspaces->addTab(name);
+	_workbenchWorkspaces->setStyleSheet(QStringLiteral(
+		"QTabBar#workbenchWorkspaces::tab { padding: 7px 12px; margin: 1px; border-radius: 5px; }"
+		"QTabBar#workbenchWorkspaces::tab:selected { background: palette(highlight); color: palette(highlighted-text); }"
+		"QTabBar#workbenchWorkspaces::tab:hover:!selected { background: palette(midlight); }"));
+	_workbenchHeader->addWidget(_workbenchWorkspaces);
+	connect(_workbenchWorkspaces, &QTabBar::currentChanged, this, &MainWindow::populateWorkbenchRail);
+
+	auto* spacer = new QWidget(_workbenchHeader);
+	spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+	_workbenchHeader->addWidget(spacer);
+	auto* search = _workbenchHeader->addAction(tr("Search commands"));
+	search->setObjectName(QStringLiteral("workbenchSearchAction"));
+	search->setIcon(QIcon(QStringLiteral(":/icons/res/workbench_search.svg")));
+	search->setToolTip(tr("Search commands"));
+	connect(search, &QAction::triggered, this, &MainWindow::showWorkbenchCommandPalette);
+	_workbenchRailToggle = new QToolButton(_workbenchHeader);
+	_workbenchRailToggle->setCheckable(true);
+	_workbenchRailToggle->setText(tr("Sidebar"));
+	_workbenchRailToggle->setIcon(QIcon(QStringLiteral(":/icons/res/layout.svg")));
+	_workbenchRailToggle->setIconSize(QSize(20, 20));
+	_workbenchRailToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	_workbenchRailToggle->setChecked(!QSettings().value(QStringLiteral("UI/workbenchRailCollapsed"), false).toBool());
+	_workbenchHeader->addWidget(_workbenchRailToggle);
+	// Collapse handle on the rail's edge (Web: chevron beside the rail); stays visible when the rail is hidden.
+	auto* railHandle = new QToolButton(_workbenchShell);
+	railHandle->setObjectName(QStringLiteral("workbenchRailHandle"));
+	railHandle->setFixedSize(16, 48);
+	railHandle->setFont(QFont(railHandle->font().family(), 18, QFont::Bold));
+	railHandle->setStyleSheet(QStringLiteral(
+		"QToolButton { background: palette(window); border: 1px solid palette(mid); border-left: 0; border-radius: 0; border-top-right-radius: 7px; border-bottom-right-radius: 7px; padding: 0; }"
+		"QToolButton:hover { background: palette(midlight); }"));
+	railHandle->raise();
+	const auto syncRailHandle = [this, railHandle](bool shown) {
+		railHandle->setText(QString(QChar(shown ? 0x2039 : 0x203A)));
+		railHandle->setToolTip(shown ? tr("Collapse tool rail") : tr("Show tool rail"));
+		railHandle->move(shown ? _workbenchRail->width() : 0, 70);
+		railHandle->raise();
+	};
+	syncRailHandle(_workbenchRailToggle->isChecked());
+	connect(_workbenchRailToggle, &QToolButton::toggled, railHandle, syncRailHandle);
+	connect(railHandle, &QToolButton::clicked, _workbenchRailToggle, &QToolButton::toggle);
+	railHandle->setVisible(_workbenchEnabled);
+	connect(_workbenchRailToggle, &QToolButton::toggled, this, [this](bool shown) {
+		QSettings().setValue(QStringLiteral("UI/workbenchRailCollapsed"), !shown);
+		_workbenchRail->setVisible(_workbenchEnabled && shown);
+	});
+	_workbenchInspectorToggle = new QToolButton(_workbenchHeader);
+	_workbenchInspectorToggle->setCheckable(true);
+	_workbenchInspectorToggle->setIcon(QIcon(":/icons/res/properties.png"));
+	_workbenchInspectorToggle->setText(tr("Inspector"));
+	_workbenchInspectorToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	_workbenchHeader->addWidget(_workbenchInspectorToggle);
+	connect(_workbenchInspectorToggle, &QToolButton::clicked, this, [this](bool checked) {
+		if (!_rightPanelSplitter) return;
+		if (_workbenchInspectorFloating && _workbenchExpandAction) _workbenchExpandAction->setChecked(false);
+		const QList<int> sizes = _rightPanelSplitter->sizes();
+		if (checked) _rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - _workbenchInspectorWidth), _workbenchInspectorWidth });
+		else {
+			if (sizes.size() > 1 && sizes[1] > 0) _workbenchInspectorWidth = sizes[1];
+			_rightPanelSplitter->setSizes({ 1, 0 });
+		}
+	});
+	_workbenchRail->setStyleSheet(QStringLiteral(
+		"QWidget#workbenchRail { background: palette(window); border-right: 1px solid palette(mid); }"
+		"QToolButton#workbenchTool { border: 0; border-radius: 6px; padding: 2px; font-size: 11px; font-weight: 500; }"
+		"QToolButton#workbenchTool:hover { background: palette(midlight); }"
+		"QToolButton#workbenchTool::menu-indicator { image: none; }"
+		"QToolButton#workbenchTool:checked { background: palette(highlight); color: palette(highlighted-text); }"));
+
+	_workbenchInspectorHeader = new QToolBar(tr("Inspector"), _rightPanelWindow);
+	_workbenchInspectorHeader->setObjectName(QStringLiteral("workbenchInspectorHeader"));
+	_workbenchInspectorHeader->setMovable(false);
+	_workbenchInspectorHeader->setFloatable(false);
+	_workbenchInspectorHeader->setStyleSheet(QStringLiteral("QToolBar#workbenchInspectorHeader { border: 0; border-bottom: 1px solid palette(mid); padding: 3px; }"));
+	_rightPanelWindow->addToolBar(Qt::TopToolBarArea, _workbenchInspectorHeader);
+	_workbenchInspectorRoutes = new QTabBar(_workbenchInspectorHeader);
+	_workbenchInspectorRoutes->setExpanding(false);
+	_workbenchInspectorRoutes->setDrawBase(false);
+	for (const QString& name : { tr("Document"), tr("Materials"), tr("Transform"), tr("Environment") })
+		_workbenchInspectorRoutes->addTab(name);
+	_workbenchInspectorRoutes->setStyleSheet(QStringLiteral(
+		"QTabBar::tab { padding: 7px 8px; border-radius: 5px; }"
+		"QTabBar::tab:selected { background: palette(highlight); color: palette(highlighted-text); }"));
+	_workbenchInspectorHeader->addWidget(_workbenchInspectorRoutes);
+	connect(_workbenchInspectorRoutes, &QTabBar::currentChanged, this, &MainWindow::showWorkbenchInspectorRoute);
+	// Pushes Expand/Close to the panel's right edge at any width (inline and expanded card).
+	auto* inspectorSpacer = new QWidget(_workbenchInspectorHeader);
+	inspectorSpacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+	_workbenchInspectorHeader->addWidget(inspectorSpacer);
+	auto* expand = _workbenchInspectorHeader->addAction(tr("Expand"));
+	expand->setObjectName(QStringLiteral("workbenchExpandAction"));
+	expand->setIcon(style()->standardIcon(QStyle::SP_TitleBarMaxButton));
+	expand->setToolTip(tr("Expand Inspector"));
+	expand->setCheckable(true);
+	_workbenchExpandAction = expand;
+	connect(expand, &QAction::toggled, this, [this, expand](bool expanded) {
+		expand->setIcon(style()->standardIcon(expanded ? QStyle::SP_TitleBarNormalButton : QStyle::SP_TitleBarMaxButton));
+		expand->setToolTip(expanded ? tr("Restore Inspector") : tr("Expand Inspector"));
+		setWorkbenchInspectorExpanded(expanded);
+		if (expanded) _workbenchInspectorToggle->setChecked(true);
+	});
+	_workbenchCardEscape = new QShortcut(QKeySequence(Qt::Key_Escape), _rightPanelWindow);
+	_workbenchCardEscape->setContext(Qt::WidgetWithChildrenShortcut);
+	_workbenchCardEscape->setEnabled(false);
+	connect(_workbenchCardEscape, &QShortcut::activated, expand, [expand]() { expand->setChecked(false); });
+	auto* closeInspector = _workbenchInspectorHeader->addAction(tr("Close"));
+	closeInspector->setObjectName(QStringLiteral("workbenchCloseAction"));
+	closeInspector->setIcon(style()->standardIcon(QStyle::SP_TitleBarCloseButton));
+	closeInspector->setToolTip(tr("Close Inspector"));
+	connect(closeInspector, &QAction::triggered, _workbenchInspectorToggle, &QToolButton::click);
+
+	const int savedWorkspace = QSettings().value(QStringLiteral("UI/workbenchWorkspace"), 1).toInt();
+	_workbenchWorkspaces->setCurrentIndex(qBound(0, savedWorkspace, _workbenchWorkspaces->count() - 1));
+	populateWorkbenchRail(_workbenchWorkspaces->currentIndex());
+	applyWorkbenchLayout(QSettings().value(QStringLiteral("UI/workbenchLayout"), true).toBool());
+}
+
+void MainWindow::applyWorkbenchLayout(bool enabled)
+{
+	if (!enabled && _workbenchInspectorFloating && _workbenchExpandAction) _workbenchExpandAction->setChecked(false);
+	_workbenchEnabled = enabled;
+	QSettings().setValue(QStringLiteral("UI/workbenchLayout"), enabled);
+	if (_workbenchLayoutAction) {
+		const QSignalBlocker blocker(_workbenchLayoutAction);
+		_workbenchLayoutAction->setChecked(enabled);
+	}
+	if (_workbenchHeader) _workbenchHeader->setVisible(enabled);
+	if (_workbenchShell)
+		if (auto* handle = _workbenchShell->findChild<QToolButton*>(QStringLiteral("workbenchRailHandle"))) handle->setVisible(enabled);
+	const bool railVisible = enabled && (!_workbenchRailToggle || _workbenchRailToggle->isChecked());
+	if (_workbenchRail) _workbenchRail->setVisible(railVisible);
+	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
+	ui->menuBar->setVisible(!enabled);
+	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
+	updateWorkbenchDockTabs();
+	for (ModelViewer* viewer : _viewers)
+		if (viewer && viewer->getViewportWidget()) {
+			auto* viewport = viewer->getViewportWidget();
+			if (auto* summary = viewer->findChild<QWidget*>(QStringLiteral("workbenchTreeSummary")))
+				summary->setVisible(enabled);
+			if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->setVisible(!enabled);
+			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
+				controls->setVisible(enabled);
+				if (enabled) controls->raise();
+				if (auto* timer = controls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
+					timer->stop();
+					if (enabled && !QSettings().value(QStringLiteral("UI/workbenchCanvasPinned"), false).toBool()) timer->start();
+				}
+			}
+			if (auto* actions = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
+				actions->setVisible(enabled && viewer->hasSelection());
+				if (enabled && actions->isVisible()) actions->raise();
+			}
+		}
+	if (enabled) {
+		showWorkbenchInspectorRoute(_workbenchInspectorRoutes->currentIndex());
+		updateWorkbenchHeader();
+	}
+}
+
+void MainWindow::placeWorkbenchInspectorCard()
+{
+	if (!_workbenchInspectorFloating || !_workbenchShell || !_rightPanelWindow) return;
+	// Cover the canvas area (everything right of the rail) with a margin, like the Web card.
+	const QRect area(_workbenchRail && _workbenchRail->isVisible() ? _workbenchRail->width() : 0, 0,
+		_workbenchShell->width() - (_workbenchRail && _workbenchRail->isVisible() ? _workbenchRail->width() : 0),
+		_workbenchShell->height());
+	_rightPanelWindow->setGeometry(area.adjusted(24, 14, -24, -14));
+	_rightPanelWindow->raise();
+}
+
+void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
+{
+	if (!_rightPanelWindow || !_rightPanelSplitter || !_workbenchShell || expanded == _workbenchInspectorFloating) return;
+	if (expanded) {
+		const QList<int> sizes = _rightPanelSplitter->sizes();
+		if (sizes.size() > 1 && sizes[1] > 0) _workbenchInspectorWidth = sizes[1];
+		_workbenchInspectorFloating = true;
+		_rightPanelWindow->setParent(_workbenchShell);
+		_rightPanelWindow->setObjectName(QStringLiteral("rightPanelWindow"));
+		_rightPanelWindow->setAttribute(Qt::WA_StyledBackground);
+		_rightPanelWindow->setStyleSheet(QStringLiteral(
+			"QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); border-radius: 10px; }"));
+		_rightPanelSplitter->installEventFilter(this);
+		placeWorkbenchInspectorCard();
+		_rightPanelWindow->show();
+		_rightPanelWindow->raise();
+		if (_workbenchCardEscape) _workbenchCardEscape->setEnabled(true);
+	} else {
+		_workbenchInspectorFloating = false;
+		if (_workbenchCardEscape) _workbenchCardEscape->setEnabled(false);
+		_rightPanelSplitter->removeEventFilter(this);
+		_rightPanelWindow->setStyleSheet(QString());
+		_rightPanelSplitter->addWidget(_rightPanelWindow);
+		_rightPanelSplitter->setStretchFactor(0, 1);
+		_rightPanelSplitter->setStretchFactor(1, 0);
+		_rightPanelWindow->show();
+		const int total = std::max(1, _rightPanelSplitter->width());
+		_rightPanelSplitter->setSizes({ std::max(1, total - _workbenchInspectorWidth), _workbenchInspectorWidth });
+	}
+}
+
+void MainWindow::showWorkbenchInspectorRoute(int route)
+{
+	if (!_workbenchEnabled || !_documentDock || !_propertiesDock || !_environmentDock) return;
+	if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
+		_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - _workbenchInspectorWidth), _workbenchInspectorWidth });
+	if (_workbenchInspectorToggle) _workbenchInspectorToggle->setChecked(true);
+	if (route == 0) { _documentDock->show(); _documentDock->raise(); }
+	else if (route == 1 || route == 2) {
+		_propertiesDock->show(); _propertiesDock->raise();
+		_propertiesTabWidget->setCurrentIndex(route - 1);
+	} else { _environmentDock->show(); _environmentDock->raise(); }
+	updateWorkbenchDockTabs();
+}
+
+void MainWindow::updateWorkbenchDockTabs()
+{
+	if (!_rightPanelWindow || !_documentDock || !_propertiesDock || !_environmentDock) return;
+	// Qt may place the tabified-dock strip under an internal child widget,
+	// so a direct-child lookup misses it. Match the three dock titles and
+	// leave the Document content's Variants/Animations/Cameras tabs intact.
+	const QStringList dockTitles {
+		_documentDock->windowTitle(), _propertiesDock->windowTitle(), _environmentDock->windowTitle()
+	};
+	for (QTabBar* tabs : _rightPanelWindow->findChildren<QTabBar*>()) {
+		if (tabs->count() != dockTitles.size()) continue;
+		bool isDockStrip = true;
+		for (int i = 0; i < tabs->count(); ++i)
+			if (!dockTitles.contains(tabs->tabText(i))) { isDockStrip = false; break; }
+		if (!isDockStrip) continue;
+		tabs->setMaximumHeight(_workbenchEnabled ? 0 : QWIDGETSIZE_MAX);
+		tabs->setVisible(!_workbenchEnabled);
+	}
+}
+
+void MainWindow::updateWorkbenchHeader()
+{
+	if (!_workbenchDocumentName) return;
+	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
+	// The tools act on a document; with only the Start Page open the rail is
+	// disabled, except in Recent (Start Page, Open, recent files).
+	if (_workbenchRail && _workbenchWorkspaces)
+		_workbenchRail->setEnabled(_activeDocument || _workbenchWorkspaces->currentIndex() == 4);
+	_workbenchDocumentName->setText(_workbenchDocumentName->fontMetrics().elidedText(name, Qt::ElideMiddle, 200));
+	_workbenchDocumentName->setToolTip(name);
+}
+
+void MainWindow::showWorkbenchCommandPalette()
+{
+	QDialog dialog(this);
+	dialog.setWindowTitle(tr("All Tools"));
+	dialog.resize(560, 520);
+	auto* layout = new QVBoxLayout(&dialog);
+	auto* search = new QLineEdit(&dialog);
+	search->setPlaceholderText(tr("Search all commands"));
+	search->setClearButtonEnabled(true);
+	layout->addWidget(search);
+	auto* results = new QListWidget(&dialog);
+	results->setIconSize(QSize(23, 23));
+	layout->addWidget(results, 1);
+	auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+	layout->addWidget(buttons);
+	connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	QList<QAction*> commands;
+	QSet<QAction*> seen;
+	QSet<QMenu*> visited;
+	std::function<void(QMenu*, QString)> collect = [&](QMenu* menu, QString group) {
+		if (!menu || visited.contains(menu)) return;
+		visited.insert(menu);
+		for (QAction* action : menu->actions()) {
+			if (action->isSeparator()) continue;
+			const QString label = QString(action->text()).remove(QLatin1Char('&')).trimmed();
+			if (action->menu()) { collect(action->menu(), group + label + QStringLiteral(" / ")); continue; }
+			if (label.isEmpty() || seen.contains(action)) continue;
+			seen.insert(action);
+			commands.append(action);
+			auto* item = new QListWidgetItem(action->icon(), group + label, results);
+			item->setData(Qt::UserRole, commands.size() - 1);
+			if (!action->isEnabled()) item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
+		}
+	};
+	for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
+		ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp })
+		collect(menu, QString(menu->title()).remove(QLatin1Char('&')) + QStringLiteral(" / "));
+	const auto filter = [results](const QString& query) {
+		QListWidgetItem* first = nullptr;
+		for (int i = 0; i < results->count(); ++i) {
+			auto* item = results->item(i);
+			const bool match = item->text().contains(query, Qt::CaseInsensitive);
+			item->setHidden(!match);
+			if (match && !first && (item->flags() & Qt::ItemIsEnabled)) first = item;
+		}
+		results->setCurrentItem(first);
+	};
+	connect(search, &QLineEdit::textChanged, &dialog, filter);
+	connect(search, &QLineEdit::returnPressed, &dialog, [&dialog, results]() {
+		if (results->currentItem()) dialog.accept();
+	});
+	connect(results, &QListWidget::itemActivated, &dialog, [&dialog](QListWidgetItem*) { dialog.accept(); });
+	filter(QString());
+	search->setFocus();
+	if (dialog.exec() != QDialog::Accepted || !results->currentItem()) return;
+	const int index = results->currentItem()->data(Qt::UserRole).toInt();
+	if (index >= 0 && index < commands.size() && commands[index]->isEnabled()) commands[index]->trigger();
+}
+
+namespace {
+// Larger icons for the Workbench choice popups (the Web popup uses 28 px).
+class WorkbenchPopupStyle : public QProxyStyle
+{
+public:
+	using QProxyStyle::QProxyStyle;
+	int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override
+	{
+		if (metric == PM_SmallIconSize) return 28;
+		return QProxyStyle::pixelMetric(metric, option, widget);
+	}
+};
+
+// Styles a rail group popup like the Web "choices" card: rounded panel,
+// title row with a close button, roomy rows, checked rows highlighted.
+void styleWorkbenchPopup(QMenu* menu, const QString& title)
+{
+	menu->setWindowFlags(menu->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+	menu->setAttribute(Qt::WA_TranslucentBackground);
+	auto* popupStyle = new WorkbenchPopupStyle(menu->style()->name());
+	popupStyle->setParent(menu);
+	menu->setStyle(popupStyle);
+	menu->setMinimumWidth(300);
+	menu->setStyleSheet(QStringLiteral(
+		"QMenu { background: palette(window); border: 1px solid palette(mid); border-radius: 10px; padding: 6px; }"
+		"QMenu::item { padding: 6px 14px 6px 44px; min-height: 28px; border: 1px solid transparent; border-radius: 6px; margin: 2px 2px; }"
+		"QMenu::item:selected { background: palette(midlight); border-color: palette(highlight); }"
+		"QMenu::item:checked { background: palette(highlight); color: palette(highlighted-text); }"
+		"QMenu::item:disabled { color: palette(mid); }"
+		"QMenu::icon { left: 8px; }"
+		"QMenu::indicator { width: 0; height: 0; }"
+		"QMenu::separator { height: 1px; background: palette(mid); margin: 5px 4px; }"));
+	auto* row = new QWidget(menu);
+	auto* layout = new QHBoxLayout(row);
+	layout->setContentsMargins(10, 4, 4, 6);
+	auto* label = new QLabel(title, row);
+	label->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 13px; background: transparent;"));
+	auto* close = new QToolButton(row);
+	close->setText(QString(QChar(0x2715)));
+	close->setAutoRaise(true);
+	close->setToolTip(QObject::tr("Close"));
+	QObject::connect(close, &QToolButton::clicked, menu, &QMenu::close);
+	layout->addWidget(label, 1);
+	layout->addWidget(close);
+	auto* heading = new QWidgetAction(menu);
+	heading->setDefaultWidget(row);
+	menu->addAction(heading);
+	menu->addSeparator();
+}
+
+// A small dim group heading between rows (Web .ux-view-menu-heading).
+void addWorkbenchHeading(QMenu* menu, const QString& text)
+{
+	auto* label = new QLabel(text, menu);
+	label->setStyleSheet(QStringLiteral("color: palette(placeholder-text); font-weight: 600; font-size: 11px; margin: 7px 10px 3px; background: transparent;"));
+	auto* action = new QWidgetAction(menu);
+	action->setDefaultWidget(label);
+	menu->addAction(action);
+}
+}
+
+void MainWindow::populateWorkbenchRail(int workspace)
+{
+	if (!_workbenchRailLayout) return;
+	QSettings().setValue(QStringLiteral("UI/workbenchWorkspace"), workspace);
+	while (QLayoutItem* item = _workbenchRailLayout->takeAt(0)) {
+		delete item->widget();
+		delete item;
+	}
+	const auto icon = [](const char* name) {
+		QString file = QLatin1String(name);
+		if (!file.endsWith(QLatin1String(".svg"))) file += QStringLiteral(".png");
+		return QIcon(QStringLiteral(":/icons/res/") + file);
+	};
+	const auto button = [this](QAction* action, const QString& label, const QIcon& fallback = QIcon()) {
+		if (!action) return;
+		auto* tool = new QToolButton(_workbenchRail);
+		tool->setObjectName(QStringLiteral("workbenchTool"));
+		tool->setFixedSize(72, 70);
+		tool->setIconSize(QSize(34, 34));
+		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+		tool->setToolTip(action->text());
+		auto* entry = new QAction(action->icon().isNull() ? fallback : action->icon(), label, tool);
+		entry->setCheckable(action->isCheckable());
+		entry->setChecked(action->isChecked());
+		entry->setEnabled(action->isEnabled());
+		connect(entry, &QAction::triggered, action, &QAction::trigger);
+		connect(action, &QAction::changed, entry, [action, entry]() {
+			entry->setEnabled(action->isEnabled());
+			entry->setCheckable(action->isCheckable());
+			entry->setChecked(action->isChecked());
+			entry->setIcon(action->icon());
+		});
+		tool->setDefaultAction(entry);
+		_workbenchRailLayout->addWidget(tool);
+	};
+	const auto custom = [this](const QString& label, const QIcon& art, std::function<void()> run) {
+		auto* tool = new QToolButton(_workbenchRail);
+		tool->setObjectName(QStringLiteral("workbenchTool"));
+		tool->setFixedSize(72, 70);
+		tool->setIconSize(QSize(34, 34));
+		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+		tool->setIcon(art);
+		tool->setText(label);
+		tool->setToolTip(label);
+		connect(tool, &QToolButton::clicked, this, std::move(run));
+		_workbenchRailLayout->addWidget(tool);
+	};
+	const auto fromName = [this, &button](const char* name, const QString& label, const QIcon& fallback = QIcon()) {
+		button(findChild<QAction*>(QLatin1String(name)), label, fallback);
+	};
+	const auto separator = [this]() {
+		auto* line = new QFrame(_workbenchRail);
+		line->setFrameShape(QFrame::HLine);
+		_workbenchRailLayout->addWidget(line);
+	};
+	const auto group = [this](const QString& label, const QIcon& art, std::function<void(QMenu*)> fill) {
+		auto* tool = new QToolButton(_workbenchRail);
+		tool->setObjectName(QStringLiteral("workbenchTool"));
+		tool->setFixedSize(72, 70);
+		tool->setIconSize(QSize(34, 34));
+		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+		tool->setIcon(art);
+		tool->setText(label);
+		tool->setToolTip(label);
+		auto* menu = new QMenu(tool);
+		styleWorkbenchPopup(menu, tr("%1 choices").arg(label));
+		fill(menu);
+		// Pops out to the right of the rail button (Web placement "right"), with a chevron marking the group.
+		connect(tool, &QToolButton::clicked, menu, [tool, menu]() {
+			menu->popup(tool->mapToGlobal(QPoint(tool->width() + 4, 0)));
+		});
+		auto* chevron = new QLabel(QString(QChar(0x203A)), tool);
+		chevron->setAttribute(Qt::WA_TransparentForMouseEvents);
+		chevron->setStyleSheet(QStringLiteral("background: transparent; font-size: 26px; font-weight: 700;"));
+		chevron->setAlignment(Qt::AlignCenter);
+		chevron->setGeometry(tool->width() - 20, 0, 18, 28);
+		_workbenchRailLayout->addWidget(tool);
+	};
+	custom(tr("Model Tree"), icon("navigation"), [this]() {
+		if (auto* child = activeMdiChild()) child->toggleNavigationPanel();
+	});
+	if (workspace == 0) {
+		// Grouped tools: each opens the existing View-menu actions, so
+		// checked state and enablement stay shared with the menus.
+		group(tr("Orientation"), icon("isometric"), [this](QMenu* menu) {
+			menu->addActions(ui->menuViewStandardViews->actions());
+			menu->addSeparator();
+			menu->addActions(ui->menuViewAxonometricViews->actions());
+		});
+		group(tr("Camera"), icon("camera_orbit"), [this](QMenu* menu) {
+			addWorkbenchHeading(menu, tr("Camera modes"));
+			menu->addActions(ui->menuViewCamera->actions());
+			addWorkbenchHeading(menu, tr("Navigation"));
+			menu->addAction(ui->actionViewRotate);
+			menu->addAction(ui->actionViewPan);
+			menu->addAction(ui->actionViewZoom);
+			addWorkbenchHeading(menu, tr("Framing"));
+			menu->addAction(ui->actionViewFit);
+			menu->addAction(ui->actionViewWindowZoom);
+		});
+		group(tr("Projection"), icon("Perspective"), [this](QMenu* menu) {
+			menu->addActions(ui->menuViewProjection->actions());
+		});
+		group(tr("Display"), icon("shaded"), [this](QMenu* menu) {
+			addWorkbenchHeading(menu, tr("Display style"));
+			menu->addActions(ui->menuViewDisplayMode->actions());
+			addWorkbenchHeading(menu, tr("Rendering mode"));
+			menu->addActions(ui->menuViewRenderingMode->actions());
+			addWorkbenchHeading(menu, tr("Shading normals"));
+			menu->addActions(ui->menuViewShadingNormals->actions());
+			addWorkbenchHeading(menu, tr("Overlays"));
+			menu->addMenu(ui->menuViewDebugOverlays);
+		});
+		fromName("actionViewMulti", tr("Multi-view"));
+		fromName("actionViewTurntable", tr("Turntable"));
+	} else if (workspace == 1) {
+		fromName("actionMeasure", tr("Measure"));
+		fromName("actionViewClipping", tr("Section"));
+		fromName("actionViewExploded", tr("Explode"));
+		fromName("actionSurfaceAnalysis", tr("Analysis"));
+		fromName("actionMassProperties", tr("Mass"));
+		custom(tr("Mesh Info"), icon("mesh_info"), [this]() {
+			if (auto* child = activeMdiChild()) child->executeToolCommand(QStringLiteral("mesh_info"));
+		});
+	} else if (workspace == 2) {
+		custom(tr("Transform"), icon("transformations"), [this]() { showTransformationsPropertiesPage(); });
+		custom(tr("Materials"), icon("material"), [this]() { showMaterialsPropertiesPage(); });
+		fromName("actionShrinkWrap", tr("Shrink Wrap"));
+		fromName("actionSubdivideSurface", tr("Subdivide"));
+		fromName("actionRepairMesh", tr("Repair"));
+		fromName("actionFillHoles", tr("Fill Holes"));
+		fromName("actionGenerateUVs", tr("UVs"));
+	} else if (workspace == 3) {
+		custom(tr("Lighting"), icon("environment"), [this]() { showEnvironmentDockPage(); });
+		fromName("actionViewPbr", tr("PBR"));
+		fromName("actionRayTracing", tr("Ray Trace"));
+		fromName("actionOpenSimulationResult", tr("Simulation"), icon("simulation.svg"));
+		custom(tr("Results"), icon("simulation.svg"), [this]() { showSimulationResultsControls(); });
+		fromName("actionAdd3DPlot", tr("Plot 3D"));
+		custom(tr("Plot controls"), icon("plot3d"), [this]() { showPlot3DControls(); });
+	} else {
+		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
+		fromName("actionOpen", tr("Open"));
+		auto* recent = new QToolButton(_workbenchRail);
+		recent->setObjectName(QStringLiteral("workbenchTool"));
+		recent->setFixedSize(72, 70);
+		recent->setIcon(icon("recent_files"));
+		recent->setIconSize(QSize(34, 34));
+		recent->setText(tr("Recent files"));
+		recent->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+		recent->setPopupMode(QToolButton::InstantPopup);
+		recent->setMenu(recentFilesMenu());
+		_workbenchRailLayout->addWidget(recent);
+	}
+	_workbenchRailLayout->addStretch();
+	custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
+		[this]() { showWorkbenchCommandPalette(); });
+	updateWorkbenchHeader();
+}
+
+void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
+{
+	if (!viewer || !viewer->getViewportWidget()) return;
+	auto* viewport = viewer->getViewportWidget();
+	if (_workbenchEnabled)
+		if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->hide();
+	auto* controls = new QWidget(viewport);
+	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
+	controls->setAttribute(Qt::WA_StyledBackground);
+	controls->setStyleSheet(QStringLiteral(
+		"QWidget#workbenchCanvasControls { background: rgba(35, 35, 35, 145); border: 1px solid rgba(235, 235, 235, 110); border-radius: 9px; }"
+		"QToolButton { background: transparent; border: 0; padding: 5px; border-radius: 5px; }"
+		"QToolButton:hover { background: rgba(230, 230, 230, 65); }"
+		"QToolButton:checked { background: rgba(90, 165, 230, 115); }"));
+	auto* row = new QHBoxLayout(controls);
+	row->setContentsMargins(4, 4, 4, 4);
+	row->setSpacing(3);
+	for (QAction* action : { ui->actionViewFit, ui->actionViewIso, ui->actionViewWindowZoom,
+		ui->actionViewRotate, ui->actionViewPan, ui->actionViewZoom }) {
+		auto* tool = new QToolButton(controls);
+		tool->setDefaultAction(action);
+		tool->setIconSize(QSize(32, 32));
+		tool->setFixedSize(48, 48);
+		row->addWidget(tool);
+	}
+	auto* selection = new QToolButton(controls);
+	selection->setIcon(QIcon(":/icons/res/select.png"));
+	selection->setToolTip(tr("Selection tools"));
+	selection->setIconSize(QSize(32, 32));
+	selection->setFixedSize(48, 48);
+	selection->setPopupMode(QToolButton::InstantPopup);
+	selection->setMenu(ui->menuSelection);
+	row->addWidget(selection);
+	auto* pin = new QToolButton(controls);
+	pin->setObjectName(QStringLiteral("workbenchCanvasPin"));
+	pin->setCheckable(true);
+	pin->setChecked(QSettings().value(QStringLiteral("UI/workbenchCanvasPinned"), false).toBool());
+	pin->setIcon(QIcon(pin->isChecked() ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
+	pin->setToolTip(pin->isChecked() ? tr("Allow bottom toolbar to hide") : tr("Keep bottom toolbar visible"));
+	pin->setIconSize(QSize(32, 32));
+	pin->setFixedSize(48, 48);
+	row->addWidget(pin);
+	auto* hideTimer = new QTimer(controls);
+	hideTimer->setObjectName(QStringLiteral("workbenchCanvasHideTimer"));
+	hideTimer->setSingleShot(true);
+	hideTimer->setInterval(1800);
+	connect(hideTimer, &QTimer::timeout, controls, [this, controls, viewport, pin, hideTimer]() {
+		if (!_workbenchEnabled || pin->isChecked()) return;
+		const QPoint pointer = viewport->mapFromGlobal(QCursor::pos());
+		if (controls->underMouse() || (viewport->rect().contains(pointer) && pointer.y() >= viewport->height() - 64)) {
+			hideTimer->start();
+			return;
+		}
+		controls->hide();
+	});
+	connect(pin, &QToolButton::toggled, this, [this, pin, controls, hideTimer](bool pinned) {
+		QSettings().setValue(QStringLiteral("UI/workbenchCanvasPinned"), pinned);
+		for (ModelViewer* document : _viewers) {
+			if (!document || !document->getViewportWidget()) continue;
+			auto* other = document->getViewportWidget()->findChild<QToolButton*>(QStringLiteral("workbenchCanvasPin"));
+			if (!other || other == pin) continue;
+			const QSignalBlocker blocker(other);
+			other->setChecked(pinned);
+			other->setIcon(QIcon(pinned ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
+			other->setToolTip(pinned ? tr("Allow bottom toolbar to hide") : tr("Keep bottom toolbar visible"));
+			if (auto* otherControls = other->parentWidget())
+				if (auto* otherTimer = otherControls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
+					otherTimer->stop();
+					if (pinned && _workbenchEnabled) otherControls->show();
+					else if (_workbenchEnabled) otherTimer->start();
+				}
+		}
+		pin->setIcon(QIcon(pinned ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
+		pin->setToolTip(pinned ? tr("Allow bottom toolbar to hide") : tr("Keep bottom toolbar visible"));
+		if (pinned) { hideTimer->stop(); controls->show(); controls->raise(); }
+		else if (_workbenchEnabled) hideTimer->start();
+	});
+	controls->adjustSize();
+	controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
+	controls->setVisible(_workbenchEnabled);
+	if (_workbenchEnabled && !pin->isChecked()) hideTimer->start();
+
+	auto* selectionBar = new QWidget(viewport);
+	selectionBar->setObjectName(QStringLiteral("workbenchSelectionActions"));
+	selectionBar->setAttribute(Qt::WA_StyledBackground);
+	selectionBar->setStyleSheet(QStringLiteral(
+		"QWidget#workbenchSelectionActions { background: palette(window); border: 1px solid palette(mid); border-radius: 8px; }"
+		"QToolButton { border: 0; padding: 5px; border-radius: 5px; }"
+		"QToolButton:hover { background: palette(midlight); }"));
+	auto* selectionRow = new QHBoxLayout(selectionBar);
+	selectionRow->setContentsMargins(7, 3, 3, 3);
+	selectionRow->setSpacing(3);
+	auto* count = new QLabel(selectionBar);
+	selectionRow->addWidget(count);
+	auto addSelectionAction = [selectionBar, selectionRow, this](const char* iconName, const QString& label, std::function<void()> run) {
+		auto* tool = new QToolButton(selectionBar);
+		tool->setIcon(QIcon(QStringLiteral(":/icons/res/") + QLatin1String(iconName) + QStringLiteral(".png")));
+		tool->setIconSize(QSize(22, 22));
+		tool->setFixedSize(34, 34);
+		tool->setToolTip(label);
+		connect(tool, &QToolButton::clicked, this, std::move(run));
+		selectionRow->addWidget(tool);
+	};
+	addSelectionAction("hide", tr("Hide selected"), [viewer]() { viewer->hideSelectedItems(); });
+	addSelectionAction("show_only", tr("Isolate selected"), [viewer]() { viewer->showOnlySelectedItems(); });
+	addSelectionAction("transformations", tr("Transform selected"), [this]() { showTransformationsPropertiesPage(); });
+	addSelectionAction("material", tr("Material for selection"), [this]() { showMaterialsPropertiesPage(); });
+	auto* selectionMore = new QToolButton(selectionBar);
+	selectionMore->setIcon(QIcon(":/icons/res/select.png"));
+	selectionMore->setToolTip(tr("More selection actions"));
+	selectionMore->setIconSize(QSize(22, 22));
+	selectionMore->setFixedSize(34, 34);
+	selectionMore->setPopupMode(QToolButton::InstantPopup);
+	selectionMore->setMenu(ui->menuSelection);
+	selectionRow->addWidget(selectionMore);
+	selectionBar->adjustSize();
+	selectionBar->move((viewport->width() - selectionBar->width()) / 2,
+		viewport->height() - controls->height() - selectionBar->height() - 18);
+	const auto updateSelectionBar = [this, viewer, viewport, controls, selectionBar, count]() {
+		const int selected = viewer->getSelectedUuids().size();
+		count->setText(tr("%1 selected").arg(selected));
+		selectionBar->adjustSize();
+		selectionBar->move((viewport->width() - selectionBar->width()) / 2,
+			viewport->height() - controls->height() - selectionBar->height() - 18);
+		selectionBar->setVisible(_workbenchEnabled && selected > 0);
+		if (selectionBar->isVisible()) selectionBar->raise();
+	};
+	connect(viewport, &ViewportWidget::selectionChanged, selectionBar,
+		[updateSelectionBar](const QList<int>&) { updateSelectionBar(); });
+	if (auto* tree = viewer->getTreeModel())
+		connect(tree, &SceneTreeWidget::selectionUpdated, selectionBar, updateSelectionBar);
+	updateSelectionBar();
+	viewport->installEventFilter(this);
+}
+
 void MainWindow::retranslateUI()
 {
 	updateCornerIcons();
+	if (_workbenchLayoutAction) _workbenchLayoutAction->setText(tr("Workbench Layout"));
+	if (_workbenchWorkspaces) {
+		const QStringList names { tr("View"), tr("Inspect"), tr("Edit"), tr("Visualize"), tr("Recent") };
+		for (int i = 0; i < names.size(); ++i) _workbenchWorkspaces->setTabText(i, names[i]);
+		populateWorkbenchRail(_workbenchWorkspaces->currentIndex());
+	}
+	if (_workbenchInspectorRoutes) {
+		const QStringList names { tr("Document"), tr("Materials"), tr("Transform"), tr("Environment") };
+		for (int i = 0; i < names.size(); ++i) _workbenchInspectorRoutes->setTabText(i, names[i]);
+	}
+	if (_workbenchRailToggle) _workbenchRailToggle->setText(tr("Sidebar"));
+	if (_workbenchInspectorToggle) _workbenchInspectorToggle->setText(tr("Inspector"));
+	if (auto* action = findChild<QAction*>(QStringLiteral("workbenchSearchAction"))) {
+		action->setText(tr("Search commands"));
+		action->setToolTip(tr("Search commands"));
+	}
+	if (auto* action = findChild<QAction*>(QStringLiteral("workbenchExpandAction"))) {
+		action->setText(tr("Expand"));
+		action->setToolTip(tr("Expand Inspector"));
+	}
+	if (auto* action = findChild<QAction*>(QStringLiteral("workbenchCloseAction"))) {
+		action->setText(tr("Close"));
+		action->setToolTip(tr("Close Inspector"));
+	}
+	if (auto* button = findChild<QToolButton*>(QStringLiteral("workbenchMenuButton"))) {
+		button->setAccessibleName(tr("Application menu"));
+		button->setToolTip(tr("Application menu"));
+	}
+	if (auto* button = findChild<QToolButton*>(QStringLiteral("workbenchHomeButton"))) {
+		button->setAccessibleName(tr("Start Page"));
+		button->setToolTip(tr("Start Page"));
+	}
+	updateWorkbenchHeader();
 
 	// Right-hand docks: titles, tab labels and the shared document check boxes are all created once with tr(),
 	// so they have to be re-applied here (the panels inside retranslate themselves).
@@ -1195,8 +1979,41 @@ ModelViewer* MainWindow::createMdiChild()
 	return viewer;
 }
 
+void MainWindow::resizeEvent(QResizeEvent* event)
+{
+	QMainWindow::resizeEvent(event);
+	if (!_workbenchEnabled || !_workbenchRail || !_workbenchRailToggle) return;
+	_workbenchRail->setVisible(_workbenchRailToggle->isChecked());
+}
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+	if (_workbenchInspectorFloating && watched == _rightPanelSplitter && event->type() == QEvent::Resize)
+		placeWorkbenchInspectorCard();
+	if (_workbenchEnabled && event->type() == QEvent::MouseMove)
+		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
+			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls")))
+				if (auto* pin = controls->findChild<QToolButton*>(QStringLiteral("workbenchCanvasPin")))
+					if (auto* timer = controls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
+						const auto* move = static_cast<QMouseEvent*>(event);
+						if (pin->isChecked() || move->position().y() >= viewport->height() - 64) {
+							controls->show();
+							controls->raise();
+							if (!pin->isChecked()) timer->start();
+						} else if (controls->isVisible() && !timer->isActive()) timer->start();
+					}
+	if (event->type() == QEvent::Resize) {
+		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
+			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
+				controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
+				if (_workbenchEnabled) controls->raise();
+				if (auto* selection = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
+					selection->move((viewport->width() - selection->width()) / 2,
+						viewport->height() - controls->height() - selection->height() - 18);
+					if (_workbenchEnabled && selection->isVisible()) selection->raise();
+				}
+			}
+	}
 	if (event->type() == QEvent::ToolTip)
 	{
 		auto* tabBar = qobject_cast<QTabBar*>(watched);
@@ -1246,6 +2063,8 @@ void MainWindow::refreshDocumentPanelsAfterLoad(ModelViewer* viewer)
 QMdiSubWindow* MainWindow::createDocumentSubWindow(ModelViewer* viewer)
 {
     _viewers.append(viewer);
+    installWorkbenchCanvasControls(viewer);
+    connect(viewer, &QWidget::windowTitleChanged, this, [this]() { updateWorkbenchHeader(); });
     connect(viewer, &ModelViewer::documentStateRestored, this, [this, viewer]() { refreshDocumentPanelsAfterLoad(viewer); });
     const QPointer<ViewportWidget> view = viewer->getViewportWidget();
     connect(view.data(), &ViewportWidget::viewStateChanged, this, [this, view]() {
@@ -1361,6 +2180,32 @@ void MainWindow::showAdd3DPlotDialog()
 	}
 	auto* panel = new Plot3DPanel(child, child);
 	panel->show();
+}
+
+void MainWindow::showSimulationResultsControls()
+{
+	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(0);
+	if (_documentDock && _documentSecondaryTabWidget && _simulationPanel)
+	{
+		if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
+			_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - 320), 320 });
+		_documentDock->show();
+		_documentDock->raise();
+		_documentSecondaryTabWidget->setCurrentWidget(_simulationPanel);
+	}
+}
+
+void MainWindow::showPlot3DControls()
+{
+	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(0);
+	if (_documentDock && _documentSecondaryTabWidget && _plot3DControlsPanel)
+	{
+		if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
+			_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - 320), 320 });
+		_documentDock->show();
+		_documentDock->raise();
+		_documentSecondaryTabWidget->setCurrentWidget(_plot3DControlsPanel);
+	}
 }
 
 void MainWindow::rebindSharedPanelsTo(ModelViewer* viewer)
@@ -1673,8 +2518,13 @@ void MainWindow::activateDocument(ModelViewer* child)
 	_activeDocument = child;
 	if (child)
 		child->showDocumentWindows();
+	updateWorkbenchHeader();
 
 	updateMenus();
+	for (ModelViewer* viewer : _viewers)
+		if (viewer && viewer->getViewportWidget())
+			if (auto* toolbar = viewer->getViewportWidget()->findChild<TabbedViewportToolbar*>())
+				toolbar->refreshVisualizationButtons();
 
 	// Disconnect from the PREVIOUS child's undo stack before connecting to
 	// the new one - without this, every document switch added another
@@ -1812,6 +2662,7 @@ void MainWindow::refreshDocumentDockTabStyling(ModelViewer* viewer)
 
 void MainWindow::showMaterialsPropertiesPage()
 {
+	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(1);
 	_propertiesTabWidget->setCurrentIndex(0);
 	_propertiesDock->setVisible(true);
 	_propertiesDock->raise();
@@ -1819,6 +2670,7 @@ void MainWindow::showMaterialsPropertiesPage()
 
 void MainWindow::showTransformationsPropertiesPage()
 {
+	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(2);
 	_propertiesTabWidget->setCurrentIndex(1);
 	_propertiesDock->setVisible(true);
 	_propertiesDock->raise();
@@ -1831,6 +2683,7 @@ void MainWindow::showTransformationsPropertiesPage()
 
 void MainWindow::showEnvironmentDockPage()
 {
+	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(3);
 	_environmentDock->setVisible(true);
 	_environmentDock->raise();
 }
@@ -1892,6 +2745,8 @@ void MainWindow::writeSettings()
 {
 	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 	static constexpr int kNativeMdiDockStateVersion = 1;
+	// An expanded Inspector card is parented outside the splitter; put it back before its state is saved.
+	if (_workbenchInspectorFloating && _workbenchExpandAction) _workbenchExpandAction->setChecked(false);
 	settings.setValue("geometry", saveGeometry());
 	settings.setValue("dockStateNativeMdiVersion", kNativeMdiDockStateVersion);
 	settings.setValue("dockStateNativeMdi", saveState());
@@ -2229,6 +3084,12 @@ void MainWindow::setLoadingUiLocked(bool locked)
 	}
 	const bool enabled = !locked;
 	_mainWindow->menuBar()->setEnabled(enabled);
+	if (_mainWindow->_workbenchHeader)
+		_mainWindow->_workbenchHeader->setEnabled(enabled);
+	if (_mainWindow->_workbenchRail)
+		_mainWindow->_workbenchRail->setEnabled(enabled);
+	if (_mainWindow->_workbenchInspectorHeader)
+		_mainWindow->_workbenchInspectorHeader->setEnabled(enabled);
 	if (_mainWindow->_mdiArea)
 		_mainWindow->_mdiArea->setEnabled(enabled);
 	if (_mainWindow->_propertiesDock)

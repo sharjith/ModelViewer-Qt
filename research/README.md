@@ -9,6 +9,7 @@ Written research behind feature implementations. This folder holds **documents o
 | [`parasolid/`](parasolid/PARASOLID_RESEARCH_INDEX.md) | Standalone Parasolid X_T feasibility, sample inventory and implementation gates |
 | [`export/`](export/EXPORTERS_PLAN.md) | Own model exporters (GLB, OBJ, STL, PLY, 3MF, later USDZ) replacing Assimp's writers: motivation, current pipeline, design, gated order of work, verification |
 | [`inventor/`](inventor/INVENTOR_IMPLEMENTATION_PLAN.md) | Autodesk Inventor implementation plan, UI gates, licensing and validation scope |
+| [`ui-ux/`](ui-ux/QT_WORKBENCH_BACKPORT_PLAN.md) | Qt workbench back-port: Classic and adaptive layout distinction, tool rail, Inspector, migration and owner gates |
 
 ## What does not belong here
 

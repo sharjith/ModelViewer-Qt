@@ -43,6 +43,7 @@
 #include "SimulationTimelineWidget.h"
 #include "RepairMeshDialog.h"
 #include "FillHolesDialog.h"
+#include "UVGenerationDialog.h"
 #include "LanguageManager.h"
 #include "MainWindow.h"
 #include "MaterialPreviewWidget.h"
@@ -1000,6 +1001,25 @@ void ModelViewer::attachNavigationOverlay()
 	connect(navPinButton, &QToolButton::toggled, this, [](bool pinned) {
 		ModelViewer::setNavigationPinnedPreference(pinned);
 	});
+	// Keep selection feedback beside the desktop tree; its context menu and
+	// keyboard shortcuts already provide the actions without extra buttons.
+	auto* treeSummary = new QWidget(modelNavigationWidget);
+	treeSummary->setObjectName(QStringLiteral("workbenchTreeSummary"));
+	auto* summaryRow = new QHBoxLayout(treeSummary);
+	summaryRow->setContentsMargins(4, 0, 4, 0);
+	auto* selectedCount = new QLabel(treeSummary);
+	summaryRow->addWidget(selectedCount);
+	if (auto* treeLayout = qobject_cast<QVBoxLayout*>(modelNavigationWidget->layout()))
+		treeLayout->insertWidget(2, treeSummary);
+	const auto refreshTreeSummary = [this, selectedCount]() {
+		const int selected = getSelectedUuids().size();
+		selectedCount->setText(tr("%1 selected").arg(selected));
+	};
+	connect(treeWidgetModel, &SceneTreeWidget::selectionUpdated, treeSummary, refreshTreeSummary);
+	connect(_viewportWidget, &ViewportWidget::selectionChanged, treeSummary,
+		[refreshTreeSummary](const QList<int>&) { refreshTreeSummary(); });
+	refreshTreeSummary();
+	treeSummary->setVisible(MainWindow::mainWindow()->workbenchEnabled());
 
 	// The overlay is an absolutely-positioned floating child of
 	// _viewportWidget (see attachOverlayPanel() below), not a normal
@@ -1159,6 +1179,14 @@ void ModelViewer::attachNavigationOverlay()
 	// setVisible(), not show() - must still respect the persisted reveal
 	// state instead of unconditionally forcing this on.
 	modelNavigationWidget->setVisible(_navigationRevealed);
+}
+
+void ModelViewer::toggleNavigationPanel()
+{
+	if (_navigationRevealed) {
+		if (_navigationPinned) setNavigationPinnedPreference(false);
+		collapseNavigationNow();
+	} else revealNavigation();
 }
 
 void ModelViewer::revealNavigation()
@@ -1668,18 +1696,41 @@ void ModelViewer::setAnnotationText(const QUuid& annotationId, const QString& te
 	_undoStack->push(new AnnotationTextCommand(this, _viewportWidget, annotationId, oldText, text));
 }
 
+bool ModelViewer::prepareOperationDialog(QWidget* keep)
+{
+	const auto operationWindows = QApplication::topLevelWidgets();
+	const auto isOperation = [](QWidget* window) {
+		return qobject_cast<MeasurementDialog*>(window) || qobject_cast<AnnotationDialog*>(window)
+			|| qobject_cast<ShrinkWrapDialog*>(window) || qobject_cast<SubdivisionDialog*>(window)
+			|| qobject_cast<ReconstructSurfaceDialog*>(window) || qobject_cast<RepairMeshDialog*>(window)
+			|| qobject_cast<FillHolesDialog*>(window) || qobject_cast<SurfaceAnalysisDialog*>(window)
+			|| qobject_cast<UVGenerationDialog*>(window) || qobject_cast<FilterByMaterialDialog*>(window)
+			|| qobject_cast<FilterByColorDialog*>(window) || qobject_cast<FilterByBoundingBoxDialog*>(window);
+	};
+	for (QWidget* window : operationWindows)
+	{
+		if (window != keep && isOperation(window)
+			&& window->property("operationBusy").toBool())
+		{
+			MainWindow::showStatusMessage(tr("Finish the current operation before opening another tool."), 5000);
+			return false;
+		}
+	}
+	for (QWidget* window : operationWindows)
+	{
+		if (window != keep && isOperation(window) && !window->close())
+		{
+			MainWindow::showStatusMessage(tr("Close the current operation before opening another tool."), 5000);
+			return false;
+		}
+	}
+	return true;
+}
+
 void ModelViewer::openMeasurementDialog(const QUuid& selectId)
 {
-	// Measure and Annotate arm mutually exclusive viewport tools (see
-	// ViewportWidget::setMeasurementTool()/setAnnotationToolArmed()) - close
-	// Annotate's dialog outright rather than leaving it open showing a tool
-	// that's no longer actually armed underneath it. close() runs its own
-	// closeEvent() (disarms, saves geometry) and WA_DeleteOnClose then frees
-	// it, same as the user closing it themselves.
-	if (AnnotationDialog* other = findChild<AnnotationDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-
 	MeasurementDialog* dialog = findChild<MeasurementDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new MeasurementDialog(this, this);
@@ -1696,12 +1747,8 @@ void ModelViewer::openMeasurementDialog(const QUuid& selectId)
 
 void ModelViewer::openAnnotationDialog(const QUuid& selectId)
 {
-	// See openMeasurementDialog()'s matching comment - same mutual
-	// exclusivity, other direction.
-	if (MeasurementDialog* other = findChild<MeasurementDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-
 	AnnotationDialog* dialog = findChild<AnnotationDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new AnnotationDialog(this, this);
@@ -4942,6 +4989,7 @@ void ModelViewer::purgeRedundantAssemblyNodes(SceneNode* scanRoot, bool automati
 void ModelViewer::openShrinkWrapDialog()
 {
 	ShrinkWrapDialog* dialog = findChild<ShrinkWrapDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new ShrinkWrapDialog(this, this);
@@ -4961,6 +5009,7 @@ void ModelViewer::openShrinkWrapDialog()
 void ModelViewer::openSurfaceAnalysisDialog(const QString& mode)
 {
 	SurfaceAnalysisDialog* dialog = findChild<SurfaceAnalysisDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (dialog)
 	{
 		dialog->seedFromViewportSelection();
@@ -5012,6 +5061,7 @@ void ModelViewer::commitShrinkWrap(SceneNode* wrapNode, SceneNode* wrapParent, i
 void ModelViewer::openSubdivisionDialog()
 {
 	SubdivisionDialog* dialog = findChild<SubdivisionDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new SubdivisionDialog(this, this);
@@ -5041,6 +5091,7 @@ void ModelViewer::commitSubdivision(SceneNode* node, SceneNode* parent, int posi
 void ModelViewer::openReconstructSurfaceDialog()
 {
 	ReconstructSurfaceDialog* dialog = findChild<ReconstructSurfaceDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new ReconstructSurfaceDialog(this, this);
@@ -5070,6 +5121,7 @@ void ModelViewer::commitReconstructSurface(SceneNode* node, SceneNode* parent, i
 void ModelViewer::openRepairMeshDialog()
 {
 	RepairMeshDialog* dialog = findChild<RepairMeshDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new RepairMeshDialog(this, this);
@@ -5117,6 +5169,7 @@ void ModelViewer::commitRepairMesh(const QVector<RepairMeshResult>& results, con
 void ModelViewer::openFillHolesDialog()
 {
 	FillHolesDialog* dialog = findChild<FillHolesDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new FillHolesDialog(this, this);
@@ -5200,7 +5253,6 @@ void ModelViewer::deleteSelectedItems()
 	updateControls();
 }
 
-#include "UVGenerationDialog.h"
 #include "SetMeshUVsCommand.h"
 void ModelViewer::generateUvsAutomatically(const QVector<QUuid>& meshUuids)
 {
@@ -5326,6 +5378,7 @@ void ModelViewer::offerUvGenerationForTexturedMeshes(const QVector<QUuid>& meshU
 	}
 
 	UVGenerationDialog* dialog = findChild<UVGenerationDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new UVGenerationDialog(this, this);
@@ -5341,6 +5394,7 @@ void ModelViewer::offerUvGenerationForTexturedMeshes(const QVector<QUuid>& meshU
 void ModelViewer::openUVGenerationDialog()
 {
 	UVGenerationDialog* dialog = findChild<UVGenerationDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new UVGenerationDialog(this, this);
@@ -5470,23 +5524,12 @@ void ModelViewer::filterSelectionByMaterial()
 	if (_viewportWidget->getMeshStore().empty())
 		return;
 
-	// Mutually exclusive with Filter by Color and Filter by Bounding Box -
-	// all three dialogs live-push their own idea of the "current filter
-	// selection" independently, so having more than one open at once means
-	// whichever one you touch last silently wins, with no indication the
-	// others' criteria are still armed. Closing it (not just hiding it)
-	// goes through its normal closeEvent()/saveSettings() and self-deletes
-	// via WA_DeleteOnClose.
-	if (auto* other = findChild<FilterByColorDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-	if (auto* other = findChild<FilterByBoundingBoxDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-
 	// Non-modal, per-document singleton - same findChild-reuse-or-create
 	// pattern as ModelViewer::openShrinkWrapDialog(). The dialog live-
 	// previews the selection as its material choice changes and applies
 	// Show Only/Hide directly, so there's nothing to read back here.
 	auto* dialog = findChild<FilterByMaterialDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new FilterByMaterialDialog(this, this);
@@ -5503,14 +5546,8 @@ void ModelViewer::filterSelectionByColor()
 	if (meshStore.empty())
 		return;
 
-	// Mutually exclusive with Filter by Material and Filter by Bounding Box -
-	// see the matching comment in filterSelectionByMaterial() for why.
-	if (auto* other = findChild<FilterByMaterialDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-	if (auto* other = findChild<FilterByBoundingBoxDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-
 	auto* dialog = findChild<FilterByColorDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		// Seed the target color list from the DISTINCT representative
@@ -5550,14 +5587,8 @@ void ModelViewer::filterSelectionByBoundingBox()
 	if (meshStore.empty())
 		return;
 
-	// Mutually exclusive with Filter by Material and Filter by Color - see
-	// the matching comment in filterSelectionByMaterial() for why.
-	if (auto* other = findChild<FilterByMaterialDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-	if (auto* other = findChild<FilterByColorDialog*>(QString(), Qt::FindDirectChildrenOnly))
-		other->close();
-
 	auto* dialog = findChild<FilterByBoundingBoxDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		// Seed the six limits from the current selection's combined bounds
