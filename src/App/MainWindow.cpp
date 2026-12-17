@@ -2056,9 +2056,19 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		// Grouped tools: each opens the existing View-menu actions, so
 		// checked state and enablement stay shared with the menus.
 		group(tr("Orientation"), icon("isometric"), [this](QMenu* menu) {
+			// The Web's three headed sections: Standard views, Axonometric type, Viewing corner.
+			addWorkbenchHeading(menu, tr("Standard views"));
 			menu->addActions(ui->menuViewStandardViews->actions());
-			menu->addSeparator();
-			menu->addActions(ui->menuViewAxonometricViews->actions());
+			addWorkbenchHeading(menu, tr("Axonometric type"));
+			bool corners = false;
+			for (QAction* action : ui->menuViewAxonometricViews->actions()) {
+				if (action->isSeparator()) {
+					if (!corners) addWorkbenchHeading(menu, tr("Viewing corner"));
+					corners = true;
+					continue;
+				}
+				menu->addAction(action);
+			}
 		}, {}, [this]() { ui->actionViewIso->trigger(); }); // Isometric first; then a click repeats the last choice, the icon following it
 		group(tr("Camera"), icon("camera_orbit"), [this](QMenu* menu) {
 			addWorkbenchHeading(menu, tr("Camera modes"));
@@ -2102,7 +2112,12 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	} else if (workspace == 1) {
 		// Mirrors the Web's Inspect group: Select, Measure, Section, Exploded view, Analysis.
 		QToolButton* selectTool = group(tr("Select"), icon("lasso_select"), [this](QMenu* menu) {
-			menu->addActions(ui->menuSelection->actions());
+			// The Web's choices: Lasso Select and the three filters (Swap Visible and the saved sets stay in All Tools).
+			menu->addAction(ui->actionViewLasso);
+			menu->addSeparator();
+			menu->addAction(ui->actionFilterByMaterial);
+			menu->addAction(ui->actionFilterByColor);
+			menu->addAction(ui->actionFilterByBoundingBox);
 		}, {}, [this]() { ui->actionViewLasso->trigger(); });
 		// Highlighted while lasso selection is armed (the Web's "on" state for this tool).
 		selectTool->setCheckable(true);
@@ -2111,8 +2126,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		fromName("actionMeasure", tr("Measure"));
 		// Section: the clipping panel toggle plus the presets of the classic flyout; the icon follows the active planes.
 		if (QToolButton* sectionTool = group(tr("Section"), icon("clip_none"), [this](QMenu* menu) {
-			menu->addAction(ui->actionViewClipping);
-			menu->addSeparator();
+			// The Web's "Section presets": only the presets; a click on the button shows or hides the panel.
 			auto presetActions = std::make_shared<QList<QAction*>>();
 			for (int i = 0; i < int(std::size(kSectionPresets)); ++i) {
 				const SectionPreset preset = kSectionPresets[i];
@@ -2306,7 +2320,8 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	auto* hideTimer = new QTimer(controls);
 	hideTimer->setObjectName(QStringLiteral("workbenchCanvasHideTimer"));
 	hideTimer->setSingleShot(true);
-	hideTimer->setInterval(1800);
+	// How long the bar stays after the pointer leaves it (ms); adjustable with UI/workbenchCanvasHideMs.
+	hideTimer->setInterval(std::clamp(QSettings().value(QStringLiteral("UI/workbenchCanvasHideMs"), 4000).toInt(), 500, 20000));
 	connect(hideTimer, &QTimer::timeout, controls, [this, controls, viewport, pin, hideTimer]() {
 		if (!_workbenchEnabled || pin->isChecked()) return;
 		const QPoint pointer = viewport->mapFromGlobal(QCursor::pos());
