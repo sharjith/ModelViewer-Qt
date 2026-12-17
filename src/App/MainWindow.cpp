@@ -1645,6 +1645,12 @@ void MainWindow::showWorkbenchToolBox()
 	const bool haveModel = activeMdiChild() != nullptr;
 	fromAction(ui->actionMeasure);
 	fromAction(ui->actionAnnotate);
+	addTool(icon("merge_selected"), tr("Merge Selected"), haveModel, [this]() { if (auto* child = activeMdiChild()) child->mergeSelectedMeshes(); });
+	addTool(icon("merge_by_adjacency"), tr("Merge by Adjacency"), haveModel, [this]() { if (auto* child = activeMdiChild()) child->mergeSelectedMeshesByAdjacency(); });
+	addTool(icon("mesh_union"), tr("Mesh Union"), haveModel, [this]() { if (auto* child = activeMdiChild()) child->unionSelectedMeshes(); });
+	addTool(icon("group_meshes"), tr("Group"), haveModel, [this]() { if (auto* child = activeMdiChild()) child->groupSelectedMeshes(); });
+	addTool(icon("duplicate_meshes"), tr("Duplicate"), haveModel, [this]() { if (auto* child = activeMdiChild()) child->duplicateSelectedItems(); });
+	addTool(icon("split_by_connectivity"), tr("Split by Connectivity"), haveModel, [this]() { if (auto* child = activeMdiChild()) child->splitSelectedMeshesByConnectivity(); });
 	for (QAction* action : { ui->actionShrinkWrap, ui->actionSubdivideSurface, ui->actionReconstructSurface,
 		ui->actionRepairMesh, ui->actionFillHoles, ui->actionPurgeRedundantNodes, ui->actionGenerateUVs })
 		fromAction(action);
@@ -1899,6 +1905,18 @@ void MainWindow::updateSectionRailIcon()
 	}
 }
 
+// A click on a rail group repeats what is already selected (the Web's "click: set the current value again").
+static void repeatCheckedAction(const QList<QAction*>& actions)
+{
+	QAction* first = nullptr;
+	for (QAction* action : actions) {
+		if (!action->isEnabled() || action->isSeparator() || action->menu()) continue;
+		if (!first) first = action;
+		if (action->isChecked()) { action->trigger(); return; }
+	}
+	if (first) first->trigger();
+}
+
 void MainWindow::populateWorkbenchRail(int workspace)
 {
 	if (!_workbenchRailLayout) return;
@@ -2044,25 +2062,35 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addAction(ui->actionViewPan);
 			menu->addAction(ui->actionViewZoom);
 			addWorkbenchHeading(menu, tr("Framing"));
-			menu->addAction(ui->actionViewFit);
 			menu->addAction(ui->actionViewWindowZoom);
-		});
+		}, [this]() { repeatCheckedAction(ui->menuViewCamera->actions()); });
 		group(tr("Projection"), icon("Perspective"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewProjection->actions());
 		}, [this]() {
 			// Toggles between perspective and the parallel projection used last.
 			(ui->actionViewPerspective->isChecked() ? ui->actionViewOrtho : ui->actionViewPerspective)->trigger();
 		});
-		group(tr("Display"), icon("shaded"), [this](QMenu* menu) {
+		// Web Display group: Display style, Shading normals, Lighting style (Realistic Rendering), Overlays. The rendering
+		// mode (ADS / PBR / Ray Traced) belongs to the Visualize workspace's Rendering group. A click repeats the
+		// display style in use, and the icon follows it.
+		if (QToolButton* displayTool = group(tr("Display"), icon("shaded"), [this](QMenu* menu) {
 			addWorkbenchHeading(menu, tr("Display style"));
 			menu->addActions(ui->menuViewDisplayMode->actions());
-			addWorkbenchHeading(menu, tr("Rendering mode"));
-			menu->addActions(ui->menuViewRenderingMode->actions());
 			addWorkbenchHeading(menu, tr("Shading normals"));
 			menu->addActions(ui->menuViewShadingNormals->actions());
+			addWorkbenchHeading(menu, tr("Lighting style"));
+			menu->addAction(ui->actionViewRealistic);
 			addWorkbenchHeading(menu, tr("Overlays"));
+			menu->addAction(ui->actionViewAxis);
 			menu->addMenu(ui->menuViewDebugOverlays);
-		});
+		}, [this]() { repeatCheckedAction(ui->menuViewDisplayMode->actions()); })) {
+			const auto follow = [this, displayTool]() {
+				for (QAction* action : ui->menuViewDisplayMode->actions())
+					if (action->isChecked() && !action->icon().isNull()) displayTool->setIcon(action->icon());
+			};
+			for (QAction* action : ui->menuViewDisplayMode->actions()) connect(action, &QAction::toggled, displayTool, follow);
+			follow();
+		}
 		fromName("actionViewMulti", tr("Multi-view"));
 		fromName("actionViewTurntable", tr("Turntable"));
 	} else if (workspace == 1) {
@@ -2119,26 +2147,25 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		// A plain button like the Web's: it opens the tool launcher (no hold popup).
 		custom(tr("Mesh tools"), icon("mesh"), [this]() { showWorkbenchToolBox(); });
 		group(tr("Merge"), icon("merge_selected"), [this, &icon, &onViewer](QMenu* menu) {
-			menu->addAction(icon("duplicate_meshes"), tr("Duplicate"), this, onViewer(&ModelViewer::duplicateSelectedItems));
-			menu->addAction(icon("split_by_connectivity"), tr("Split by Connectivity"), this, onViewer(&ModelViewer::splitSelectedMeshesByConnectivity));
-			menu->addSeparator();
-			menu->addAction(icon("merge_by_adjacency"), tr("Merge by Adjacency"), this, onViewer(&ModelViewer::mergeSelectedMeshesByAdjacency));
+			// The Web's two choices; Duplicate, Group, Mesh Union and Split live in the Mesh tools launcher.
 			menu->addAction(icon("merge_selected"), tr("Merge Selected"), this, onViewer(&ModelViewer::mergeSelectedMeshes));
-			menu->addAction(icon("mesh_union"), tr("Mesh Union"), this, onViewer(&ModelViewer::unionSelectedMeshes));
-			menu->addSeparator();
-			menu->addAction(icon("group_meshes"), tr("Group"), this, onViewer(&ModelViewer::groupSelectedMeshes));
+			menu->addAction(icon("merge_by_adjacency"), tr("Merge by Adjacency"), this, onViewer(&ModelViewer::mergeSelectedMeshesByAdjacency));
 		}, {}, onViewer(&ModelViewer::mergeSelectedMeshes));
 		fromName("actionGenerateUVs", tr("UVs"));
 		fromName("actionAnnotate", tr("Annotate"));
 	} else if (workspace == 3) {
 		custom(tr("Lighting"), icon("environment"), [this]() { showEnvironmentDockPage(); });
-		group(tr("Rendering"), icon("pbr_mode"), [this](QMenu* menu) {
-			menu->addAction(ui->actionViewRealistic);
-			addWorkbenchHeading(menu, tr("Rendering mode"));
+		// Web Rendering group: exactly the three modes; a click repeats the mode in use and the icon follows it.
+		if (QToolButton* renderingTool = group(tr("Rendering"), icon("pbr_mode"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewRenderingMode->actions());
-			menu->addSeparator();
-			menu->addAction(ui->actionTextureDebugger);
-		}, [this]() { ui->actionViewRealistic->trigger(); });
+		}, [this]() { repeatCheckedAction(ui->menuViewRenderingMode->actions()); })) {
+			const auto follow = [this, renderingTool]() {
+				for (QAction* action : ui->menuViewRenderingMode->actions())
+					if (action->isChecked() && !action->icon().isNull()) renderingTool->setIcon(action->icon());
+			};
+			for (QAction* action : ui->menuViewRenderingMode->actions()) connect(action, &QAction::toggled, renderingTool, follow);
+			follow();
+		}
 		fromName("actionRayTracing", tr("Ray Trace"));
 		// Same items, order and labels as the Web's Simulation and Plot 3D choices.
 		group(tr("Simulation"), icon("simulation.svg"), [this](QMenu* menu) {
