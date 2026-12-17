@@ -118,7 +118,8 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     _animation->setEasingCurve(QEasingCurve::OutCubic);
     _hideTimer = new QTimer(this);
     _hideTimer->setSingleShot(true);
-    _hideTimer->setInterval(2000);
+    // Same delay as the Workbench canvas bar (setting UI/workbenchCanvasHideMs, milliseconds).
+    _hideTimer->setInterval(std::clamp(QSettings().value(QStringLiteral("UI/workbenchCanvasHideMs"), 4000).toInt(), 500, 20000));
     connect(_pinButton, &QToolButton::toggled, this, [](bool pinned) {
         setPinnedPreference(pinned);
     });
