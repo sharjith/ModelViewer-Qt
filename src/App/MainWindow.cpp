@@ -59,6 +59,9 @@
 #include "BatchRenderViewsDialog.h"
 #include "MassPropertiesDialog.h"
 #include "RtRenderDialog.h"
+#include "MeasurementDialog.h"
+#include "AnnotationDialog.h"
+#include "SurfaceAnalysisDialog.h"
 
 #include <QMdiArea>
 #include <QMdiSubWindow>
@@ -88,6 +91,7 @@
 #include <algorithm>
 #include <cmath>
 #include <QStyle>
+#include <type_traits>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QShortcut>
@@ -249,6 +253,11 @@ MainWindow::MainWindow(QWidget* parent)
 		shellLayout->setContentsMargins(0, 0, 0, 0);
 		shellLayout->setSpacing(0);
 		_workbenchRail = new QWidget(_workbenchShell);
+		// Rail buttons for tools with a window or panel show "on" while it is open, like the Web's on state.
+		auto* panelStateTimer = new QTimer(this);
+		panelStateTimer->setInterval(300);
+		connect(panelStateTimer, &QTimer::timeout, this, &MainWindow::updateWorkbenchPanelStates);
+		panelStateTimer->start();
 		_workbenchRail->setObjectName(QStringLiteral("workbenchRail"));
 		_workbenchRail->setFixedWidth(70);
 		auto* railShell = new QVBoxLayout(_workbenchRail);
@@ -1362,7 +1371,7 @@ void MainWindow::setupWorkbenchUi()
 		"QToolButton#workbenchTool { border: 0; border-radius: 6px; padding: 2px; font-size: 11px; font-weight: 500; }"
 		"QToolButton#workbenchTool:hover { background: palette(midlight); }"
 		"QToolButton#workbenchTool::menu-indicator { image: none; }"
-		"QToolButton#workbenchTool:checked { background: palette(highlight); color: palette(highlighted-text); }"));
+		"QToolButton#workbenchTool:checked, QToolButton#workbenchTool[panelOn=\"true\"] { background: palette(highlight); color: palette(highlighted-text); }"));
 
 	_workbenchInspectorHeader = new QToolBar(tr("Inspector"), _rightPanelWindow);
 	_workbenchInspectorHeader->setObjectName(QStringLiteral("workbenchInspectorHeader"));
@@ -1589,6 +1598,36 @@ void MainWindow::updateWorkbenchDockTabs()
 		if (!isDockStrip) continue;
 		tabs->setMaximumHeight(_workbenchEnabled ? 0 : QWIDGETSIZE_MAX);
 		tabs->setVisible(!_workbenchEnabled);
+	}
+}
+
+void MainWindow::updateWorkbenchPanelStates()
+{
+	if (!_workbenchRail || !_workbenchEnabled || !_workbenchRail->isVisible()) return;
+	ModelViewer* doc = _activeDocument;
+	const auto open = [doc](auto* tag) {
+		using Panel = std::remove_pointer_t<decltype(tag)>;
+		const Panel* panel = doc ? doc->findChild<Panel*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+		return panel && panel->isVisible();
+	};
+	const struct { QString label; bool on; } states[] = {
+		{ tr("Model Tree"), doc && doc->isNavigationRevealed() },
+		{ tr("Measure"), open(static_cast<MeasurementDialog*>(nullptr)) },
+		{ tr("Annotate"), open(static_cast<AnnotationDialog*>(nullptr)) },
+		{ tr("Analysis"), open(static_cast<SurfaceAnalysisDialog*>(nullptr)) },
+		{ tr("Ray Trace"), open(static_cast<RtRenderDialog*>(nullptr)) },
+		{ tr("Plot 3D"), open(static_cast<Plot3DPanel*>(nullptr)) },
+		{ tr("Section"), ui->actionViewClipping->isChecked() },
+	};
+	for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>(QStringLiteral("workbenchTool"))) {
+		for (const auto& state : states) {
+			if (tool->text() != state.label) continue;
+			if (tool->property("panelOn").toBool() == state.on) break;
+			tool->setProperty("panelOn", state.on);
+			tool->style()->unpolish(tool);
+			tool->style()->polish(tool);
+			break;
+		}
 	}
 }
 

@@ -170,6 +170,7 @@ public:
 	void syncLightPositionUiToScene();
 
 	SceneTreeWidget* getTreeModel() { return treeWidgetModel; }
+	bool isNavigationRevealed() const { return _navigationRevealed; } // the Model Tree overlay is shown
 
 	// Aliases to MainWindow's single shared instances (used to be owned
 	// per-document via ui/ModelViewer.ui) - set once in the constructor,

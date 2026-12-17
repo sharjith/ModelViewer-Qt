@@ -305,6 +305,7 @@ private:
 	void updateWorkbenchCompactness();
 	void updateWorkbenchRailVisibility();
 	void updateWorkbenchSelectionTools();
+	void updateWorkbenchPanelStates();
 	void recordWorkbenchTool(const QString& id);
 	void toggleWorkbenchPin(const QString& id);
 	int _workbenchInspectorWidth = 450;

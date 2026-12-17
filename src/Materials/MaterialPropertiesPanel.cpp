@@ -46,6 +46,7 @@
 #include <QSignalBlocker>
 #include <QBoxLayout>
 #include <QGridLayout>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <QActionGroup>
 #include <functional>
@@ -574,46 +575,41 @@ void MaterialPropertiesPanel::arrangeWorkbenchLayout()
 	navLayout->addStretch();
 	mainLayout->insertWidget(0, nav);
 
-	// ---- Preview card stays visible in every section; its three selectors fold under "Preview settings" --------------
+	// ---- Preview card stays visible in every section; its three selectors sit beside it --------------
 	topLayout->removeWidget(_ui->previewFrame);
 	_ui->previewFrame->setParent(this);
 	mainLayout->insertWidget(1, _ui->previewFrame);
 	// A fixed preview height keeps the sphere the same size on every tab; the library list takes the rest.
-	_ui->previewWidget->setMinimumHeight(260);
-	_ui->previewWidget->setMaximumHeight(260);
 	// Same left/right inset as the library list and the tab pages below, so the card lines up on every tab.
 	previewGrid->setContentsMargins(3, 0, 3, 0);
 	// Keep the card and the tab row at their natural height; spare height goes to the library list / property pages.
 	_ui->previewFrame->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 	nav->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+	// The Web's compact layout puts the three selectors beside the preview, label above field, instead of folding them away.
 	auto* settings = new QWidget(_ui->previewFrame);
-	auto* settingsGrid = new QGridLayout(settings);
-	settingsGrid->setContentsMargins(0, 0, 0, 0);
-	settingsGrid->setVerticalSpacing(4);
-	int settingsRow = 0;
+	auto* settingsColumn = new QVBoxLayout(settings);
+	settingsColumn->setContentsMargins(0, 0, 0, 0);
+	settingsColumn->setSpacing(2);
 	for (auto pair : { qMakePair<QWidget*, QWidget*>(_ui->lblSampleModel, _ui->comboShape),
 		qMakePair<QWidget*, QWidget*>(_ui->lblLightingRig, _ui->comboEnv),
 		qMakePair<QWidget*, QWidget*>(_ui->lblTexMode, _ui->comboBoxTexMode) }) {
 		previewGrid->removeWidget(pair.first);
 		previewGrid->removeWidget(pair.second);
-		settingsGrid->addWidget(pair.first, settingsRow, 0);
-		settingsGrid->addWidget(pair.second, settingsRow, 1);
-		++settingsRow;
+		pair.second->setMinimumWidth(0);
+		pair.second->setSizePolicy(QSizePolicy::Ignored, pair.second->sizePolicy().verticalPolicy());
+		settingsColumn->addWidget(pair.first);
+		settingsColumn->addWidget(pair.second);
+		settingsColumn->addSpacing(4);
 	}
-	settingsGrid->setColumnStretch(1, 1);
-	settings->setVisible(false);
-	auto* settingsToggle = new QToolButton(_ui->previewFrame);
-	settingsToggle->setCheckable(true);
-	settingsToggle->setAutoRaise(true);
-	settingsToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-	settingsToggle->setArrowType(Qt::RightArrow);
-	settingsToggle->setText(tr("Preview settings"));
-	connect(settingsToggle, &QToolButton::toggled, settings, [settings, settingsToggle](bool on) {
-		settings->setVisible(on);
-		settingsToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-	});
-	previewGrid->addWidget(settingsToggle, 1, 0, 1, 2);
-	previewGrid->addWidget(settings, 2, 0, 1, 2);
+	settingsColumn->addStretch(1);
+	// Preview on the left (square), selectors in the remaining width on the right.
+	previewGrid->removeWidget(_ui->previewWidget);
+	_ui->previewWidget->setFixedSize(220, 220);
+	previewGrid->addWidget(_ui->previewWidget, 0, 0, Qt::AlignTop);
+	previewGrid->addWidget(settings, 0, 1);
+	previewGrid->setColumnStretch(0, 0);
+	previewGrid->setColumnStretch(1, 1);
+	previewGrid->setHorizontalSpacing(10);
 
 	// ---- Footer: Apply and Save stay at hand, everything else under "More actions" -------------------------------------
 	auto* footer = new QWidget(this);
