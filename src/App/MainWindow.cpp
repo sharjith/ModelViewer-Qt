@@ -1433,6 +1433,12 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
+	// Inspector text at the Web dock's 11.5 px (never larger than the application font); Classic restores the inherited font.
+	if (_rightPanelWindow) {
+		QFont inspectorFont = qApp->font();
+		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 11.5 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
+		_rightPanelWindow->setFont(enabled ? inspectorFont : QFont());
+	}
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
 	if (_plot3DControlsPanel) _plot3DControlsPanel->setCompactLayout(enabled);

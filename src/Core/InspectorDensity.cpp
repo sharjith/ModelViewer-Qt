@@ -1,6 +1,9 @@
 #include "InspectorDensity.h"
 
+#include <QBoxLayout>
 #include <QComboBox>
+#include <QFormLayout>
+#include <QGridLayout>
 #include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFontMetrics>
@@ -123,6 +126,30 @@ void setCompactFields(QWidget* root, bool compact)
             field->setProperty("densityOriginal", QVariant());
         }
     };
+    // Tighter gaps between rows and controls; the original spacing is kept on the layout so Classic restores it.
+    for (QLayout* layout : root->findChildren<QLayout*>()) {
+        if (auto* form = qobject_cast<QFormLayout*>(layout)) {
+            if (compact) {
+                if (!form->property("densitySpacing").isValid())
+                    form->setProperty("densitySpacing", QSize(form->horizontalSpacing(), form->verticalSpacing()));
+                form->setVerticalSpacing(4);   // Web: 28 px rows of 24 px fields
+                form->setHorizontalSpacing(6);  // Web: .prow gap 6 px
+            } else if (form->property("densitySpacing").isValid()) {
+                const QSize original = form->property("densitySpacing").toSize();
+                form->setHorizontalSpacing(original.width());
+                form->setVerticalSpacing(original.height());
+                form->setProperty("densitySpacing", QVariant());
+            }
+        } else if (qobject_cast<QBoxLayout*>(layout) || qobject_cast<QGridLayout*>(layout)) {
+            if (compact) {
+                if (!layout->property("densitySpacing").isValid()) layout->setProperty("densitySpacing", layout->spacing());
+                layout->setSpacing(6); // Web: gap 6 px
+            } else if (layout->property("densitySpacing").isValid()) {
+                layout->setSpacing(layout->property("densitySpacing").toInt());
+                layout->setProperty("densitySpacing", QVariant());
+            }
+        }
+    }
     for (auto* field : root->findChildren<QDoubleSpinBox*>()) restyle(field, true);
     for (auto* field : root->findChildren<QSpinBox*>()) restyle(field, true);
     for (auto* field : root->findChildren<QComboBox*>()) restyle(field, false);
