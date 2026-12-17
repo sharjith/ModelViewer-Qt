@@ -98,6 +98,7 @@
 #include <QSaveFile>
 #include <QLineEdit>
 #include <QMdiSubWindow>
+#include <QActionGroup>
 #include <QMenu>
 #include <QAbstractButton>
 #include <QMessageBox>
@@ -1008,7 +1009,29 @@ void ModelViewer::attachNavigationOverlay()
 	auto* summaryRow = new QHBoxLayout(treeSummary);
 	summaryRow->setContentsMargins(4, 0, 4, 0);
 	auto* selectedCount = new QLabel(treeSummary);
-	summaryRow->addWidget(selectedCount);
+	summaryRow->addWidget(selectedCount, 1);
+	// Model Tree options (Web: compact / comfortable rows), remembered between sessions.
+	auto* treeOptions = new QToolButton(treeSummary);
+	treeOptions->setText(QStringLiteral("\u22EF"));
+	treeOptions->setToolTip(tr("Model Tree options"));
+	treeOptions->setAutoRaise(true);
+	treeOptions->setPopupMode(QToolButton::InstantPopup);
+	auto* densityMenu = new QMenu(treeOptions);
+	auto* densityGroup = new QActionGroup(densityMenu);
+	const bool comfortable = QSettings().value(QStringLiteral("UI/workbenchTreeDensity"), QStringLiteral("compact")).toString() == QLatin1String("comfortable");
+	for (const bool comfortableRows : { false, true }) {
+		QAction* action = densityMenu->addAction(comfortableRows ? tr("Comfortable rows") : tr("Compact rows"));
+		action->setCheckable(true);
+		action->setChecked(comfortableRows == comfortable);
+		densityGroup->addAction(action);
+		connect(action, &QAction::triggered, this, [this, comfortableRows]() {
+			QSettings().setValue(QStringLiteral("UI/workbenchTreeDensity"), comfortableRows ? QStringLiteral("comfortable") : QStringLiteral("compact"));
+			if (treeWidgetModel) treeWidgetModel->setRowPadding(comfortableRows ? 4 : 0);
+		});
+	}
+	treeOptions->setMenu(densityMenu);
+	summaryRow->addWidget(treeOptions);
+	treeWidgetModel->setRowPadding(comfortable ? 4 : 0);
 	if (auto* treeLayout = qobject_cast<QVBoxLayout*>(modelNavigationWidget->layout()))
 		treeLayout->insertWidget(2, treeSummary);
 	const auto refreshTreeSummary = [this, selectedCount]() {

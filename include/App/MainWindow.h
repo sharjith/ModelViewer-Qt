@@ -16,6 +16,7 @@ class QAction;
 class QMenu;
 class QTabWidget;
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QMdiArea;
 class QMdiSubWindow;
@@ -240,6 +241,8 @@ private:
 	void showWorkbenchCommandPalette();
 	// workspace 0..3 (View, Inspect, Edit, Visualize) lists only that workspace's commands; -1 lists everything.
 	void showCommandPalette(int workspace);
+	// The Web's "Mesh tools" launcher: one dialog with the mesh, measurement and analysis tools as a grid.
+	void showWorkbenchToolBox();
 	void updateWorkbenchHeader();
 	void showWorkbenchInspectorRoute(int route);
 	void updateWorkbenchDockTabs();
@@ -293,6 +296,13 @@ private:
 	struct WorkbenchTool { QString label; QIcon icon; std::function<void()> run; };
 	QHash<QString, WorkbenchTool> _workbenchTools;
 	bool _workbenchToolsReady = false;
+	QStringList _workbenchToolOrder; // registration order of the tool ids, for the narrow-window Tools menu
+	QComboBox* _workbenchWorkspaceSelect = nullptr;
+	QAction* _workbenchWorkspacesAction = nullptr;
+	QAction* _workbenchWorkspaceSelectAction = nullptr;
+	QAction* _workbenchToolsLauncherAction = nullptr;
+	// Below 740 px (the Web breakpoint) the workspace tabs fold into a selector and the rail into a Tools menu.
+	void updateWorkbenchCompactness();
 	void recordWorkbenchTool(const QString& id);
 	void toggleWorkbenchPin(const QString& id);
 	int _workbenchInspectorWidth = 330;

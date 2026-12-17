@@ -191,6 +191,15 @@ class OverlayTreeItemDelegate : public QStyledItemDelegate
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
 
+    int rowPadding = 0;
+
+    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        size.setHeight(size.height() + 2 * rowPadding);
+        return size;
+    }
+
     void paint(QPainter* painter,
                const QStyleOptionViewItem& option,
                const QModelIndex& index) const override
@@ -3026,4 +3035,13 @@ void SceneTreeWidget::applyCutStyleRecursive(QTreeWidgetItem* item, bool isCut)
 
     for (int i = 0; i < item->childCount(); ++i)
         applyCutStyleRecursive(item->child(i), isCut);
+}
+
+void SceneTreeWidget::setRowPadding(int pixels)
+{
+    if (auto* delegate = dynamic_cast<OverlayTreeItemDelegate*>(itemDelegate())) {
+        delegate->rowPadding = std::max(0, pixels);
+        scheduleDelayedItemsLayout();
+        viewport()->update();
+    }
 }

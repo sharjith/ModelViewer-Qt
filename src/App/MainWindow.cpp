@@ -16,7 +16,9 @@
 #include <QFont>
 #include <QMouseEvent>
 #include <QPainterPath>
+#include <QComboBox>
 #include <QDialog>
+#include <QGridLayout>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QListWidget>
@@ -541,6 +543,8 @@ MainWindow::MainWindow(QWidget* parent)
 		for (QDockWidget* dock : { documentDock, _propertiesDock, _environmentDock })
 		{
 			dock->setProperty("dockTitleHidden", true);
+			// The three Inspector panels stay one tabbed group: they cannot be dragged out, floated or rearranged.
+			dock->setFeatures(QDockWidget::DockWidgetClosable);
 			connect(dock, &QDockWidget::topLevelChanged, dock, [dock](bool floating) {
 				dock->setProperty("dockTitleHidden", !floating);
 				dock->style()->unpolish(dock);
@@ -1246,7 +1250,41 @@ void MainWindow::setupWorkbenchUi()
 		"QTabBar#workbenchWorkspaces::tab { padding: 6px 14px; margin: 1px; border: 1px solid transparent; border-radius: 7px; }"
 		"QTabBar#workbenchWorkspaces::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"
 		"QTabBar#workbenchWorkspaces::tab:hover:!selected { background: palette(midlight); }"));
-	_workbenchHeader->addWidget(_workbenchWorkspaces);
+	_workbenchWorkspacesAction = _workbenchHeader->addWidget(_workbenchWorkspaces);
+	// Narrow windows: the same four workspaces as a selector, and the rail's tools as one menu (Web: workspace select + Tools).
+	_workbenchWorkspaceSelect = new QComboBox(_workbenchHeader);
+	for (int i = 0; i < _workbenchWorkspaces->count(); ++i) _workbenchWorkspaceSelect->addItem(_workbenchWorkspaces->tabText(i));
+	_workbenchWorkspaceSelect->setToolTip(tr("Workspace"));
+	_workbenchWorkspaceSelectAction = _workbenchHeader->addWidget(_workbenchWorkspaceSelect);
+	_workbenchWorkspaceSelectAction->setVisible(false);
+	connect(_workbenchWorkspaceSelect, &QComboBox::activated, _workbenchWorkspaces, &QTabBar::setCurrentIndex);
+	connect(_workbenchWorkspaces, &QTabBar::currentChanged, _workbenchWorkspaceSelect, [this](int index) {
+		const QSignalBlocker blocker(_workbenchWorkspaceSelect);
+		_workbenchWorkspaceSelect->setCurrentIndex(index);
+	});
+	auto* toolsLauncher = new QToolButton(_workbenchHeader);
+	toolsLauncher->setText(tr("Tools"));
+	toolsLauncher->setIcon(QIcon(QStringLiteral(":/icons/res/workbench_search.svg")));
+	toolsLauncher->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	toolsLauncher->setPopupMode(QToolButton::InstantPopup);
+	auto* toolsMenu = new QMenu(toolsLauncher);
+	toolsLauncher->setMenu(toolsMenu);
+	connect(toolsMenu, &QMenu::aboutToShow, toolsMenu, [this, toolsMenu]() {
+		toolsMenu->clear();
+		const int workspace = _workbenchWorkspaces->currentIndex();
+		const QString prefix = QString::number(workspace) + QLatin1Char('|');
+		for (const QString& id : std::as_const(_workbenchToolOrder)) {
+			if (!id.startsWith(prefix)) continue;
+			const auto found = _workbenchTools.constFind(id);
+			if (found == _workbenchTools.constEnd()) continue;
+			const WorkbenchTool entry = found.value();
+			toolsMenu->addAction(entry.icon, entry.label, this, [this, id, run = entry.run]() { recordWorkbenchTool(id); run(); });
+		}
+		toolsMenu->addSeparator();
+		toolsMenu->addAction(tr("All tools..."), this, [this, workspace]() { showCommandPalette(workspace <= 3 ? workspace : -1); });
+	});
+	_workbenchToolsLauncherAction = _workbenchHeader->addWidget(toolsLauncher);
+	_workbenchToolsLauncherAction->setVisible(false);
 	connect(_workbenchWorkspaces, &QTabBar::currentChanged, this, &MainWindow::populateWorkbenchRail);
 
 	auto* spacer = new QWidget(_workbenchHeader);
@@ -1381,6 +1419,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	updateMdiClip();
 	const bool railVisible = enabled && (!_workbenchRailToggle || _workbenchRailToggle->isChecked());
 	if (_workbenchRail) _workbenchRail->setVisible(railVisible);
+	updateWorkbenchCompactness();
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
@@ -1540,6 +1579,52 @@ void MainWindow::updateWorkbenchHeader()
 void MainWindow::showWorkbenchCommandPalette()
 {
 	showCommandPalette(-1);
+}
+
+void MainWindow::showWorkbenchToolBox()
+{
+	QDialog dialog(this);
+	dialog.setWindowTitle(tr("Mesh, measurement and analysis tools"));
+	auto* grid = new QGridLayout(&dialog);
+	grid->setSpacing(6);
+	int index = 0;
+	const auto addTool = [&](const QIcon& icon, const QString& label, bool enabled, std::function<void()> run) {
+		auto* tool = new QToolButton(&dialog);
+		tool->setIcon(icon);
+		tool->setIconSize(QSize(40, 40));
+		tool->setText(label);
+		tool->setToolTip(label);
+		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+		tool->setFixedSize(112, 86);
+		tool->setEnabled(enabled);
+		connect(tool, &QToolButton::clicked, &dialog, [&dialog, run = std::move(run)]() {
+			dialog.accept();
+			QTimer::singleShot(0, [run]() { run(); }); // after the dialog has closed
+		});
+		grid->addWidget(tool, index / 4, index % 4);
+		++index;
+	};
+	const auto fromAction = [&](QAction* action) {
+		if (!action) return;
+		addTool(action->icon(), QString(action->text()).remove(QLatin1Char('&')).remove(QStringLiteral("...")).trimmed(),
+			action->isEnabled(), [action]() { action->trigger(); });
+	};
+	const auto icon = [](const char* name) { return QIcon(QStringLiteral(":/icons/res/") + QLatin1String(name) + QStringLiteral(".png")); };
+	const auto analysis = [this](const char* command) {
+		return [this, command]() { if (auto* child = activeMdiChild()) child->executeToolCommand(QLatin1String(command)); };
+	};
+	const bool haveModel = activeMdiChild() != nullptr;
+	fromAction(ui->actionMeasure);
+	fromAction(ui->actionAnnotate);
+	for (QAction* action : { ui->actionShrinkWrap, ui->actionSubdivideSurface, ui->actionReconstructSurface,
+		ui->actionRepairMesh, ui->actionFillHoles, ui->actionPurgeRedundantNodes, ui->actionGenerateUVs })
+		fromAction(action);
+	addTool(icon("surface_analysis"), tr("Surface Analysis"), haveModel, analysis("analysis"));
+	addTool(icon("curvature_analysis"), tr("Curvature / Zebra"), haveModel, analysis("curvature"));
+	addTool(icon("wall_thickness"), tr("Wall Thickness"), haveModel, analysis("thickness"));
+	addTool(icon("deviation_analysis"), tr("Deviation"), haveModel, analysis("deviation"));
+	fromAction(ui->actionMassProperties);
+	dialog.exec();
 }
 
 void MainWindow::showCommandPalette(int workspace)
@@ -1803,6 +1888,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		if (workspace > 3) return QString();
 		const QString id = QString::number(workspace) + QLatin1Char('|') + label;
 		_workbenchTools.insert(id, { label, art, std::move(run) });
+		if (!_workbenchToolOrder.contains(id)) _workbenchToolOrder.append(id);
 		return id;
 	};
 	const auto trackedTool = [this](QToolButton* tool, const QString& id) {
@@ -2001,12 +2087,8 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	} else if (workspace == 2) {
 		custom(tr("Transform"), icon("transformations"), [this]() { showTransformationsPropertiesPage(); });
 		custom(tr("Materials"), icon("material"), [this]() { showMaterialsPropertiesPage(); });
-		group(tr("Mesh tools"), icon("mesh"), [this](QMenu* menu) {
-			for (QAction* action : { ui->actionShrinkWrap, ui->actionSubdivideSurface, ui->actionReconstructSurface,
-				ui->actionRepairMesh, ui->actionFillHoles }) menu->addAction(action);
-			menu->addSeparator();
-			menu->addAction(ui->actionPurgeRedundantNodes);
-		});
+		// A plain button like the Web's: it opens the tool launcher (no hold popup).
+		custom(tr("Mesh tools"), icon("mesh"), [this]() { showWorkbenchToolBox(); });
 		group(tr("Merge"), icon("merge_selected"), [this, &icon, &onViewer](QMenu* menu) {
 			menu->addAction(icon("duplicate_meshes"), tr("Duplicate"), this, onViewer(&ModelViewer::duplicateSelectedItems));
 			menu->addAction(icon("split_by_connectivity"), tr("Split by Connectivity"), this, onViewer(&ModelViewer::splitSelectedMeshesByConnectivity));
@@ -2398,8 +2480,17 @@ ModelViewer* MainWindow::createMdiChild()
 void MainWindow::resizeEvent(QResizeEvent* event)
 {
 	QMainWindow::resizeEvent(event);
+	updateWorkbenchCompactness();
+}
+
+void MainWindow::updateWorkbenchCompactness()
+{
 	if (!_workbenchEnabled || !_workbenchRail || !_workbenchRailToggle) return;
-	_workbenchRail->setVisible(_workbenchRailToggle->isChecked());
+	const bool narrow = width() < 740;
+	if (_workbenchWorkspacesAction) _workbenchWorkspacesAction->setVisible(!narrow);
+	if (_workbenchWorkspaceSelectAction) _workbenchWorkspaceSelectAction->setVisible(narrow);
+	if (_workbenchToolsLauncherAction) _workbenchToolsLauncherAction->setVisible(narrow);
+	_workbenchRail->setVisible(!narrow && _workbenchRailToggle->isChecked());
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
@@ -3179,6 +3270,14 @@ void MainWindow::readSettings()
 		restoreState(settings.value("dockStateNativeMdi").toByteArray());
 		if (_rightPanelWindow)
 			_rightPanelWindow->restoreState(settings.value("dockStateRightPanel").toByteArray());
+	}
+	// A layout saved before panels became non-detachable may hold floating or split Inspector docks: put them back.
+	if (_rightPanelWindow && _documentDock && _propertiesDock && _environmentDock) {
+		for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
+			if (dock->isFloating()) dock->setFloating(false);
+		const QList<QDockWidget*> tabbed = _rightPanelWindow->tabifiedDockWidgets(_documentDock);
+		if (!tabbed.contains(_propertiesDock)) _rightPanelWindow->tabifyDockWidget(_documentDock, _propertiesDock);
+		if (!tabbed.contains(_environmentDock)) _rightPanelWindow->tabifyDockWidget(_propertiesDock, _environmentDock);
 	}
 
 	// _documentTabSplitter's handle position isn't part of QMainWindow's own

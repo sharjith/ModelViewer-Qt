@@ -38,6 +38,8 @@ class SceneTreeWidget : public QTreeWidget
     Q_OBJECT
 
 public:
+    // Extra pixels above and below every row (0 = compact rows, the default; Workbench offers comfortable rows).
+    void setRowPadding(int pixels);
     // Data roles stored on QTreeWidgetItem instances
     enum ItemDataRole
     {
