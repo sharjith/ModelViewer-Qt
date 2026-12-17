@@ -90,6 +90,7 @@
 #include "MaterialPropertiesPanel.h"
 #include "ObjectTransformPanel.h"
 #include "VisualizationEnvironmentPanel.h"
+#include "InspectorDensity.h"
 #include "Plot3DPanel.h"
 #include "Plot3DControlsPanel.h"
 #include "MaterialPreviewWidget.h"
@@ -1382,6 +1383,11 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
+	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
+	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
+	if (_plot3DControlsPanel) _plot3DControlsPanel->setCompactLayout(enabled);
+	InspectorDensity::setCompactFields(_simulationPanel, enabled);
+	if (_materialPropertiesPanel) _materialPropertiesPanel->setCompactLayout(enabled);
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget()) {
 			auto* viewport = viewer->getViewportWidget();
@@ -1632,6 +1638,22 @@ private:
 	QTimer* _timer = nullptr;
 	bool _held = false;
 };
+
+// The "n selected" strip sits at the top centre of the viewport unless the user dragged it; the dragged position is
+// stored as a fraction of the free space so it survives resizing.
+void placeSelectionStrip(const QWidget* viewport, QWidget* bar)
+{
+	const int freeX = std::max(0, viewport->width() - bar->width());
+	const int freeY = std::max(0, viewport->height() - bar->height());
+	int x = freeX / 2, y = 12;
+	const QVariant stored = QSettings().value(QStringLiteral("UI/workbenchSelectionStrip"));
+	if (stored.isValid()) {
+		const QPointF fraction = stored.toPointF();
+		x = int(std::lround(fraction.x() * freeX));
+		y = int(std::lround(fraction.y() * freeY));
+	}
+	bar->move(std::clamp(x, 0, freeX), std::clamp(y, 0, freeY));
+}
 
 // The Clipping Planes presets, in the order of the classic toolbar flyout (see ViewToolbar.cpp).
 struct SectionPreset { const char* icon; const char* name; bool xy, yz, zx, box; };
@@ -2081,6 +2103,10 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	selectionRow->setContentsMargins(7, 3, 3, 3);
 	selectionRow->setSpacing(3);
 	auto* count = new QLabel(selectionBar);
+	count->setObjectName(QStringLiteral("workbenchSelectionHandle"));
+	count->setCursor(Qt::SizeAllCursor);
+	count->setToolTip(tr("Drag to move this toolbar; double-click to put it back at the top"));
+	count->installEventFilter(this);
 	selectionRow->addWidget(count);
 	auto addSelectionAction = [selectionBar, selectionRow, this](const char* iconName, const QString& label, std::function<void()> run) {
 		auto* tool = new QToolButton(selectionBar);
@@ -2104,12 +2130,12 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	selectionMore->setMenu(ui->menuSelection);
 	selectionRow->addWidget(selectionMore);
 	selectionBar->adjustSize();
-	selectionBar->move((viewport->width() - selectionBar->width()) / 2, 12);
+	placeSelectionStrip(viewport, selectionBar);
 	const auto updateSelectionBar = [this, viewer, viewport, controls, selectionBar, count]() {
 		const int selected = viewer->getSelectedUuids().size();
 		count->setText(tr("%1 selected").arg(selected));
 		selectionBar->adjustSize();
-		selectionBar->move((viewport->width() - selectionBar->width()) / 2, 12);
+		placeSelectionStrip(viewport, selectionBar);
 		selectionBar->setVisible(_workbenchEnabled && selected > 0);
 		if (selectionBar->isVisible()) selectionBar->raise();
 	};
@@ -2277,6 +2303,35 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 		placeWorkbenchInspectorCard();
 	if (watched == _mdiClip && event->type() == QEvent::Resize)
 		updateMdiClip();
+	if (auto* handle = qobject_cast<QLabel*>(watched); handle && handle->objectName() == QLatin1String("workbenchSelectionHandle")) {
+		QWidget* bar = handle->parentWidget();
+		QWidget* viewport = bar ? bar->parentWidget() : nullptr;
+		const auto* mouse = dynamic_cast<QMouseEvent*>(event);
+		if (viewport && mouse) {
+			if (event->type() == QEvent::MouseButtonPress && mouse->button() == Qt::LeftButton) {
+				handle->setProperty("dragOffset", viewport->mapFromGlobal(mouse->globalPosition().toPoint()) - bar->pos());
+				return true;
+			}
+			if (event->type() == QEvent::MouseMove && (mouse->buttons() & Qt::LeftButton) && handle->property("dragOffset").isValid()) {
+				const QPoint target = viewport->mapFromGlobal(mouse->globalPosition().toPoint()) - handle->property("dragOffset").toPoint();
+				bar->move(std::clamp(target.x(), 0, std::max(0, viewport->width() - bar->width())),
+					std::clamp(target.y(), 0, std::max(0, viewport->height() - bar->height())));
+				return true;
+			}
+			if (event->type() == QEvent::MouseButtonRelease && handle->property("dragOffset").isValid()) {
+				handle->setProperty("dragOffset", QVariant());
+				const int freeX = std::max(1, viewport->width() - bar->width());
+				const int freeY = std::max(1, viewport->height() - bar->height());
+				QSettings().setValue(QStringLiteral("UI/workbenchSelectionStrip"), QPointF(double(bar->x()) / freeX, double(bar->y()) / freeY));
+				return true;
+			}
+			if (event->type() == QEvent::MouseButtonDblClick) {
+				QSettings().remove(QStringLiteral("UI/workbenchSelectionStrip"));
+				placeSelectionStrip(viewport, bar);
+				return true;
+			}
+		}
+	}
 	if (event->type() == QEvent::MouseButtonRelease && watched->objectName() == QLatin1String("workbenchHomeButton")) {
 		ui->actionStartPage->trigger();
 		return true;
@@ -2303,7 +2358,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 				controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
 				if (_workbenchEnabled) controls->raise();
 				if (auto* selection = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
-					selection->move((viewport->width() - selection->width()) / 2, 12); // top centre, as on the Web
+					placeSelectionStrip(viewport, selection);
 					if (_workbenchEnabled && selection->isVisible()) selection->raise();
 				}
 			}
