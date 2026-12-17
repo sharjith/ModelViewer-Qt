@@ -245,7 +245,7 @@ MainWindow::MainWindow(QWidget* parent)
 		shellLayout->setSpacing(0);
 		_workbenchRail = new QWidget(_workbenchShell);
 		_workbenchRail->setObjectName(QStringLiteral("workbenchRail"));
-		_workbenchRail->setFixedWidth(78);
+		_workbenchRail->setFixedWidth(70);
 		auto* railShell = new QVBoxLayout(_workbenchRail);
 		railShell->setContentsMargins(0, 0, 0, 0);
 		auto* railScroll = new QScrollArea(_workbenchRail);
@@ -1184,7 +1184,7 @@ void MainWindow::setupWorkbenchUi()
 	_documentTabs->setElideMode(Qt::ElideRight);
 	_documentTabs->installEventFilter(this);
 	_documentTabs->setStyleSheet(QStringLiteral(
-		"QTabBar::tab { padding: 6px 12px; margin-right: 2px; border: 1px solid transparent; border-bottom: 0;"
+		"QTabBar::tab { padding: 3px 12px; margin-right: 2px; border: 1px solid transparent; border-bottom: 0;"
 		" border-top-left-radius: 8px; border-top-right-radius: 8px; background: rgba(128, 128, 128, 28); }"
 		"QTabBar::tab:hover:!selected { background: rgba(128, 128, 128, 60); }"
 		"QTabBar::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"));
@@ -1342,12 +1342,12 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchInspectorHeader->addWidget(inspectorSpacer);
 	auto* expand = _workbenchInspectorHeader->addAction(tr("Expand"));
 	expand->setObjectName(QStringLiteral("workbenchExpandAction"));
-	expand->setIcon(style()->standardIcon(QStyle::SP_TitleBarMaxButton));
+	expand->setIcon(QIcon(QStringLiteral(":/icons/res/inspector_expand.svg")));
 	expand->setToolTip(tr("Expand Inspector"));
 	expand->setCheckable(true);
 	_workbenchExpandAction = expand;
 	connect(expand, &QAction::toggled, this, [this, expand](bool expanded) {
-		expand->setIcon(style()->standardIcon(expanded ? QStyle::SP_TitleBarNormalButton : QStyle::SP_TitleBarMaxButton));
+		expand->setIcon(QIcon(expanded ? QStringLiteral(":/icons/res/inspector_restore.svg") : QStringLiteral(":/icons/res/inspector_expand.svg")));
 		expand->setToolTip(expanded ? tr("Restore Inspector") : tr("Expand Inspector"));
 		setWorkbenchInspectorExpanded(expanded);
 		if (expanded) _workbenchInspectorToggle->setChecked(true);
@@ -1358,7 +1358,7 @@ void MainWindow::setupWorkbenchUi()
 	connect(_workbenchCardEscape, &QShortcut::activated, expand, [expand]() { expand->setChecked(false); });
 	auto* closeInspector = _workbenchInspectorHeader->addAction(tr("Close"));
 	closeInspector->setObjectName(QStringLiteral("workbenchCloseAction"));
-	closeInspector->setIcon(style()->standardIcon(QStyle::SP_TitleBarCloseButton));
+	closeInspector->setIcon(QIcon(QStringLiteral(":/icons/res/inspector_close.svg")));
 	closeInspector->setToolTip(tr("Close Inspector"));
 	connect(closeInspector, &QAction::triggered, _workbenchInspectorToggle, &QToolButton::click);
 
@@ -1391,6 +1391,15 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
+	for (QTabWidget* tabs : { _documentTabWidget, _documentSecondaryTabWidget }) {
+		if (!tabs) continue;
+		// Rounded tab tops like the document tabs; Classic keeps the native look.
+		tabs->tabBar()->setStyleSheet(enabled ? QStringLiteral(
+			"QTabBar::tab { padding: 4px 10px; margin-right: 2px; border: 1px solid transparent; border-bottom: 0;"
+			" border-top-left-radius: 7px; border-top-right-radius: 7px; background: rgba(128, 128, 128, 28); }"
+			"QTabBar::tab:hover:!selected { background: rgba(128, 128, 128, 60); }"
+			"QTabBar::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }") : QString());
+	}
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
 	if (_plot3DControlsPanel) _plot3DControlsPanel->setCompactLayout(enabled);
@@ -1442,7 +1451,7 @@ protected:
 		QPainterPath outside;
 		outside.addRect(QRectF(rect()));
 		QPainterPath card;
-		card.addRoundedRect(QRectF(rect()), 12, 12);
+		card.addRoundedRect(QRectF(rect()), 8, 8);
 		QPainter painter(this);
 		painter.setRenderHint(QPainter::Antialiasing);
 		painter.fillPath(outside.subtracted(card), window()->palette().color(QPalette::Window));
@@ -1454,16 +1463,24 @@ protected:
 void MainWindow::updateWorkbenchRounding()
 {
 	if (_rightPanelWindow) {
-		// Same antialiased corner overlay as the viewer, so both cards have exactly the same radius.
 		QWidget* overlay = _rightPanelWindow->findChild<QWidget*>(QStringLiteral("workbenchInspectorCorners"), Qt::FindDirectChildrenOnly);
 		if (!overlay) {
 			overlay = new RoundedCornerOverlay(_rightPanelWindow);
 			overlay->setObjectName(QStringLiteral("workbenchInspectorCorners"));
 		}
-		_rightPanelWindow->clearMask();
-		overlay->setGeometry(_rightPanelWindow->rect());
-		overlay->setVisible(_workbenchEnabled);
-		if (_workbenchEnabled) overlay->raise();
+		if (_workbenchEnabled && _workbenchInspectorFloating && _rightPanelWindow->width() > 0 && _rightPanelWindow->height() > 0) {
+			// Floating card: what is outside its corners is the canvas, so the corners are cut away rather than painted.
+			overlay->hide();
+			QPainterPath path;
+			path.addRoundedRect(QRectF(_rightPanelWindow->rect()), 8, 8);
+			_rightPanelWindow->setMask(QRegion(path.toFillPolygon().toPolygon()));
+		} else {
+			// Docked: same antialiased corner overlay as the viewer.
+			_rightPanelWindow->clearMask();
+			overlay->setGeometry(_rightPanelWindow->rect());
+			overlay->setVisible(_workbenchEnabled);
+			if (_workbenchEnabled) overlay->raise();
+		}
 	}
 }
 
@@ -1521,7 +1538,7 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		_rightPanelWindow->setObjectName(QStringLiteral("rightPanelWindow"));
 		_rightPanelWindow->setAttribute(Qt::WA_StyledBackground);
 		_rightPanelWindow->setStyleSheet(QStringLiteral(
-			"QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); border-radius: 10px; }"));
+			"QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); border-radius: 8px; }"));
 		_rightPanelSplitter->installEventFilter(this);
 		placeWorkbenchInspectorCard();
 		_rightPanelWindow->show();
@@ -1539,6 +1556,7 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		const int total = std::max(1, _rightPanelSplitter->width());
 		_rightPanelSplitter->setSizes({ std::max(1, total - _workbenchInspectorWidth), _workbenchInspectorWidth });
 	}
+	QTimer::singleShot(0, this, [this]() { updateWorkbenchRounding(); });
 }
 
 void MainWindow::showWorkbenchInspectorRoute(int route)
@@ -1868,7 +1886,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		if (!action) return;
 		auto* tool = new QToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
-		tool->setFixedSize(72, 70);
+		tool->setFixedSize(66, 68);
 		tool->setIconSize(QSize(34, 34));
 		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
 		tool->setToolTip(action->text());
@@ -1890,7 +1908,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	const auto custom = [this, workspace, &track, &trackedTool](const QString& label, const QIcon& art, std::function<void()> run) {
 		auto* tool = new QToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
-		tool->setFixedSize(72, 70);
+		tool->setFixedSize(66, 68);
 		tool->setIconSize(QSize(34, 34));
 		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
 		tool->setIcon(art);
@@ -1916,7 +1934,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		const std::function<void()> recentRun = click ? click : firstClick;
 		auto* tool = new HoldToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
-		tool->setFixedSize(72, 70);
+		tool->setFixedSize(66, 68);
 		tool->setIconSize(QSize(34, 34));
 		tool->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
 		tool->setIcon(art);
@@ -2117,7 +2135,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			auto* note = new QLabel(tr("Tools you use appear here"), _workbenchRail);
 			note->setWordWrap(true);
 			note->setAlignment(Qt::AlignCenter);
-			note->setFixedWidth(72);
+			note->setFixedWidth(66);
 			_workbenchRailLayout->addWidget(note);
 		}
 		separator();
@@ -2125,7 +2143,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		fromName("actionOpen", tr("Open"));
 		auto* recent = new QToolButton(_workbenchRail);
 		recent->setObjectName(QStringLiteral("workbenchTool"));
-		recent->setFixedSize(72, 70);
+		recent->setFixedSize(66, 68);
 		recent->setIcon(icon("recent_files"));
 		recent->setIconSize(QSize(34, 34));
 		recent->setText(tr("Recent files"));

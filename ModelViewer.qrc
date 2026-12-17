@@ -145,6 +145,9 @@
         <file>res/simulation.svg</file>
         <file>res/compare_results.svg</file>
         <file>res/layout.svg</file>
+        <file>res/inspector_expand.svg</file>
+        <file>res/inspector_restore.svg</file>
+        <file>res/inspector_close.svg</file>
         <file>res/workbench_search.svg</file>
         <file>res/curvature_analysis.png</file>
         <file>res/wall_thickness.png</file>
