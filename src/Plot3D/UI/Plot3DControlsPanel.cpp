@@ -1,6 +1,7 @@
 #include "Plot3DControlsPanel.h"
 
 #include "ModelViewer.h"
+#include "InspectorDensity.h"
 #include "ViewportWidget.h"
 
 #include <QCheckBox>
@@ -73,6 +74,15 @@ namespace
 			return QStyledItemDelegate::eventFilter(object, event);
 		}
 	};
+}
+
+void Plot3DControlsPanel::setCompactLayout(bool compact)
+{
+	for (QGroupBox* box : { _axesGroup, _notesGroup }) {
+		InspectorDensity::makeCollapsible(box, true);
+		InspectorDensity::setCollapsingEnabled(box, compact);
+	}
+	InspectorDensity::setCompactFields(this, compact);
 }
 
 Plot3DControlsPanel::Plot3DControlsPanel(QWidget* parent)

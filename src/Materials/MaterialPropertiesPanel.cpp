@@ -1,3 +1,4 @@
+#include "InspectorDensity.h"
 #include "ChannelPackingEditorDialog.h"
 #include "Material.h"
 #include "LanguageManager.h"
@@ -525,6 +526,20 @@ MaterialPropertiesPanel::MaterialPropertiesPanel(QWidget* parent)
 		connect(_ui->wireframeCheck, &QCheckBox::toggled, this, &MaterialPropertiesPanel::onWireframeToggled);
 	if (_ui->unlitCheck)
 		connect(_ui->unlitCheck, &QCheckBox::toggled, this, &MaterialPropertiesPanel::onUnlitToggled);
+}
+
+void MaterialPropertiesPanel::setCompactLayout(bool compact)
+{
+	const std::pair<QGroupBox*, bool> groups[] = {
+		{ _ui->grpMain, true }, { _ui->grpClearcoat, false }, { _ui->grpSheen, false }, { _ui->grpIridescence, false },
+		{ _ui->grpTransmissionIOR, false }, { _ui->grpSpecular, false }, { _ui->grpAnisotropy, false },
+		{ _ui->grpDiffuseTransmission, false },
+	};
+	for (const auto& group : groups) {
+		InspectorDensity::makeCollapsible(group.first, group.second);
+		InspectorDensity::setCollapsingEnabled(group.first, compact);
+	}
+	InspectorDensity::setCompactFields(this, compact);
 }
 
 void MaterialPropertiesPanel::arrangeWorkbenchLayout()

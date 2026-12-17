@@ -1,3 +1,4 @@
+#include "InspectorDensity.h"
 #include "VisualizationEnvironmentPanel.h"
 #include "ui_VisualizationEnvironmentPanel.h"
 #include "ViewportWidget.h"
@@ -67,6 +68,24 @@ namespace
 		}
 		outOffset = bestDelta;
 	}
+}
+
+void VisualizationEnvironmentPanel::setCompactLayout(bool compact)
+{
+	// Lighting, its Punctual lights and the Sky box start open as on the Web; the rest start collapsed.
+	struct Section { QGroupBox* box; bool open; };
+	const Section sections[] = {
+		{ ui->groupBoxLighting, true }, { ui->groupBoxPunctualLights, true },
+		{ ui->groupBoxLightPosition, false }, { ui->groupBoxLightColors, false },
+		{ ui->groupBoxEnvironment, true }, { ui->groupBoxSkyBox, true },
+		{ ui->groupBoxShadows, false }, { ui->groupBoxFloor, false }, { ui->groupBoxShadowCatcher, false },
+	};
+	for (const Section& section : sections) {
+		InspectorDensity::makeCollapsible(section.box, section.open);
+		InspectorDensity::setCollapsingEnabled(section.box, compact);
+	}
+	InspectorDensity::setCompactFields(this, compact);
+	ui->scrollArea->setMinimumWidth(compact ? 0 : 450);
 }
 
 VisualizationEnvironmentPanel::VisualizationEnvironmentPanel(QWidget* parent)

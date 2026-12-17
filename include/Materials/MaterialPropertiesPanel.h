@@ -43,6 +43,8 @@ class MaterialPropertiesPanel : public QWidget
 {
 	Q_OBJECT
 public:
+	// Workbench layout: collapsible texture groups (the main group starts open) and compact fields.
+	void setCompactLayout(bool compact);
 	explicit MaterialPropertiesPanel(QWidget* parent = nullptr);
 	~MaterialPropertiesPanel() override;
 

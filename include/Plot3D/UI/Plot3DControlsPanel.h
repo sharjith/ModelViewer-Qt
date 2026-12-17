@@ -26,6 +26,8 @@ class Plot3DControlsPanel : public QWidget
 	Q_OBJECT
 public:
 	explicit Plot3DControlsPanel(QWidget* parent = nullptr);
+	// Workbench layout: collapsible Axes / Text notes sections and compact fields.
+	void setCompactLayout(bool compact);
 	void setModelViewer(ModelViewer* viewer);
 	void retranslate();
 

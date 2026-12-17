@@ -27,6 +27,8 @@ class VisualizationEnvironmentPanel : public QWidget
 
 public:
 	explicit VisualizationEnvironmentPanel(QWidget* parent = nullptr);
+	// Workbench layout: collapsible sections, compact fields and a lower minimum width (Classic keeps the .ui design).
+	void setCompactLayout(bool compact);
 	~VisualizationEnvironmentPanel();
 
 	// Initialization - MUST be called after panel is created
