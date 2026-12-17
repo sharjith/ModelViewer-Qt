@@ -19,6 +19,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QListWidget>
@@ -1436,6 +1437,9 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
 	if (_plot3DControlsPanel) _plot3DControlsPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_simulationPanel, enabled);
+	if (_simulationPanel)
+		for (QGroupBox* section : _simulationPanel->findChildren<QGroupBox*>())
+			InspectorDensity::setCollapsingEnabled(section, enabled);
 	if (_materialPropertiesPanel) _materialPropertiesPanel->setCompactLayout(enabled);
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget()) {
@@ -2138,7 +2142,21 @@ void MainWindow::populateWorkbenchRail(int workspace)
 				[this]() { showPlot3DControls(); });
 		}, [this]() { showPlot3DControls(); });
 	} else {
-		// Recent: pinned tools first, then the tools used last (right-click a tool in any workspace to pin it).
+		// Static entries on top, below the Model Tree: Start Page, Open and Recent files (not recently used commands).
+		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
+		fromName("actionOpen", tr("Open"));
+		auto* recent = new QToolButton(_workbenchRail);
+		recent->setObjectName(QStringLiteral("workbenchTool"));
+		recent->setFixedSize(66, 68);
+		recent->setIcon(icon("recent_files"));
+		recent->setIconSize(QSize(34, 34));
+		recent->setText(tr("Recent files"));
+		recent->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+		recent->setPopupMode(QToolButton::InstantPopup);
+		recent->setMenu(recentFilesMenu());
+		_workbenchRailLayout->addWidget(recent);
+		separator();
+		// Then the pinned tools first, then the tools used last (right-click a tool in any workspace to pin it).
 		const QStringList pins = QSettings().value(QStringLiteral("UI/workbenchPinnedTools")).toStringList();
 		QStringList shown = pins;
 		for (const QString& id : QSettings().value(QStringLiteral("UI/workbenchRecentTools")).toStringList().mid(0, 8))
@@ -2164,19 +2182,6 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			note->setFixedWidth(66);
 			_workbenchRailLayout->addWidget(note);
 		}
-		separator();
-		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
-		fromName("actionOpen", tr("Open"));
-		auto* recent = new QToolButton(_workbenchRail);
-		recent->setObjectName(QStringLiteral("workbenchTool"));
-		recent->setFixedSize(66, 68);
-		recent->setIcon(icon("recent_files"));
-		recent->setIconSize(QSize(34, 34));
-		recent->setText(tr("Recent files"));
-		recent->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-		recent->setPopupMode(QToolButton::InstantPopup);
-		recent->setMenu(recentFilesMenu());
-		_workbenchRailLayout->addWidget(recent);
 	}
 	_workbenchRailLayout->addStretch();
 	custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
@@ -2505,6 +2510,16 @@ void MainWindow::updateWorkbenchCompactness()
 	if (_workbenchWorkspaceSelectAction) _workbenchWorkspaceSelectAction->setVisible(narrow);
 	if (_workbenchToolsLauncherAction) _workbenchToolsLauncherAction->setVisible(narrow);
 	_workbenchRail->setVisible(!narrow && _workbenchRailToggle->isChecked());
+	// The Web turns the dock into an overlay below 900 px; here the docked Inspector gives the viewer room instead,
+	// once when the window shrinks past that width (a later manual drag is left alone).
+	const bool small = width() < 900;
+	if (small && !_workbenchSmallWindow && _rightPanelSplitter && !_workbenchInspectorFloating) {
+		const QList<int> sizes = _rightPanelSplitter->sizes();
+		const int total = sizes.value(0) + sizes.value(1);
+		if (sizes.value(1) > 0 && total > 0 && sizes.value(1) > total * 0.4)
+			_rightPanelSplitter->setSizes({ total - static_cast<int>(total * 0.4), static_cast<int>(total * 0.4) });
+	}
+	_workbenchSmallWindow = small;
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)

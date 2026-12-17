@@ -1,5 +1,6 @@
 #include "SimulationPanel.h"
 
+#include "InspectorDensity.h"
 #include "LengthUnits.h"
 #include "ResultUnits.h"
 #include "SimulationGlyphs.h"
@@ -14,6 +15,7 @@
 #include <QHBoxLayout>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QDoubleSpinBox>
 #include <QDoubleValidator>
 #include <QLabel>
@@ -179,17 +181,31 @@ void SimulationPanel::buildUi()
 	scroll->setWidgetResizable(true);
 	scroll->setFrameShape(QFrame::NoFrame);
 	auto* content = new QWidget(scroll);
-	auto* form = new QFormLayout(content);
-	form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-	// This panel can be docked very narrowly and is also used with themes/translations whose controls have larger
-	// size hints. Never let the scroll area's resizable widget squeeze the form below its real minimum: once the
-	// minimum is reached, scrolling is preferable to controls sharing or painting over the same space.
-	form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-	form->setSizeConstraint(QLayout::SetMinimumSize);
-	form->setHorizontalSpacing(std::max(8, form->horizontalSpacing()));
-	form->setVerticalSpacing(std::max(6, form->verticalSpacing()));
+	// The controls are grouped into sections (collapsible in the Workbench layout, see InspectorDensity); each section
+	// is its own form and `form` always points at the current one, so the rows below are added unchanged.
+	auto* sections = new QVBoxLayout(content);
+	sections->setContentsMargins(0, 0, 0, 0);
+	sections->setSizeConstraint(QLayout::SetMinimumSize);
+	QFormLayout* form = nullptr;
+	const auto beginSection = [&](const QString& id, const QString& title, bool open) {
+		auto* box = new QGroupBox(title, content);
+		box->setObjectName(QStringLiteral("simulationSection_") + id);
+		box->setFlat(true);
+		sections->addWidget(box);
+		form = new QFormLayout(box);
+		form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+		// This panel can be docked very narrowly and is also used with themes/translations whose controls have larger
+		// size hints. Never let the scroll area's resizable widget squeeze the form below its real minimum: once the
+		// minimum is reached, scrolling is preferable to controls sharing or painting over the same space.
+		form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+		form->setSizeConstraint(QLayout::SetMinimumSize);
+		form->setHorizontalSpacing(std::max(8, form->horizontalSpacing()));
+		form->setVerticalSpacing(std::max(6, form->verticalSpacing()));
+		InspectorDensity::makeCollapsible(box, open);
+	};
 	content->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Minimum);
 
+	beginSection(QStringLiteral("result"), tr("Result"), true);
 	// ---- Which result: a document can hold several. Picking one selects its mesh; it can be hidden or closed.
 	_resultCombo = new QComboBox(content);
 	_resultCombo->setToolTip(tr("The simulation results in this document. Selecting one\n"
@@ -229,6 +245,7 @@ void SimulationPanel::buildUi()
 	_compareLinkCheck->setChecked(QSettings().value(QStringLiteral("Simulation/compareLinkCameras"), false).toBool());
 	form->addRow(_compareLinkCheck);
 
+	beginSection(QStringLiteral("source"), tr("Source and field"), true);
 	_fileLabel = new QLabel(content);
 	_fileLabel->setWordWrap(true);
 	_fileLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -274,6 +291,7 @@ void SimulationPanel::buildUi()
 	_unitStatusLabel->setWordWrap(true);
 	form->addRow(_unitStatusLabel);
 
+	beginSection(QStringLiteral("range"), tr("Colour range"), true);
 	_rangeModeCombo = new QComboBox(content);
 	_rangeModeCombo->addItem(tr("Automatic (data range)"), 1);
 	_rangeModeCombo->addItem(tr("Custom"), 2);
@@ -321,6 +339,7 @@ void SimulationPanel::buildUi()
 	                                  "values. Only applies to a cell field."));
 	form->addRow(_averageCellsCheck);
 
+	beginSection(QStringLiteral("deform"), tr("Deformed shape"), false);
 	// ---- Deformed shape: the displacement field times a scale factor added to the geometry.
 	_deformCheck = new QCheckBox(tr("Show deformed shape"), content);
 	form->addRow(_deformCheck);
@@ -344,6 +363,7 @@ void SimulationPanel::buildUi()
 	_deformInfoLabel->setWordWrap(true);
 	form->addRow(_deformInfoLabel);
 
+	beginSection(QStringLiteral("arrows"), tr("Vector arrows"), false);
 	// ---- Vector arrows: one arrow per sampled point of the surface along a 3-component field, coloured by magnitude.
 	_glyphCheck = new QCheckBox(tr("Show vector arrows"), content);
 	_glyphCheck->setToolTip(tr("Draw an arrow along a vector field (velocity, displacement\n"
@@ -386,6 +406,7 @@ void SimulationPanel::buildUi()
 	_glyphInfoLabel->setWordWrap(true);
 	form->addRow(_glyphInfoLabel);
 
+	beginSection(QStringLiteral("tensor"), tr("Tensor glyphs"), false);
 	// ---- Tensor glyphs: one ellipsoid per sampled point along a 6-component symmetric tensor field (stress),
 	// coloured by its von Mises equivalent. Field, size and count are chosen here like the vector arrows' (the field
 	// defaults to chooseDefaultTensorField).
@@ -423,6 +444,7 @@ void SimulationPanel::buildUi()
 	connect(_tensorGlyphCountSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { if (!_updating) emitState(); });
 	connect(_tensorGlyphScaleSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double) { if (!_updating) emitState(); });
 
+	beginSection(QStringLiteral("volume"), tr("Volume rendering"), false);
 	// ---- Direct volume rendering: regular-grid resampling of a node scalar followed by GPU ray marching.
 	_volumeCheck = new QCheckBox(tr("Show as volume"), content);
 	_volumeCheck->setToolTip(tr("Show the field throughout the model as a translucent cloud.\n"
@@ -444,6 +466,7 @@ void SimulationPanel::buildUi()
 	_volumeInfoLabel->setWordWrap(true);
 	form->addRow(_volumeInfoLabel);
 
+	beginSection(QStringLiteral("cuts"), tr("Cuts and iso-surfaces"), false);
 	// ---- Cutting the volume: the field on the cut of the Clipping Planes, and iso-surfaces of a node field.
 	_sectionCheck = new QCheckBox(tr("Colour the Clipping Plane cut with the field"), content);
 	_sectionCheck->setToolTip(tr("Switch on a Clipping Plane (the Clipping Planes editor);\n"
@@ -468,6 +491,7 @@ void SimulationPanel::buildUi()
 	_sliceInfoLabel->setWordWrap(true);
 	form->addRow(_sliceInfoLabel);
 
+	beginSection(QStringLiteral("streams"), tr("Streamlines"), false);
 	// ---- Streamlines: curves along a node vector field through the volume.
 	_streamCheck = new QCheckBox(tr("Show streamlines"), content);
 	_streamCheck->setToolTip(tr("Curves that follow a vector field (velocity ...) through the\n"
@@ -494,6 +518,7 @@ void SimulationPanel::buildUi()
 	_streamInfoLabel->setWordWrap(true);
 	form->addRow(_streamInfoLabel);
 
+	beginSection(QStringLiteral("charts"), tr("Notes and charts"), true);
 	_noteLabel = new QLabel(content);
 	_noteLabel->setWordWrap(true);
 	form->addRow(_noteLabel);
@@ -538,6 +563,7 @@ void SimulationPanel::buildUi()
 	// overlap text after a theme/font/DPI change, particularly in compound form rows. Polish first so stylesheet
 	// metrics are included, then make the resulting height a hard floor. Width remains flexible and is handled by
 	// the form's wrapping plus the scroll area's horizontal scrollbar.
+	sections->addStretch(1);
 	fitControlHeights();
 
 	scroll->setWidget(content);
