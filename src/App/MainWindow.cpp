@@ -1326,6 +1326,7 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchRailToggle->setChecked(!QSettings().value(QStringLiteral("UI/workbenchRailCollapsed"), false).toBool());
 	// The header chevron drives this state; the button itself is not shown (a second control for the same thing).
 	_workbenchRailToggle->hide();
+	_workbenchHeader->addAction(ui->actionNew); // a new empty document, next to Open
 	_workbenchHeader->addAction(ui->actionOpen);
 	// A thin drawn chevron (like the Web's), in the theme's text colour, so it centres on the row exactly.
 	const auto chevron = [this](bool pointLeft) {
@@ -1355,7 +1356,14 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchInspectorToggle->setIcon(QIcon(":/icons/res/properties.png"));
 	_workbenchInspectorToggle->setText(tr("Inspector"));
 	_workbenchInspectorToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	// Highlighted while the Inspector is open, like the rail's "on" tools.
+	_workbenchInspectorToggle->setStyleSheet(QStringLiteral(
+		"QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); border-radius: 5px; }"));
 	_workbenchHeader->addWidget(_workbenchInspectorToggle);
+	if (_rightPanelSplitter)
+		connect(_rightPanelSplitter, &QSplitter::splitterMoved, _workbenchInspectorToggle, [this]() {
+			_workbenchInspectorToggle->setChecked(_rightPanelSplitter->sizes().value(1) > 0);
+		});
 	connect(_workbenchInspectorToggle, &QToolButton::clicked, this, [this](bool checked) {
 		if (!_rightPanelSplitter) return;
 		if (_workbenchInspectorFloating && _workbenchExpandAction) _workbenchExpandAction->setChecked(false);
@@ -1440,6 +1448,9 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	updateMdiClip();
 	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
+	// The Inspector header has the one Close button, so the individual panels drop their own title-bar close button.
+	for (QDockWidget* dock : { documentDock, _propertiesDock, _environmentDock })
+		if (dock) dock->setFeatures(enabled ? QDockWidget::NoDockWidgetFeatures : QDockWidget::DockWidgetClosable);
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
@@ -1657,6 +1668,8 @@ void MainWindow::updateWorkbenchHeader()
 		for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>())
 			if (tool->property("recentTool").toBool()) tool->setEnabled(_activeDocument != nullptr);
 	}
+	if (_workbenchInspectorToggle && _rightPanelSplitter)
+		_workbenchInspectorToggle->setChecked(_rightPanelSplitter->sizes().value(1) > 0);
 	_workbenchDocumentName->setText(_workbenchDocumentName->fontMetrics().elidedText(name, Qt::ElideMiddle, 200));
 	_workbenchDocumentName->setToolTip(name);
 }

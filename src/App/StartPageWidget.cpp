@@ -86,6 +86,40 @@ namespace
 		QPixmap _source;
 	};
 
+	// The page background: the splash artwork as a faint backdrop under a window-colour wash, like the Web's start page
+	// (cover-fitted and centred, 86% of the chrome colour over it).
+	class StartCanvasWidget : public QWidget
+	{
+	public:
+		explicit StartCanvasWidget(const QPixmap& pixmap, QWidget* parent = nullptr)
+			: QWidget(parent), _source(pixmap) {}
+
+	protected:
+		void paintEvent(QPaintEvent*) override
+		{
+			QPainter painter(this);
+			const QColor window = palette().color(QPalette::Window);
+			painter.fillRect(rect(), window);
+			if (!_source.isNull() && width() > 0 && height() > 0)
+			{
+				if (_cache.isNull() || _cacheSize != size())
+				{
+					_cache = _source.scaled(size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+					_cacheSize = size();
+				}
+				painter.drawPixmap((width() - _cache.width()) / 2, (height() - _cache.height()) / 2, _cache);
+				QColor wash = window;
+				wash.setAlphaF(0.86);
+				painter.fillRect(rect(), wash);
+			}
+		}
+
+	private:
+		QPixmap _source;
+		QPixmap _cache;
+		QSize _cacheSize;
+	};
+
 	// Square, rounded button filled edge to edge with a thumbnail and a translucent label banner along the bottom.
 	class SampleTile : public QAbstractButton
 	{
@@ -379,7 +413,7 @@ void StartPageWidget::buildUi()
 	outer->addWidget(scroll);
 
 	// The page fills the whole tab; the scroll area only matters when the window is smaller than the content needs.
-	auto* canvas = new QWidget(scroll);
+	auto* canvas = new StartCanvasWidget(QPixmap(QStringLiteral(":/icons/res/Splashscreen.png")), scroll);
 	canvas->setObjectName(QStringLiteral("startCanvas"));
 	scroll->setWidget(canvas);
 	auto* canvasLayout = new QVBoxLayout(canvas);
@@ -780,24 +814,23 @@ void StartPageWidget::applyTheme()
 	accentWash.setAlpha(35);
 
 	setStyleSheet(QStringLiteral(
-		"QWidget#startCanvas { background: %1; }"
-		"QFrame#panel { background: %2; border: 1px solid %3; border-radius: 10px; }"
-		"QFrame#panelHighlighted { background: %4; border: 1px solid %5; border-radius: 10px; }"
-		"QFrame#hero { border: 1px solid %3; border-radius: 14px; }"
-		"QFrame#heroCard { background: %6; border: 1px solid %3; border-radius: 12px; }"
-		"QLabel#panelTitle { background: transparent; border: none; font-size: 13pt; font-weight: 600; color: %7; }"
-		"QLabel#heroTitle { background: transparent; border: none; font-size: 22px; font-weight: 700; color: %7; }"
-		"QLabel#bodyText { background: transparent; border: none; font-size: 10.5pt; color: %8; }"
-		"QLabel#badge { background: %5; border: none; border-radius: 8px; padding: 1px 8px; font-size: 9pt; font-weight: 700; color: %9; }"
+		"QFrame#panel { background: %1; border: 1px solid %2; border-radius: 10px; }"
+		"QFrame#panelHighlighted { background: %3; border: 1px solid %4; border-radius: 10px; }"
+		"QFrame#hero { border: 1px solid %2; border-radius: 14px; }"
+		"QFrame#heroCard { background: %5; border: 1px solid %2; border-radius: 12px; }"
+		"QLabel#panelTitle { background: transparent; border: none; font-size: 13pt; font-weight: 600; color: %6; }"
+		"QLabel#heroTitle { background: transparent; border: none; font-size: 22px; font-weight: 700; color: %6; }"
+		"QLabel#bodyText { background: transparent; border: none; font-size: 10.5pt; color: %7; }"
+		"QLabel#badge { background: %4; border: none; border-radius: 8px; padding: 1px 8px; font-size: 9pt; font-weight: 700; color: %8; }"
 		"QScrollArea#videoScroll, QWidget#videoRow, QScrollArea#recentScroll, QWidget#recentHost, QScrollArea#newsScroll, QWidget#newsHost { background: transparent; border: none; }"
-		"QToolButton#arrowButton { background: %2; color: %7; border: 1px solid %3; border-radius: 6px; min-width: 28px; min-height: 28px; }"
-		"QToolButton#arrowButton:hover { border: 1px solid %5; }"
-		"QLabel#creditText { background: transparent; border: none; font-size: 8.5pt; color: %8; }"
+		"QToolButton#arrowButton { background: %1; color: %6; border: 1px solid %2; border-radius: 6px; min-width: 28px; min-height: 28px; }"
+		"QToolButton#arrowButton:hover { border: 1px solid %4; }"
+		"QLabel#creditText { background: transparent; border: none; font-size: 8.5pt; color: %7; }"
 		"QPushButton { min-height: 36px; padding: 0 16px; font-size: 11pt; border-radius: 8px; }"
-		"QPushButton#primaryAction { background: %5; color: %9; border: none; }"
-		"QPushButton#primaryAction:hover { background: %5; border: 2px solid %7; }"
-		"QPushButton#secondaryAction { background: %2; color: %7; border: 1px solid %3; }"
-		"QPushButton#secondaryAction:hover { border: 1px solid %5; }")
-		.arg(hex(window), hex(base), hex(mid), hex(accentWash), hex(accent), hex(cardBackground), hex(text), hex(dim), hex(accentText)));
+		"QPushButton#primaryAction { background: %4; color: %8; border: none; }"
+		"QPushButton#primaryAction:hover { background: %4; border: 2px solid %6; }"
+		"QPushButton#secondaryAction { background: %1; color: %6; border: 1px solid %2; }"
+		"QPushButton#secondaryAction:hover { border: 1px solid %4; }")
+		.arg(hex(base), hex(mid), hex(accentWash), hex(accent), hex(cardBackground), hex(text), hex(dim), hex(accentText)));
 	_applyingTheme = false;
 }
