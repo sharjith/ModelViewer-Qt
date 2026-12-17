@@ -305,12 +305,11 @@ private:
 	void updateWorkbenchCompactness();
 	void recordWorkbenchTool(const QString& id);
 	void toggleWorkbenchPin(const QString& id);
-	int _workbenchInspectorWidth = 380;
+	int _workbenchInspectorWidth = 450;
 	bool _workbenchInspectorWidthFitted = false;
 	void fitWorkbenchInspectorWidth();
 	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
 	bool _workbenchInspectorFloating = false;
-	bool _workbenchSmallWindow = false; // below 900 px the docked Inspector is limited to 40% of the window
 	// Workbench document tabs: a mirror of the MDI area's own tab bar, shown in the full-width top row. The MDI area is
 	// hosted in _mdiClip and shifted up so its own (still functional) bar is clipped out of sight.
 	QTabBar* _documentTabs = nullptr;

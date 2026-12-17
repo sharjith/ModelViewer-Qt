@@ -423,11 +423,12 @@ MainWindow::MainWindow(QWidget* parent)
 				child->getViewportWidget()->setSelectionHighlighting(checked);
 		});
 		auto* documentControlsRow = new QWidget();
-		auto* documentControlsLayout = new QHBoxLayout(documentControlsRow);
+		// One per line: side by side they clipped at the Inspector's 450 px minimum width.
+		auto* documentControlsLayout = new QVBoxLayout(documentControlsRow);
 		documentControlsLayout->setContentsMargins(4, 4, 4, 4);
+		documentControlsLayout->setSpacing(2);
 		documentControlsLayout->addWidget(_checkBoxAutoFitView);
 		documentControlsLayout->addWidget(_checkBoxSelectionHighlight);
-		documentControlsLayout->addStretch(1);
 
 		// Vertical splitter, not a fixed ratio - lets the user reclaim space
 		// for whichever group they're using more (e.g. widen Selections/States
@@ -1439,6 +1440,9 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 10.0 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
 		_rightPanelWindow->setFont(enabled ? inspectorFont : QFont());
 	}
+	// The Inspector cannot be narrowed below 450 px (dragging it narrower collapses it, as the header
+	// button does); making it wider is fine. Classic keeps its own limits.
+	if (_rightPanelWindow) _rightPanelWindow->setMinimumWidth(enabled ? 450 : 0);
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
 	if (enabled && !_workbenchInspectorWidthFitted && isVisible())
 		QTimer::singleShot(0, this, [this]() { fitWorkbenchInspectorWidth(); });
@@ -2518,16 +2522,6 @@ void MainWindow::updateWorkbenchCompactness()
 	if (_workbenchWorkspaceSelectAction) _workbenchWorkspaceSelectAction->setVisible(narrow);
 	if (_workbenchToolsLauncherAction) _workbenchToolsLauncherAction->setVisible(narrow);
 	_workbenchRail->setVisible(!narrow && _workbenchRailToggle->isChecked());
-	// The Web turns the dock into an overlay below 900 px; here the docked Inspector gives the viewer room instead,
-	// once when the window shrinks past that width (a later manual drag is left alone).
-	const bool shortWidth = width() < 900;
-	if (shortWidth && !_workbenchSmallWindow && _rightPanelSplitter && !_workbenchInspectorFloating) {
-		const QList<int> sizes = _rightPanelSplitter->sizes();
-		const int total = sizes.value(0) + sizes.value(1);
-		if (sizes.value(1) > 0 && total > 0 && sizes.value(1) > total * 0.4)
-			_rightPanelSplitter->setSizes({ total - static_cast<int>(total * 0.4), static_cast<int>(total * 0.4) });
-	}
-	_workbenchSmallWindow = shortWidth;
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
@@ -3355,14 +3349,23 @@ void MainWindow::writeSettings()
 }
 
 // Workbench: the Inspector opens at the width the user left it at; the first time (or after a reset) at the Web
-// dock's 380 px.
+// 450 px.
 void MainWindow::fitWorkbenchInspectorWidth()
 {
 	if (!_workbenchEnabled || !_rightPanelSplitter || _workbenchInspectorFloating || !isVisible()) return;
 	int width = QSettings().value("UI/workbenchInspectorWidthPx", 0).toInt();
 	if (width <= 0) {
-		width = 380; // the Web dock width; the pages fit it without a horizontal scroll bar
+		width = 450; // wide enough for the pages to fit without a horizontal scroll bar
 	}
+	// Diagnostic for choosing the Inspector's minimum width: what each scroll page really needs (see the log).
+	QStringList pageWidths;
+	for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
+		if (dock)
+			for (QScrollArea* area : dock->findChildren<QScrollArea*>())
+				if (area->widget())
+					pageWidths << QStringLiteral("%1/%2 min=%3 hint=%4").arg(dock->objectName(), area->widget()->metaObject()->className())
+						.arg(area->widget()->minimumSizeHint().width()).arg(area->widget()->sizeHint().width());
+	qInfo().noquote() << "Workbench Inspector page widths (px, plus about 28 for frame and scroll bar):" << pageWidths.join(QStringLiteral("; "));
 	_workbenchInspectorWidth = width;
 	_workbenchInspectorWidthFitted = true;
 	if (_rightPanelSplitter->sizes().value(1) > 0) {
