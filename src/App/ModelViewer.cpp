@@ -1002,6 +1002,7 @@ void ModelViewer::attachNavigationOverlay()
 	connect(navPinButton, &QToolButton::toggled, this, [](bool pinned) {
 		ModelViewer::setNavigationPinnedPreference(pinned);
 	});
+	if (QSettings().value(QStringLiteral("UI/compactTree"), false).toBool()) applyTreeDensity(true); // Comfortable is the tree's own default
 
 	// The overlay is an absolutely-positioned floating child of
 	// _viewportWidget (see attachOverlayPanel() below), not a normal
@@ -11040,4 +11041,12 @@ void ModelViewer::executeToolCommand(const QString& command)
     else if (command == QLatin1String("report")) { ReportExportDialog dialog(this, this); dialog.exec(); }
     else if (command == QLatin1String("batch")) { BatchRenderViewsDialog dialog(this, this); dialog.exec(); }
     else if (command == QLatin1String("texture_debug")) showTextureDebugPanel();
+}
+
+// Compact: tighter rows and a narrower indent in the Model Tree (Comfortable: 4 px row padding, the Web's comfortable rows).
+void ModelViewer::applyTreeDensity(bool compact)
+{
+	if (!treeWidgetModel) return;
+	treeWidgetModel->setRowPadding(compact ? 0 : 4);
+	treeWidgetModel->setIndentation(compact ? 12 : 20);
 }

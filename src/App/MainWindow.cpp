@@ -77,6 +77,8 @@
 #include <QSplitter>
 #include <QTabBar>
 #include <QToolBar>
+#include <QActionGroup>
+#include <QStackedWidget>
 #include <QToolButton>
 #include <QMenu>
 #include <memory>
@@ -420,7 +422,7 @@ MainWindow::MainWindow(QWidget* parent)
 		// tabs - single shared instances rebound to whichever document is
 		// active (see rebindSharedPanelsTo()), matching every other panel
 		// in this dock instead of being duplicated per document.
-		_checkBoxAutoFitView = new QCheckBox(tr("Auto Fit View On Hide/Show"));
+		_checkBoxAutoFitView = new QCheckBox(tr("Auto Fit View"));
 		_checkBoxAutoFitView->setToolTip(tr("Auto Fit View On Hide/Show"));
 		_checkBoxSelectionHighlight = new QCheckBox(tr("Selection Highlighting"));
 		_checkBoxSelectionHighlight->setToolTip(tr("Selection Highlighting in Viewer"));
@@ -433,12 +435,14 @@ MainWindow::MainWindow(QWidget* parent)
 				child->getViewportWidget()->setSelectionHighlighting(checked);
 		});
 		auto* documentControlsRow = new QWidget();
-		// One per line: side by side they clipped at the Inspector's 450 px minimum width.
-		auto* documentControlsLayout = new QVBoxLayout(documentControlsRow);
+		documentControlsRow->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+		// One row: the Auto Fit label is short (its tooltip has the full name) so both fit the Inspector's 450 px minimum width.
+		auto* documentControlsLayout = new QHBoxLayout(documentControlsRow);
 		documentControlsLayout->setContentsMargins(6, 2, 4, 2);
-		documentControlsLayout->setSpacing(0);
+		documentControlsLayout->setSpacing(14);
 		documentControlsLayout->addWidget(_checkBoxAutoFitView);
 		documentControlsLayout->addWidget(_checkBoxSelectionHighlight);
+		documentControlsLayout->addStretch(1);
 
 		// Vertical splitter, not a fixed ratio - lets the user reclaim space
 		// for whichever group they're using more (e.g. widen Selections/States
@@ -460,6 +464,25 @@ MainWindow::MainWindow(QWidget* parent)
 		_documentTabSplitter->setStretchFactor(0, 1);
 		_documentTabSplitter->setStretchFactor(1, 1);
 		_documentTabSplitter->setSizes({ 1000, 1000 });
+
+		// Each group folds to just its tab row (chevron at the tab row's right end) so an unused group - no variants, no saved
+		// selections - gives its height to the other one.
+		for (QTabWidget* tabs : { _documentTabWidget, _documentSecondaryTabWidget }) {
+			auto* fold = new QToolButton(tabs);
+			fold->setAutoRaise(true);
+			fold->setArrowType(Qt::DownArrow);
+			fold->setToolTip(tr("Fold or unfold this group"));
+			tabs->setCornerWidget(fold, Qt::TopRightCorner);
+			// Driven by clicks only (not a checkable button), so nothing else touching tool buttons can fold a group.
+			connect(fold, &QToolButton::clicked, tabs, [tabs, fold]() {
+				const bool open = fold->property("folded").toBool();
+				fold->setProperty("folded", !open);
+				fold->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+				if (auto* stack = tabs->findChild<QStackedWidget*>(QStringLiteral("qt_tabwidget_stackedwidget")))
+					stack->setVisible(open);
+				tabs->setMaximumHeight(open ? QWIDGETSIZE_MAX : tabs->tabBar()->sizeHint().height() + 6);
+			});
+		}
 
 		auto* documentTabContainer = new QWidget();
 		auto* documentTabContainerLayout = new QVBoxLayout(documentTabContainer);
@@ -1171,8 +1194,15 @@ void MainWindow::setupWorkbenchUi()
 		"QToolBar#workbenchTabsRow { border: 0; spacing: 6px; padding: 2px 7px 0 7px; }"
 		"QToolBar#workbenchTabsRow QToolButton { padding: 1px 4px; border-radius: 5px; }"
 		"QToolBar#workbenchTabsRow QToolButton:hover { background: palette(midlight); }"));
-	addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
-	addToolBarBreak(Qt::TopToolBarArea);
+	// Single-row header (restart to apply): the menu button and the document tabs move into the header row, so the
+	// separate tab row - about 36 px - is not used at all.
+	const bool singleRow = QSettings().value(QStringLiteral("UI/workbenchSingleRow"), false).toBool();
+	_workbenchTabsRow->setProperty("unused", singleRow);
+	if (singleRow) _workbenchTabsRow->hide();
+	else {
+		addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
+		addToolBarBreak(Qt::TopToolBarArea);
+	}
 	_workbenchHeader = new QToolBar(tr("Workbench"), this);
 	_workbenchHeader->setObjectName(QStringLiteral("workbenchHeader"));
 	_workbenchHeader->setMovable(false);
@@ -1194,9 +1224,41 @@ void MainWindow::setupWorkbenchUi()
 	auto* applicationMenu = new QMenu(menuButton);
 	for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
 		ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }) applicationMenu->addMenu(menu);
-	menuButton->setMenu(applicationMenu);
-	_workbenchTabsRow->addWidget(menuButton);
-	_documentTabs = new QTabBar(_workbenchTabsRow);
+	// One interface-density switch instead of separate options: Compact = icons-only rail, Inspector as a card over the
+	// viewport, document tabs in the header row (after a restart) and tighter Model Tree rows.
+	applicationMenu->addSeparator();
+	auto* densityMenu = applicationMenu->addMenu(tr("Interface density"));
+	auto* densityGroup = new QActionGroup(densityMenu);
+	auto* comfortable = densityMenu->addAction(tr("Comfortable"));
+	auto* compactMode = densityMenu->addAction(tr("Compact (more room for the model)"));
+	for (QAction* mode : { comfortable, compactMode }) {
+		mode->setCheckable(true);
+		densityGroup->addAction(mode);
+	}
+	(QSettings().value(QStringLiteral("UI/workbenchCompactRail"), false).toBool() ? compactMode : comfortable)->setChecked(true);
+	connect(compactMode, &QAction::toggled, this, [this](bool compact) {
+		QSettings settings;
+		const bool headerChanges = settings.value(QStringLiteral("UI/workbenchSingleRow"), false).toBool() != compact;
+		settings.setValue(QStringLiteral("UI/workbenchCompactRail"), compact);
+		settings.setValue(QStringLiteral("UI/workbenchInspectorOverlay"), compact);
+		settings.setValue(QStringLiteral("UI/workbenchSingleRow"), compact);
+		settings.setValue(QStringLiteral("UI/compactTree"), compact);
+		applyWorkbenchRailCompact();
+		if (_workbenchInspectorHeader)
+			if (auto* pinAction = _workbenchInspectorHeader->findChild<QAction*>(QStringLiteral("workbenchPinAction"))) pinAction->setVisible(compact);
+		for (ModelViewer* viewer : _viewers)
+			if (viewer) viewer->applyTreeDensity(compact);
+		// Re-open the Inspector in the new mode if it is open now.
+		if (_workbenchInspectorToggle && _workbenchInspectorToggle->isChecked()) {
+			if (_workbenchExpandAction) _workbenchExpandAction->setChecked(workbenchInspectorFloatsOnOpen());
+			if (!workbenchInspectorFloatsOnOpen() && _rightPanelSplitter)
+				_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - _workbenchInspectorWidth), _workbenchInspectorWidth });
+		}
+		if (headerChanges)
+			statusBar()->showMessage(tr("The single-row header applies after restarting the viewer"), 8000);
+	});	menuButton->setMenu(applicationMenu);
+	(singleRow ? _workbenchHeader : _workbenchTabsRow)->addWidget(menuButton);
+	_documentTabs = new QTabBar(singleRow ? static_cast<QWidget*>(_workbenchHeader) : _workbenchTabsRow);
 	_documentTabs->setObjectName(QStringLiteral("workbenchDocumentTabs"));
 	_documentTabs->setDocumentMode(true);
 	_documentTabs->setExpanding(false);
@@ -1208,7 +1270,7 @@ void MainWindow::setupWorkbenchUi()
 	_documentTabs->setElideMode(Qt::ElideRight);
 	_documentTabs->installEventFilter(this);
 	_documentTabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-	_workbenchTabsRow->addWidget(_documentTabs);
+	if (!singleRow) _workbenchTabsRow->addWidget(_documentTabs); // single-row: added to the header, before its spacer
 	connect(_documentTabs, &QTabBar::currentChanged, this, [this](int index) {
 		if (_syncingDocumentTabs || index < 0) return;
 		if (auto* real = _mdiArea->findChild<QTabBar*>()) real->setCurrentIndex(index);
@@ -1307,6 +1369,45 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchToolsLauncherAction->setVisible(false);
 	connect(_workbenchWorkspaces, &QTabBar::currentChanged, this, &MainWindow::populateWorkbenchRail);
 
+	if (singleRow) {
+		_workbenchHeader->addWidget(_documentTabs);
+		// Window list at the right end of the tab strip: every open document, the current one ticked.
+		auto* windowList = new QToolButton(_workbenchHeader);
+		{
+			// Two overlapping windows drawn in the text colour (the menu indicator supplies the drop-down arrow).
+			const qreal ratio = devicePixelRatioF();
+			QPixmap glyph(QSize(18, 18) * ratio);
+			glyph.setDevicePixelRatio(ratio);
+			glyph.fill(Qt::transparent);
+			QPainter painter(&glyph);
+			painter.setRenderHint(QPainter::Antialiasing);
+			QPen pen(palette().color(QPalette::ButtonText), 1.4);
+			painter.setPen(pen);
+			painter.drawRoundedRect(QRectF(5.5, 2.5, 10, 8), 1.5, 1.5);
+			painter.setBrush(palette().color(QPalette::Button));
+			painter.drawRoundedRect(QRectF(2.5, 6.5, 10, 8), 1.5, 1.5);
+			painter.drawLine(QPointF(2.5, 9.0), QPointF(12.5, 9.0));
+			painter.end();
+			windowList->setIcon(QIcon(glyph));
+			windowList->setIconSize(QSize(18, 18));
+		}
+		windowList->setToolTip(tr("Open documents"));
+		windowList->setPopupMode(QToolButton::InstantPopup);
+		auto* windowMenu = new QMenu(windowList);
+		windowList->setMenu(windowMenu);
+		connect(windowMenu, &QMenu::aboutToShow, windowMenu, [this, windowMenu]() {
+			windowMenu->clear();
+			for (int i = 0; i < _documentTabs->count(); ++i) {
+				QAction* entry = windowMenu->addAction(_documentTabs->tabIcon(i), _documentTabs->tabText(i));
+				entry->setCheckable(true);
+				entry->setChecked(i == _documentTabs->currentIndex());
+				connect(entry, &QAction::triggered, this, [this, i]() { _documentTabs->setCurrentIndex(i); });
+			}
+		});
+		_workbenchHeader->addWidget(windowList);
+		_workbenchHeader->installEventFilter(this);
+		_workbenchWorkspaces->setUsesScrollButtons(false);
+	}
 	auto* spacer = new QWidget(_workbenchHeader);
 	spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	_workbenchHeader->addWidget(spacer);
@@ -1362,10 +1463,14 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchHeader->addWidget(_workbenchInspectorToggle);
 	if (_rightPanelSplitter)
 		connect(_rightPanelSplitter, &QSplitter::splitterMoved, _workbenchInspectorToggle, [this]() {
-			_workbenchInspectorToggle->setChecked(_rightPanelSplitter->sizes().value(1) > 0);
+			_workbenchInspectorToggle->setChecked(_workbenchInspectorFloating || _rightPanelSplitter->sizes().value(1) > 0);
 		});
 	connect(_workbenchInspectorToggle, &QToolButton::clicked, this, [this](bool checked) {
 		if (!_rightPanelSplitter) return;
+		if (checked && workbenchInspectorFloatsOnOpen() && _workbenchExpandAction) {
+			_workbenchExpandAction->setChecked(true); // opens the card over the viewport
+			return;
+		}
 		if (_workbenchInspectorFloating && _workbenchExpandAction) _workbenchExpandAction->setChecked(false);
 		const QList<int> sizes = _rightPanelSplitter->sizes();
 		if (checked) _rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - _workbenchInspectorWidth), _workbenchInspectorWidth });
@@ -1385,7 +1490,7 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchInspectorHeader->setObjectName(QStringLiteral("workbenchInspectorHeader"));
 	_workbenchInspectorHeader->setMovable(false);
 	_workbenchInspectorHeader->setFloatable(false);
-	_workbenchInspectorHeader->setStyleSheet(QStringLiteral("QToolBar#workbenchInspectorHeader { border: 0; border-bottom: 1px solid palette(mid); padding: 1px 3px; }"));
+	_workbenchInspectorHeader->setStyleSheet(QStringLiteral("QToolBar#workbenchInspectorHeader { border: 0; border-bottom: 1px solid palette(mid); padding: 1px 3px; } QToolBar#workbenchInspectorHeader QToolButton:checked { background: palette(highlight); color: palette(highlighted-text); border-radius: 5px; }"));
 	_rightPanelWindow->addToolBar(Qt::TopToolBarArea, _workbenchInspectorHeader);
 	_workbenchInspectorRoutes = new QTabBar(_workbenchInspectorHeader);
 	_workbenchInspectorRoutes->setExpanding(false);
@@ -1417,7 +1522,25 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchCardEscape = new QShortcut(QKeySequence(Qt::Key_Escape), _rightPanelWindow);
 	_workbenchCardEscape->setContext(Qt::WidgetWithChildrenShortcut);
 	_workbenchCardEscape->setEnabled(false);
-	connect(_workbenchCardEscape, &QShortcut::activated, expand, [expand]() { expand->setChecked(false); });
+	connect(_workbenchCardEscape, &QShortcut::activated, expand, [this, expand]() {
+		// An auto-hide card closes; the (Classic) expanded card goes back to docked.
+		if (workbenchInspectorFloatsOnOpen()) _workbenchInspectorToggle->click();
+		else expand->setChecked(false);
+	});
+	// Pin: docked (the viewport shrinks) instead of an auto-hide card over the viewport. Only in Compact mode.
+	auto* pin = _workbenchInspectorHeader->addAction(QString(QChar(0xD83D)) + QChar(0xDCCC));
+	pin->setObjectName(QStringLiteral("workbenchPinAction"));
+	pin->setCheckable(true);
+	pin->setChecked(QSettings().value(QStringLiteral("UI/workbenchInspectorPinned"), false).toBool());
+	pin->setVisible(QSettings().value(QStringLiteral("UI/workbenchInspectorOverlay"), false).toBool());
+	pin->setToolTip(tr("Pin the Inspector: dock it beside the model. Unpinned, it floats over the viewport and hides on a click in the viewport or Esc"));
+	connect(pin, &QAction::toggled, this, [this](bool pinned) {
+		QSettings().setValue(QStringLiteral("UI/workbenchInspectorPinned"), pinned);
+		if (!_workbenchExpandAction || !_workbenchInspectorToggle || !_workbenchInspectorToggle->isChecked()) return;
+		_workbenchExpandAction->setChecked(!pinned);
+		if (pinned && _rightPanelSplitter)
+			_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - _workbenchInspectorWidth), _workbenchInspectorWidth });
+	});
 	auto* closeInspector = _workbenchInspectorHeader->addAction(tr("Close"));
 	closeInspector->setObjectName(QStringLiteral("workbenchCloseAction"));
 	closeInspector->setIcon(QIcon(QStringLiteral(":/icons/res/inspector_close.svg")));
@@ -1444,7 +1567,11 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 		_workbenchLayoutAction->setChecked(enabled);
 	}
 	if (_workbenchHeader) _workbenchHeader->setVisible(enabled);
-	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled);
+	// A slim status bar in the Workbench: it only carries short messages.
+	statusBar()->setMaximumHeight(enabled ? 20 : QWIDGETSIZE_MAX);
+	statusBar()->setSizeGripEnabled(!enabled);
+	statusBar()->setStyleSheet(enabled ? QStringLiteral("QStatusBar { min-height: 0; } QStatusBar QLabel { padding: 0 6px; font-size: 11px; }") : QString());
+	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled && !_workbenchTabsRow->property("unused").toBool());
 	updateMdiClip();
 	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
@@ -1538,9 +1665,44 @@ void MainWindow::syncDocumentTabs()
 	});
 }
 
+// Compact mode, not pinned: the Inspector opens as an auto-hide card over the viewport.
+bool MainWindow::workbenchInspectorFloatsOnOpen() const
+{
+	return workbenchInspectorOverlay() && !QSettings().value(QStringLiteral("UI/workbenchInspectorPinned"), false).toBool();
+}
+
+bool MainWindow::workbenchInspectorOverlay() const
+{
+	return _workbenchEnabled && QSettings().value(QStringLiteral("UI/workbenchInspectorOverlay"), false).toBool();
+}
+
+// Icons-only rail: 46 px wide instead of 70, names stay in the tooltips.
+void MainWindow::applyWorkbenchRailCompact()
+{
+	if (!_workbenchRail) return;
+	const bool compact = QSettings().value(QStringLiteral("UI/workbenchCompactRail"), false).toBool();
+	const int railWidth = compact ? 46 : 70;
+	_workbenchRail->setFixedWidth(railWidth);
+	for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>(QStringLiteral("workbenchTool"))) {
+		tool->setFixedSize(compact ? 40 : 66, compact ? 42 : 68);
+		tool->setIconSize(compact ? QSize(28, 28) : QSize(34, 34));
+		tool->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextUnderIcon);
+		if (compact && tool->toolTip().isEmpty()) tool->setToolTip(tool->text());
+	}
+	for (QLabel* note : _workbenchRail->findChildren<QLabel*>()) note->setVisible(!compact);
+	if (auto* home = _workbenchHeader ? _workbenchHeader->findChild<QLabel*>(QStringLiteral("workbenchHomeButton")) : nullptr)
+		home->setFixedWidth(railWidth - (compact ? 0 : 6));
+}
 void MainWindow::placeWorkbenchInspectorCard()
 {
 	if (!_workbenchInspectorFloating || !_workbenchShell || !_rightPanelWindow) return;
+	if (workbenchInspectorOverlay()) {
+		// Overlay mode: a card on the right edge, as wide as the docked Inspector would be, over the viewport.
+		const int width = std::min(_workbenchInspectorWidth, _workbenchShell->width() - 40);
+		_rightPanelWindow->setGeometry(_workbenchShell->width() - width - 8, 8, width, _workbenchShell->height() - 16);
+		_rightPanelWindow->raise();
+		return;
+	}
 	// Cover the canvas area (everything right of the rail) with a margin, like the Web card.
 	const QRect area(_workbenchRail && _workbenchRail->isVisible() ? _workbenchRail->width() : 0, 0,
 		_workbenchShell->width() - (_workbenchRail && _workbenchRail->isVisible() ? _workbenchRail->width() : 0),
@@ -1559,6 +1721,20 @@ QString MainWindow::workbenchInspectorStyle() const
 	return sheet;
 }
 
+namespace {
+// Application-wide watcher for presses, installed only while an auto-hide Inspector card is open.
+class PressWatcher : public QObject {
+public:
+	std::function<void(QObject*)> onPress;
+	using QObject::QObject;
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override {
+		if (event->type() == QEvent::MouseButtonPress && onPress) onPress(watched);
+		return false;
+	}
+};
+}
+
 void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 {
 	if (!_rightPanelWindow || !_rightPanelSplitter || !_workbenchShell || expanded == _workbenchInspectorFloating) return;
@@ -1575,9 +1751,25 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		_rightPanelWindow->show();
 		_rightPanelWindow->raise();
 		if (_workbenchCardEscape) _workbenchCardEscape->setEnabled(true);
+		if (workbenchInspectorFloatsOnOpen()) {
+			// Auto-hide: a press in the viewport (the document area), not in the card, rail or a popup, closes the card.
+			auto* watcher = new PressWatcher(this);
+			watcher->setObjectName(QStringLiteral("workbenchPressWatcher"));
+			watcher->onPress = [this](QObject* target) {
+				auto* widget = qobject_cast<QWidget*>(target);
+				if (!widget || !_workbenchInspectorFloating || !_mdiArea) return;
+				if ((widget == _mdiArea || _mdiArea->isAncestorOf(widget)) && !_rightPanelWindow->isAncestorOf(widget))
+					QTimer::singleShot(0, this, [this]() { if (_workbenchInspectorFloating && _workbenchInspectorToggle->isChecked()) _workbenchInspectorToggle->click(); });
+			};
+			qApp->installEventFilter(watcher);
+		}
 	} else {
 		_workbenchInspectorFloating = false;
 		if (_workbenchCardEscape) _workbenchCardEscape->setEnabled(false);
+		if (auto* watcher = findChild<QObject*>(QStringLiteral("workbenchPressWatcher"), Qt::FindDirectChildrenOnly)) {
+			qApp->removeEventFilter(watcher);
+			watcher->deleteLater();
+		}
 		_rightPanelSplitter->removeEventFilter(this);
 		_rightPanelWindow->setStyleSheet(workbenchInspectorStyle());
 		_rightPanelSplitter->addWidget(_rightPanelWindow);
@@ -1592,7 +1784,9 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 void MainWindow::showWorkbenchInspectorRoute(int route)
 {
 	if (!_workbenchEnabled || !_documentDock || !_propertiesDock || !_environmentDock) return;
-	if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
+	if (workbenchInspectorFloatsOnOpen() && !_workbenchInspectorFloating && _workbenchExpandAction)
+		_workbenchExpandAction->setChecked(true);
+	else if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
 		_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - _workbenchInspectorWidth), _workbenchInspectorWidth });
 	if (_workbenchInspectorToggle) _workbenchInspectorToggle->setChecked(true);
 	if (route == 0) { _documentDock->show(); _documentDock->raise(); }
@@ -1680,7 +1874,7 @@ void MainWindow::updateWorkbenchHeader()
 			if (tool->property("recentTool").toBool()) tool->setEnabled(_activeDocument != nullptr);
 	}
 	if (_workbenchInspectorToggle && _rightPanelSplitter)
-		_workbenchInspectorToggle->setChecked(_rightPanelSplitter->sizes().value(1) > 0);
+		_workbenchInspectorToggle->setChecked(_workbenchInspectorFloating || _rightPanelSplitter->sizes().value(1) > 0);
 	_workbenchDocumentName->setText(_workbenchDocumentName->fontMetrics().elidedText(name, Qt::ElideMiddle, 200));
 	_workbenchDocumentName->setToolTip(name);
 }
@@ -2313,6 +2507,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	if (workspace <= 3) // Web Classic has no "All tools" in Recent
 		custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
 			[this, workspace]() { showCommandPalette(workspace); });
+	applyWorkbenchRailCompact();
 	updateSectionRailIcon();
 	updateWorkbenchHeader();
 	if (!_workbenchToolsReady) {
@@ -2588,7 +2783,7 @@ void MainWindow::retranslateUI()
 	}
 	if (_checkBoxAutoFitView)
 	{
-		_checkBoxAutoFitView->setText(tr("Auto Fit View On Hide/Show"));
+		_checkBoxAutoFitView->setText(tr("Auto Fit View"));
 		_checkBoxAutoFitView->setToolTip(tr("Auto Fit View On Hide/Show"));
 	}
 	if (_checkBoxSelectionHighlight)
@@ -2684,6 +2879,16 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
 	if (_workbenchInspectorFloating && watched == _rightPanelSplitter && event->type() == QEvent::Resize)
 		placeWorkbenchInspectorCard();
+	if (watched == _workbenchHeader && event->type() == QEvent::Resize && _documentTabs && _documentTabs->parentWidget() == _workbenchHeader) {
+		// Single-row header: the document tabs take what the other header widgets leave and scroll; the workspace tabs never do.
+		int used = 28;
+		for (QAction* action : _workbenchHeader->actions()) {
+			QWidget* widget = _workbenchHeader->widgetForAction(action);
+			if (!widget || widget == _documentTabs || !action->isVisible()) continue;
+			used += widget->sizeHint().width() + _workbenchHeader->layout()->spacing();
+		}
+		_documentTabs->setMaximumWidth(std::max(120, _workbenchHeader->width() - used));
+	}
 	if (watched == _mdiClip && event->type() == QEvent::Resize)
 		updateMdiClip();
 	if (auto* handle = qobject_cast<QLabel*>(watched); handle && handle->objectName() == QLatin1String("workbenchSelectionHandle")) {
@@ -2919,7 +3124,9 @@ void MainWindow::showSimulationResultsControls()
 	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(0);
 	if (_documentDock && _documentSecondaryTabWidget && _simulationPanel)
 	{
-		if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
+		if (workbenchInspectorFloatsOnOpen() && !_workbenchInspectorFloating && _workbenchExpandAction)
+			_workbenchExpandAction->setChecked(true);
+		else if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
 			_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - 320), 320 });
 		_documentDock->show();
 		_documentDock->raise();
@@ -2932,7 +3139,9 @@ void MainWindow::showPlot3DControls()
 	if (_workbenchEnabled && _workbenchInspectorRoutes) _workbenchInspectorRoutes->setCurrentIndex(0);
 	if (_documentDock && _documentSecondaryTabWidget && _plot3DControlsPanel)
 	{
-		if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
+		if (workbenchInspectorFloatsOnOpen() && !_workbenchInspectorFloating && _workbenchExpandAction)
+			_workbenchExpandAction->setChecked(true);
+		else if (_rightPanelSplitter && _rightPanelSplitter->sizes().value(1) == 0 && !_workbenchInspectorFloating)
 			_rightPanelSplitter->setSizes({ std::max(1, _rightPanelSplitter->width() - 320), 320 });
 		_documentDock->show();
 		_documentDock->raise();

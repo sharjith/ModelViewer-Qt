@@ -171,6 +171,7 @@ public:
 
 	SceneTreeWidget* getTreeModel() { return treeWidgetModel; }
 	bool isNavigationRevealed() const { return _navigationRevealed; } // the Model Tree overlay is shown
+	void applyTreeDensity(bool compact); // Comfortable or Compact Model Tree rows
 
 	// Aliases to MainWindow's single shared instances (used to be owned
 	// per-document via ui/ModelViewer.ui) - set once in the constructor,
