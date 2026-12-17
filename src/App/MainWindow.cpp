@@ -1449,7 +1449,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
 	// The Inspector header has the one Close button, so the individual panels drop their own title-bar close button.
-	for (QDockWidget* dock : { documentDock, _propertiesDock, _environmentDock })
+	for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
 		if (dock) dock->setFeatures(enabled ? QDockWidget::NoDockWidgetFeatures : QDockWidget::DockWidgetClosable);
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
 	ui->menuBar->setVisible(!enabled);
