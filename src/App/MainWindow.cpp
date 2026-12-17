@@ -1579,7 +1579,12 @@ void MainWindow::updateWorkbenchHeader()
 	// The tools act on a document; with only the Start Page open the rail is
 	// disabled, except in Recent (Start Page, Open, recent files).
 	if (_workbenchRail && _workbenchWorkspaces)
+	{
 		_workbenchRail->setEnabled(_activeDocument || _workbenchWorkspaces->currentIndex() == 4);
+		// In Recent only the file buttons work without a document; the pinned and recent tools need one.
+		for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>())
+			if (tool->property("recentTool").toBool()) tool->setEnabled(_activeDocument != nullptr);
+	}
 	_workbenchDocumentName->setText(_workbenchDocumentName->fontMetrics().elidedText(name, Qt::ElideMiddle, 200));
 	_workbenchDocumentName->setToolTip(name);
 }
@@ -2146,6 +2151,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			custom(entry.label, entry.icon, [this, id, run = entry.run]() { recordWorkbenchTool(id); run(); });
 			auto* tool = qobject_cast<QToolButton*>(_workbenchRailLayout->itemAt(_workbenchRailLayout->count() - 1)->widget());
 			if (!tool) continue;
+			tool->setProperty("recentTool", true); // needs a document, unlike Start Page / Open / Recent files
 			tool->setContextMenuPolicy(Qt::CustomContextMenu);
 			connect(tool, &QToolButton::customContextMenuRequested, tool, [this, id]() { toggleWorkbenchPin(id); });
 			tool->setToolTip(entry.label + (pins.contains(id) ? tr(" (pinned) - right-click to unpin") : tr(" - right-click to pin")));
