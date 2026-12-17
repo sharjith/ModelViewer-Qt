@@ -1591,8 +1591,36 @@ void MainWindow::updateWorkbenchHeader()
 
 void MainWindow::showWorkbenchCommandPalette()
 {
+	showCommandPalette(-1);
+}
+
+void MainWindow::showCommandPalette(int workspace)
+{
+	// The Web scopes each workspace's "All tools" to its own menu groups plus the individual tools that belong to it.
+	static const QStringList scopeTitles { tr("All view tools"), tr("All inspect tools"), tr("All edit tools"), tr("All visualize tools") };
+	static const QStringList inspectWords { QStringLiteral("Measure"), QStringLiteral("Annotate"), QStringLiteral("Report"),
+		QStringLiteral("Mass Properties"), QStringLiteral("Surface Analysis"), QStringLiteral("Mesh Info"), QStringLiteral("Curvature"),
+		QStringLiteral("Wall Thickness"), QStringLiteral("Deviation"), QStringLiteral("Clipping"), QStringLiteral("Exploded"),
+		QStringLiteral("Select All") };
+	static const QStringList editWords { QStringLiteral("Shrink Wrap"), QStringLiteral("Subdivide"), QStringLiteral("Reconstruct"),
+		QStringLiteral("Repair"), QStringLiteral("Fill Holes"), QStringLiteral("UV"), QStringLiteral("Purge"), QStringLiteral("Split by"),
+		QStringLiteral("Merge"), QStringLiteral("Union"), QStringLiteral("Group"), QStringLiteral("Duplicate"), QStringLiteral("Batch Render") };
+	static const QStringList visualizeWords { QStringLiteral("Realistic"), QStringLiteral("Ray Trac"), QStringLiteral("Rendering Mode") };
+	const auto inScope = [workspace](const QString& topMenu, const QString& text) {
+		const auto hasWord = [&text](const QStringList& words) {
+			for (const QString& word : words) if (text.contains(word, Qt::CaseInsensitive)) return true;
+			return false;
+		};
+		switch (workspace) {
+		case 0: return topMenu == tr("View");
+		case 1: return topMenu == tr("Selection") || hasWord(inspectWords);
+		case 2: return topMenu == tr("Edit") || hasWord(editWords);
+		case 3: return topMenu == tr("Visualization") || hasWord(visualizeWords);
+		default: return true;
+		}
+	};
 	QDialog dialog(this);
-	dialog.setWindowTitle(tr("All Tools"));
+	dialog.setWindowTitle(workspace >= 0 && workspace < scopeTitles.size() ? scopeTitles[workspace] : tr("All Tools"));
 	dialog.resize(560, 520);
 	auto* layout = new QVBoxLayout(&dialog);
 	auto* search = new QLineEdit(&dialog);
@@ -1616,6 +1644,7 @@ void MainWindow::showWorkbenchCommandPalette()
 			const QString label = QString(action->text()).remove(QLatin1Char('&')).trimmed();
 			if (action->menu()) { collect(action->menu(), group + label + QStringLiteral(" / ")); continue; }
 			if (label.isEmpty() || seen.contains(action)) continue;
+			if (!inScope(group.section(QStringLiteral(" / "), 0, 0), group + label)) continue;
 			seen.insert(action);
 			commands.append(action);
 			auto* item = new QListWidgetItem(action->icon(), group + label, results);
@@ -1821,7 +1850,21 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		if (!file.endsWith(QLatin1String(".svg"))) file += QStringLiteral(".png");
 		return QIcon(QStringLiteral(":/icons/res/") + file);
 	};
-	const auto button = [this](QAction* action, const QString& label, const QIcon& fallback = QIcon()) {
+	// Tools of the four workspaces are indexed for the Recent workspace; the Model Tree toggle and All Tools are not.
+	const auto track = [this, workspace](const QString& label, const QIcon& art, std::function<void()> run) {
+		if (workspace > 3) return QString();
+		const QString id = QString::number(workspace) + QLatin1Char('|') + label;
+		_workbenchTools.insert(id, { label, art, std::move(run) });
+		return id;
+	};
+	const auto trackedTool = [this](QToolButton* tool, const QString& id) {
+		if (id.isEmpty()) return;
+		connect(tool, &QToolButton::clicked, tool, [this, id]() { recordWorkbenchTool(id); });
+		tool->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(tool, &QToolButton::customContextMenuRequested, tool, [this, id]() { toggleWorkbenchPin(id); });
+		tool->setToolTip(tool->toolTip() + tr("\nRight-click to pin it to the Recent tab"));
+	};
+	const auto button = [this, &track, &trackedTool](QAction* action, const QString& label, const QIcon& fallback = QIcon()) {
 		if (!action) return;
 		auto* tool = new QToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
@@ -1841,9 +1884,10 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			entry->setIcon(action->icon());
 		});
 		tool->setDefaultAction(entry);
+		trackedTool(tool, track(label, entry->icon(), [action]() { if (action->isEnabled()) action->trigger(); }));
 		_workbenchRailLayout->addWidget(tool);
 	};
-	const auto custom = [this](const QString& label, const QIcon& art, std::function<void()> run) {
+	const auto custom = [this, workspace, &track, &trackedTool](const QString& label, const QIcon& art, std::function<void()> run) {
 		auto* tool = new QToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
 		tool->setFixedSize(72, 70);
@@ -1852,6 +1896,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		tool->setIcon(art);
 		tool->setText(label);
 		tool->setToolTip(label);
+		if (label != tr("Model Tree") && label != tr("All Tools") && workspace <= 3) trackedTool(tool, track(label, art, run));
 		connect(tool, &QToolButton::clicked, this, std::move(run));
 		_workbenchRailLayout->addWidget(tool);
 	};
@@ -1867,7 +1912,8 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		line->setFrameShape(QFrame::HLine);
 		_workbenchRailLayout->addWidget(line);
 	};
-	const auto group = [this](const QString& label, const QIcon& art, std::function<void(QMenu*)> fill, std::function<void()> click = {}, std::function<void()> firstClick = {}) -> QToolButton* {
+	const auto group = [this, &track](const QString& label, const QIcon& art, std::function<void(QMenu*)> fill, std::function<void()> click = {}, std::function<void()> firstClick = {}) -> QToolButton* {
+		const std::function<void()> recentRun = click ? click : firstClick;
 		auto* tool = new HoldToolButton(_workbenchRail);
 		tool->setObjectName(QStringLiteral("workbenchTool"));
 		tool->setFixedSize(72, 70);
@@ -1900,6 +1946,11 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			};
 		}
 		// Run after the press has been painted released, so a long operation cannot leave the button looking pressed.
+		// Recent shows this tool's fixed action (not the popup, which belongs to a button that no longer exists there).
+		if (const QString id = recentRun ? track(label, art, recentRun) : QString(); !id.isEmpty()) {
+			connect(tool, &QToolButton::clicked, tool, [this, id]() { recordWorkbenchTool(id); });
+			static_cast<HoldToolButton*>(tool)->onHold = [this, id, openChoices]() { recordWorkbenchTool(id); openChoices(); };
+		}
 		connect(tool, &QToolButton::clicked, tool, [tool, click]() {
 			QTimer::singleShot(0, tool, [click]() { click(); });
 		});
@@ -2044,6 +2095,32 @@ void MainWindow::populateWorkbenchRail(int workspace)
 				[this]() { showPlot3DControls(); });
 		}, [this]() { showPlot3DControls(); });
 	} else {
+		// Recent: pinned tools first, then the tools used last (right-click a tool in any workspace to pin it).
+		const QStringList pins = QSettings().value(QStringLiteral("UI/workbenchPinnedTools")).toStringList();
+		QStringList shown = pins;
+		for (const QString& id : QSettings().value(QStringLiteral("UI/workbenchRecentTools")).toStringList().mid(0, 8))
+			if (!shown.contains(id)) shown.append(id);
+		int added = 0;
+		for (const QString& id : std::as_const(shown)) {
+			const auto found = _workbenchTools.constFind(id);
+			if (found == _workbenchTools.constEnd()) continue;
+			const WorkbenchTool entry = found.value();
+			custom(entry.label, entry.icon, [this, id, run = entry.run]() { recordWorkbenchTool(id); run(); });
+			auto* tool = qobject_cast<QToolButton*>(_workbenchRailLayout->itemAt(_workbenchRailLayout->count() - 1)->widget());
+			if (!tool) continue;
+			tool->setContextMenuPolicy(Qt::CustomContextMenu);
+			connect(tool, &QToolButton::customContextMenuRequested, tool, [this, id]() { toggleWorkbenchPin(id); });
+			tool->setToolTip(entry.label + (pins.contains(id) ? tr(" (pinned) - right-click to unpin") : tr(" - right-click to pin")));
+			++added;
+		}
+		if (!added) {
+			auto* note = new QLabel(tr("Tools you use appear here"), _workbenchRail);
+			note->setWordWrap(true);
+			note->setAlignment(Qt::AlignCenter);
+			note->setFixedWidth(72);
+			_workbenchRailLayout->addWidget(note);
+		}
+		separator();
 		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
 		fromName("actionOpen", tr("Open"));
 		auto* recent = new QToolButton(_workbenchRail);
@@ -2059,9 +2136,35 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	}
 	_workbenchRailLayout->addStretch();
 	custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
-		[this]() { showWorkbenchCommandPalette(); });
+		[this, workspace]() { showCommandPalette(workspace <= 3 ? workspace : -1); });
 	updateSectionRailIcon();
 	updateWorkbenchHeader();
+	if (!_workbenchToolsReady) {
+		// Index the tools of every workspace once, so Recent can show tools used in any of them.
+		_workbenchToolsReady = true;
+		for (int other = 0; other <= 3; ++other)
+			if (other != workspace) populateWorkbenchRail(other);
+		populateWorkbenchRail(workspace);
+	}
+}
+
+void MainWindow::recordWorkbenchTool(const QString& id)
+{
+	QSettings settings;
+	QStringList recents = settings.value(QStringLiteral("UI/workbenchRecentTools")).toStringList();
+	recents.removeAll(id);
+	recents.prepend(id);
+	settings.setValue(QStringLiteral("UI/workbenchRecentTools"), recents.mid(0, 12));
+}
+
+void MainWindow::toggleWorkbenchPin(const QString& id)
+{
+	QSettings settings;
+	QStringList pins = settings.value(QStringLiteral("UI/workbenchPinnedTools")).toStringList();
+	if (!pins.removeOne(id)) pins.append(id);
+	settings.setValue(QStringLiteral("UI/workbenchPinnedTools"), pins);
+	if (_workbenchWorkspaces && _workbenchWorkspaces->currentIndex() == 4)
+		QTimer::singleShot(0, this, [this]() { populateWorkbenchRail(4); });
 }
 
 void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)

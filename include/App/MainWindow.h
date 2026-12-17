@@ -4,6 +4,9 @@
 #include <QPointer>
 #include <QSettings>
 #include <QMap>
+#include <QHash>
+#include <QIcon>
+#include <functional>
 #include <atomic>
 
 QT_BEGIN_NAMESPACE
@@ -236,6 +239,8 @@ private:
 	void placeWorkbenchInspectorCard();
 	void populateWorkbenchRail(int workspace);
 	void showWorkbenchCommandPalette();
+	// workspace 0..3 (View, Inspect, Edit, Visualize) lists only that workspace's commands; -1 lists everything.
+	void showCommandPalette(int workspace);
 	void updateWorkbenchHeader();
 	void showWorkbenchInspectorRoute(int route);
 	void updateWorkbenchDockTabs();
@@ -285,6 +290,12 @@ private:
 	QToolButton* _workbenchRailToggle = nullptr;
 	QAction* _workbenchLayoutAction = nullptr;
 	bool _workbenchEnabled = false;
+	// Every rail tool (id = "<workspace>|<label>") so the Recent workspace can show pinned and recently used tools.
+	struct WorkbenchTool { QString label; QIcon icon; std::function<void()> run; };
+	QHash<QString, WorkbenchTool> _workbenchTools;
+	bool _workbenchToolsReady = false;
+	void recordWorkbenchTool(const QString& id);
+	void toggleWorkbenchPin(const QString& id);
 	int _workbenchInspectorWidth = 330;
 	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
 	bool _workbenchInspectorFloating = false;
