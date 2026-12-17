@@ -1433,10 +1433,10 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
-	// Inspector text at the Web's 11 px density size (never larger than the application font); Classic restores the inherited font.
+	// Inspector text at 10 px, a little under the Web's 11 px density size (never larger than the application font); Classic restores the inherited font.
 	if (_rightPanelWindow) {
 		QFont inspectorFont = qApp->font();
-		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 11.0 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
+		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 10.0 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
 		_rightPanelWindow->setFont(enabled ? inspectorFont : QFont());
 	}
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
@@ -3350,25 +3350,18 @@ void MainWindow::writeSettings()
 	if (_workbenchInspectorWidthFitted && _rightPanelSplitter) {
 		const int docked = _workbenchInspectorFloating ? 0 : _rightPanelSplitter->sizes().value(1);
 		if (docked > 0) _workbenchInspectorWidth = docked;
-		settings.setValue("UI/workbenchInspectorWidth", _workbenchInspectorWidth);
+		settings.setValue("UI/workbenchInspectorWidthPx", _workbenchInspectorWidth);
 	}
 }
 
 // Workbench: the Inspector opens at the width the user left it at; the first time (or after a reset) at the Web
-// dock's 380 px, widened to whatever its pages need so that no horizontal scroll bar appears.
+// dock's 380 px.
 void MainWindow::fitWorkbenchInspectorWidth()
 {
 	if (!_workbenchEnabled || !_rightPanelSplitter || _workbenchInspectorFloating || !isVisible()) return;
-	int width = QSettings().value("UI/workbenchInspectorWidth", 0).toInt();
+	int width = QSettings().value("UI/workbenchInspectorWidthPx", 0).toInt();
 	if (width <= 0) {
-		width = 380;
-		for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
-			if (dock)
-				for (QScrollArea* area : dock->findChildren<QScrollArea*>())
-					if (area->widget()) {
-						const int content = std::max(area->widget()->minimumSizeHint().width(), area->widget()->minimumWidth());
-						width = std::max(width, std::min(content + 2 * area->frameWidth() + 28, 640));
-					}
+		width = 380; // the Web dock width; the pages fit it without a horizontal scroll bar
 	}
 	_workbenchInspectorWidth = width;
 	_workbenchInspectorWidthFitted = true;
