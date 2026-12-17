@@ -18,6 +18,7 @@
 #include <QPainterPath>
 #include <QComboBox>
 #include <QDialog>
+#include <QFontInfo>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QDialogButtonBox>
@@ -1434,12 +1435,8 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
-	// Inspector text at 10 px, a little under the Web's 11 px density size (never larger than the application font); Classic restores the inherited font.
-	if (_rightPanelWindow) {
-		QFont inspectorFont = qApp->font();
-		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 10.0 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
-		_rightPanelWindow->setFont(enabled ? inspectorFont : QFont());
-	}
+	// Inspector text uses the default Qt/application font; only the expanded card carries a style sheet.
+	if (_rightPanelWindow) _rightPanelWindow->setStyleSheet(workbenchInspectorStyle());
 	// The Inspector cannot be narrowed below 450 px (dragging it narrower collapses it, as the header
 	// button does); making it wider is fine. Classic keeps its own limits.
 	if (_rightPanelWindow) _rightPanelWindow->setMinimumWidth(enabled ? 450 : 0);
@@ -1521,6 +1518,16 @@ void MainWindow::placeWorkbenchInspectorCard()
 	_rightPanelWindow->raise();
 }
 
+// The Inspector's own style sheet: only the card frame while it is expanded (text keeps the default font).
+QString MainWindow::workbenchInspectorStyle() const
+{
+	if (!_workbenchEnabled) return QString();
+	QString sheet;
+	if (_workbenchInspectorFloating)
+		sheet += QStringLiteral("QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); }");
+	return sheet;
+}
+
 void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 {
 	if (!_rightPanelWindow || !_rightPanelSplitter || !_workbenchShell || expanded == _workbenchInspectorFloating) return;
@@ -1531,8 +1538,7 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		_rightPanelWindow->setParent(_workbenchShell);
 		_rightPanelWindow->setObjectName(QStringLiteral("rightPanelWindow"));
 		_rightPanelWindow->setAttribute(Qt::WA_StyledBackground);
-		_rightPanelWindow->setStyleSheet(QStringLiteral(
-			"QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); }"));
+		_rightPanelWindow->setStyleSheet(workbenchInspectorStyle());
 		_rightPanelSplitter->installEventFilter(this);
 		placeWorkbenchInspectorCard();
 		_rightPanelWindow->show();
@@ -1542,7 +1548,7 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		_workbenchInspectorFloating = false;
 		if (_workbenchCardEscape) _workbenchCardEscape->setEnabled(false);
 		_rightPanelSplitter->removeEventFilter(this);
-		_rightPanelWindow->setStyleSheet(QString());
+		_rightPanelWindow->setStyleSheet(workbenchInspectorStyle());
 		_rightPanelSplitter->addWidget(_rightPanelWindow);
 		_rightPanelSplitter->setStretchFactor(0, 1);
 		_rightPanelSplitter->setStretchFactor(1, 0);

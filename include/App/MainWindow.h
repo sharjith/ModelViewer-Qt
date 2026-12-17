@@ -308,6 +308,7 @@ private:
 	int _workbenchInspectorWidth = 450;
 	bool _workbenchInspectorWidthFitted = false;
 	void fitWorkbenchInspectorWidth();
+	QString workbenchInspectorStyle() const;
 	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
 	bool _workbenchInspectorFloating = false;
 	// Workbench document tabs: a mirror of the MDI area's own tab bar, shown in the full-width top row. The MDI area is
