@@ -1133,6 +1133,8 @@ QMenu* MainWindow::recentFilesMenu() const
 
 void MainWindow::setupWorkbenchUi()
 {
+	// Menus are styled as rounded cards when they first appear (see eventFilter / styleWorkbenchMenu).
+	qApp->installEventFilter(this);
 	_workbenchLayoutAction = new QAction(tr("Workbench Layout"), this);
 	_workbenchLayoutAction->setCheckable(true);
 	ui->menuView->addSeparator();
@@ -1391,6 +1393,19 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
+	for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock }) {
+		if (!dock) continue;
+		// The dock's own title ("Properties") duplicates the Inspector header, so it is removed in Workbench.
+		if (enabled && !dock->titleBarWidget()) {
+			auto* nothing = new QWidget(dock);
+			nothing->setFixedHeight(0);
+			dock->setTitleBarWidget(nothing);
+		} else if (!enabled && dock->titleBarWidget()) {
+			dock->setTitleBarWidget(nullptr);
+		}
+	}
+	// Keep the panels' own square frames away from the card's rounded corners.
+	if (_rightPanelWindow) _rightPanelWindow->setContentsMargins(0, 0, 0, enabled ? 6 : 0);
 	for (QTabWidget* tabs : { _documentTabWidget, _documentSecondaryTabWidget }) {
 		if (!tabs) continue;
 		// Rounded tab tops like the document tabs; Classic keeps the native look.
@@ -1468,7 +1483,7 @@ void MainWindow::updateWorkbenchRounding()
 			overlay = new RoundedCornerOverlay(_rightPanelWindow);
 			overlay->setObjectName(QStringLiteral("workbenchInspectorCorners"));
 		}
-		if (_workbenchEnabled && _workbenchInspectorFloating && _rightPanelWindow->width() > 0 && _rightPanelWindow->height() > 0) {
+		if (_workbenchEnabled && _rightPanelWindow->width() > 0 && _rightPanelWindow->height() > 0) {
 			// Floating card: what is outside its corners is the canvas, so the corners are cut away rather than painted.
 			overlay->hide();
 			QPainterPath path;
@@ -1799,6 +1814,7 @@ public:
 // title row with a close button, roomy rows, checked rows highlighted.
 void styleWorkbenchPopup(QMenu* menu, const QString& title)
 {
+	menu->setProperty("workbenchMenuStyled", true);
 	menu->setWindowFlags(menu->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
 	menu->setAttribute(Qt::WA_TranslucentBackground);
 	auto* popupStyle = new WorkbenchPopupStyle(menu->style()->name());
@@ -1830,6 +1846,22 @@ void styleWorkbenchPopup(QMenu* menu, const QString& title)
 	heading->setDefaultWidget(row);
 	menu->addAction(heading);
 	menu->addSeparator();
+}
+
+// Context menus, menu-bar and burger menus: the same rounded card without the title row (Workbench layout only).
+void styleWorkbenchMenu(QMenu* menu)
+{
+	if (menu->property("workbenchMenuStyled").toBool()) return;
+	menu->setProperty("workbenchMenuStyled", true);
+	menu->setWindowFlags(menu->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+	menu->setAttribute(Qt::WA_TranslucentBackground);
+	menu->setStyleSheet(QStringLiteral(
+		"QMenu { background: palette(window); border: 1px solid palette(mid); border-radius: 8px; padding: 4px; }"
+		"QMenu::item { padding: 5px 22px 5px 30px; min-height: 22px; border: 1px solid transparent; border-radius: 5px; margin: 1px 2px; }"
+		"QMenu::item:selected { background: palette(midlight); border-color: palette(highlight); }"
+		"QMenu::item:disabled { color: palette(placeholder-text); }"
+		"QMenu::icon { left: 6px; }"
+		"QMenu::separator { height: 1px; background: palette(mid); margin: 4px 4px; }"));
 }
 
 // A small dim group heading between rows (Web .ux-view-menu-heading).
@@ -2479,6 +2511,8 @@ void MainWindow::resizeEvent(QResizeEvent* event)
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+	if (_workbenchEnabled && event->type() == QEvent::Polish)
+		if (auto* menu = qobject_cast<QMenu*>(watched)) styleWorkbenchMenu(menu);
 	if (_workbenchInspectorFloating && watched == _rightPanelSplitter && event->type() == QEvent::Resize)
 		placeWorkbenchInspectorCard();
 	if (watched == _mdiClip && event->type() == QEvent::Resize)
