@@ -1390,6 +1390,7 @@ void MainWindow::setupWorkbenchUi()
 	expand->setToolTip(tr("Expand Inspector"));
 	expand->setCheckable(true);
 	_workbenchExpandAction = expand;
+	expand->setVisible(false); // Web Classic's Inspector heading has only Close
 	connect(expand, &QAction::toggled, this, [this, expand](bool expanded) {
 		expand->setIcon(QIcon(expanded ? QStringLiteral(":/icons/res/inspector_restore.svg") : QStringLiteral(":/icons/res/inspector_expand.svg")));
 		expand->setToolTip(expanded ? tr("Restore Inspector") : tr("Expand Inspector"));
@@ -2055,50 +2056,27 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	if (workspace == 0) {
 		// Grouped tools: each opens the existing View-menu actions, so
 		// checked state and enablement stay shared with the menus.
-		group(tr("Orientation"), icon("isometric"), [this](QMenu* menu) {
-			// The Web's three headed sections: Standard views, Axonometric type, Viewing corner.
-			addWorkbenchHeading(menu, tr("Standard views"));
+		// Web Classic: one "Views" group, the standard views, a separator, then the axonometric views and corners.
+		group(tr("Views"), icon("isometric"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewStandardViews->actions());
-			addWorkbenchHeading(menu, tr("Axonometric type"));
-			bool corners = false;
-			for (QAction* action : ui->menuViewAxonometricViews->actions()) {
-				if (action->isSeparator()) {
-					if (!corners) addWorkbenchHeading(menu, tr("Viewing corner"));
-					corners = true;
-					continue;
-				}
-				menu->addAction(action);
-			}
+			menu->addSeparator();
+			menu->addActions(ui->menuViewAxonometricViews->actions());
 		}, {}, [this]() { ui->actionViewIso->trigger(); }); // Isometric first; then a click repeats the last choice, the icon following it
+		// Web Classic Camera: just the three camera modes; a click repeats the one in use.
 		group(tr("Camera"), icon("camera_orbit"), [this](QMenu* menu) {
-			addWorkbenchHeading(menu, tr("Camera modes"));
-			menu->addActions(ui->menuViewCamera->actions());
-			addWorkbenchHeading(menu, tr("Navigation"));
-			menu->addAction(ui->actionViewRotate);
-			menu->addAction(ui->actionViewPan);
-			menu->addAction(ui->actionViewZoom);
-			addWorkbenchHeading(menu, tr("Framing"));
-			menu->addAction(ui->actionViewWindowZoom);
-		}, [this]() { repeatCheckedAction(ui->menuViewCamera->actions()); });
+			menu->addAction(ui->actionViewOrbit);
+			menu->addAction(ui->actionViewFly);
+			menu->addAction(ui->actionViewFirstPerson);
+		}, [this]() { repeatCheckedAction({ ui->actionViewOrbit, ui->actionViewFly, ui->actionViewFirstPerson }); });
 		group(tr("Projection"), icon("Perspective"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewProjection->actions());
 		}, [this]() {
 			// Toggles between perspective and the parallel projection used last.
 			(ui->actionViewPerspective->isChecked() ? ui->actionViewOrtho : ui->actionViewPerspective)->trigger();
 		});
-		// Web Display group: Display style, Shading normals, Lighting style (Realistic Rendering), Overlays. The rendering
-		// mode (ADS / PBR / Ray Traced) belongs to the Visualize workspace's Rendering group. A click repeats the
-		// display style in use, and the icon follows it.
+		// Web Classic Display: the five display styles; a click repeats the one in use, and the icon follows it.
 		if (QToolButton* displayTool = group(tr("Display"), icon("shaded"), [this](QMenu* menu) {
-			addWorkbenchHeading(menu, tr("Display style"));
 			menu->addActions(ui->menuViewDisplayMode->actions());
-			addWorkbenchHeading(menu, tr("Shading normals"));
-			menu->addActions(ui->menuViewShadingNormals->actions());
-			addWorkbenchHeading(menu, tr("Lighting style"));
-			menu->addAction(ui->actionViewRealistic);
-			addWorkbenchHeading(menu, tr("Overlays"));
-			menu->addAction(ui->actionViewAxis);
-			menu->addMenu(ui->menuViewDebugOverlays);
 		}, [this]() { repeatCheckedAction(ui->menuViewDisplayMode->actions()); })) {
 			const auto follow = [this, displayTool]() {
 				for (QAction* action : ui->menuViewDisplayMode->actions())
@@ -2157,15 +2135,12 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addAction(icon("curvature_analysis"), tr("Curvature / Zebra Stripe"), this, analysis("curvature"));
 			menu->addAction(icon("wall_thickness"), tr("Wall Thickness / Draft Angle"), this, analysis("thickness"));
 			menu->addAction(icon("deviation_analysis"), tr("Deviation"), this, analysis("deviation"));
-			menu->addSeparator();
-			menu->addAction(icon("mesh_info"), tr("Mesh Information"), this, onViewer(&ModelViewer::displaySelectedMeshInfo));
-			menu->addAction(ui->actionMassProperties);
 		}, {}, [this]() { if (auto* child = activeMdiChild()) child->executeToolCommand(QStringLiteral("analysis")); });
 	} else if (workspace == 2) {
 		custom(tr("Transform"), icon("transformations"), [this]() { showTransformationsPropertiesPage(); });
 		custom(tr("Materials"), icon("material"), [this]() { showMaterialsPropertiesPage(); });
 		// A plain button like the Web's: it opens the tool launcher (no hold popup).
-		custom(tr("Mesh tools"), icon("mesh"), [this]() { showWorkbenchToolBox(); });
+		custom(tr("Mesh tools"), icon("mesh"), [this]() { showCommandPalette(2); }); // Web Classic: the search scoped to the tools
 		group(tr("Merge"), icon("merge_selected"), [this, &icon, &onViewer](QMenu* menu) {
 			// The Web's two choices; Duplicate, Group, Mesh Union and Split live in the Mesh tools launcher.
 			menu->addAction(icon("merge_selected"), tr("Merge Selected"), this, onViewer(&ModelViewer::mergeSelectedMeshes));
@@ -2293,20 +2268,45 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	row->setContentsMargins(4, 4, 4, 4);
 	row->setSpacing(3);
 	for (QAction* action : { ui->actionViewFit, ui->actionViewIso, ui->actionViewWindowZoom,
-		ui->actionViewRotate, ui->actionViewPan, ui->actionViewZoom }) {
+		ui->actionViewRotate, ui->actionViewPan }) {
 		auto* tool = new QToolButton(controls);
 		tool->setDefaultAction(action);
 		tool->setIconSize(QSize(32, 32));
 		tool->setFixedSize(48, 48);
 		row->addWidget(tool);
 	}
+	// Web Classic quick view tools: Fit, Home, Window zoom, Rotate, Pan, Projection, Selection tools, Pin.
+	auto* projection = new QToolButton(controls);
+	projection->setCheckable(true);
+	projection->setIconSize(QSize(32, 32));
+	projection->setFixedSize(48, 48);
+	const auto syncProjection = [this, projection]() {
+		const bool ortho = ui->actionViewOrtho->isChecked();
+		projection->setChecked(ortho);
+		projection->setIcon((ortho ? ui->actionViewOrtho : ui->actionViewPerspective)->icon());
+		projection->setToolTip(ortho ? tr("Switch to Perspective") : tr("Switch to Orthographic"));
+	};
+	syncProjection();
+	connect(ui->actionViewOrtho, &QAction::toggled, projection, syncProjection);
+	connect(ui->actionViewPerspective, &QAction::toggled, projection, syncProjection);
+	connect(projection, &QToolButton::clicked, this, [this, syncProjection]() {
+		(ui->actionViewOrtho->isChecked() ? ui->actionViewPerspective : ui->actionViewOrtho)->trigger();
+		syncProjection();
+	});
+	row->addWidget(projection);
 	auto* selection = new QToolButton(controls);
 	selection->setIcon(QIcon(":/icons/res/select.png"));
 	selection->setToolTip(tr("Selection tools"));
 	selection->setIconSize(QSize(32, 32));
 	selection->setFixedSize(48, 48);
 	selection->setPopupMode(QToolButton::InstantPopup);
-	selection->setMenu(ui->menuSelection);
+	auto* selectionTools = new QMenu(selection);
+	selectionTools->addAction(ui->actionViewLasso);
+	selectionTools->addSeparator();
+	selectionTools->addAction(QIcon(QStringLiteral(":/icons/res/clear.png")), tr("Clear selection"), this, [this]() {
+		if (auto* child = activeMdiChild()) child->deselectAll();
+	});
+	selection->setMenu(selectionTools);
 	row->addWidget(selection);
 	auto* pin = new QToolButton(controls);
 	pin->setObjectName(QStringLiteral("workbenchCanvasPin"));

@@ -1010,7 +1010,7 @@ void ModelViewer::attachNavigationOverlay()
 	summaryRow->setContentsMargins(4, 0, 4, 0);
 	auto* selectedCount = new QLabel(treeSummary);
 	summaryRow->addWidget(selectedCount, 1);
-	// The Web's summary row: count, Actions (the tree's context menu for the selection) and Clear selection.
+	// Web Classic's summary row: the count and Actions (the tree's context menu for the selection).
 	auto* treeActions = new QToolButton(treeSummary);
 	treeActions->setText(tr("Actions"));
 	treeActions->setToolTip(tr("Actions for the Model Tree selection"));
@@ -1022,41 +1022,12 @@ void ModelViewer::attachNavigationOverlay()
 		showContextMenu(treeWidgetModel->visualItemRect(items.first()).center());
 	});
 	summaryRow->addWidget(treeActions);
-	auto* treeClear = new QToolButton(treeSummary);
-	treeClear->setIcon(QIcon(QStringLiteral(":/icons/res/clear.png")));
-	treeClear->setToolTip(tr("Clear selection"));
-	treeClear->setAutoRaise(true);
-	connect(treeClear, &QToolButton::clicked, this, [this]() { deselectAll(); });
-	summaryRow->addWidget(treeClear);
-	// Model Tree options (Web: compact / comfortable rows), remembered between sessions.
-	auto* treeOptions = new QToolButton(treeSummary);
-	treeOptions->setText(QStringLiteral("\u22EF"));
-	treeOptions->setToolTip(tr("Model Tree options"));
-	treeOptions->setAutoRaise(true);
-	treeOptions->setPopupMode(QToolButton::InstantPopup);
-	auto* densityMenu = new QMenu(treeOptions);
-	auto* densityGroup = new QActionGroup(densityMenu);
-	const bool comfortable = QSettings().value(QStringLiteral("UI/workbenchTreeDensity"), QStringLiteral("compact")).toString() == QLatin1String("comfortable");
-	for (const bool comfortableRows : { false, true }) {
-		QAction* action = densityMenu->addAction(comfortableRows ? tr("Comfortable rows") : tr("Compact rows"));
-		action->setCheckable(true);
-		action->setChecked(comfortableRows == comfortable);
-		densityGroup->addAction(action);
-		connect(action, &QAction::triggered, this, [this, comfortableRows]() {
-			QSettings().setValue(QStringLiteral("UI/workbenchTreeDensity"), comfortableRows ? QStringLiteral("comfortable") : QStringLiteral("compact"));
-			if (treeWidgetModel) treeWidgetModel->setRowPadding(comfortableRows ? 4 : 0);
-		});
-	}
-	treeOptions->setMenu(densityMenu);
-	summaryRow->addWidget(treeOptions);
-	treeWidgetModel->setRowPadding(comfortable ? 4 : 0);
 	if (auto* treeLayout = qobject_cast<QVBoxLayout*>(modelNavigationWidget->layout()))
 		treeLayout->insertWidget(2, treeSummary);
-	const auto refreshTreeSummary = [this, selectedCount, treeActions, treeClear]() {
+	const auto refreshTreeSummary = [this, selectedCount, treeActions]() {
 		const int selected = getSelectedUuids().size();
 		selectedCount->setText(selected > 0 ? tr("%1 selected").arg(selected) : tr("No selection"));
 		treeActions->setEnabled(selected > 0);
-		treeClear->setEnabled(selected > 0);
 	};
 	connect(treeWidgetModel, &SceneTreeWidget::selectionUpdated, treeSummary, refreshTreeSummary);
 	connect(_viewportWidget, &ViewportWidget::selectionChanged, treeSummary,
