@@ -537,7 +537,6 @@ MainWindow::MainWindow(QWidget* parent)
 			"QDockWidget[dockTitleHidden=\"true\"]::title {"
 			"  background: palette(window);"
 			"  color: palette(window);"
-			"  height: 0px; padding: 0px; margin: 0px; border: 0px;"
 			"}"));
 		for (QDockWidget* dock : { documentDock, _propertiesDock, _environmentDock })
 		{
@@ -1134,8 +1133,6 @@ QMenu* MainWindow::recentFilesMenu() const
 
 void MainWindow::setupWorkbenchUi()
 {
-	// Menus are styled as rounded cards when they first appear (see eventFilter / styleWorkbenchMenu).
-	qApp->installEventFilter(this);
 	_workbenchLayoutAction = new QAction(tr("Workbench Layout"), this);
 	_workbenchLayoutAction->setCheckable(true);
 	ui->menuView->addSeparator();
@@ -1186,11 +1183,6 @@ void MainWindow::setupWorkbenchUi()
 	_documentTabs->setIconSize(QSize(20, 20));
 	_documentTabs->setElideMode(Qt::ElideRight);
 	_documentTabs->installEventFilter(this);
-	_documentTabs->setStyleSheet(QStringLiteral(
-		"QTabBar::tab { padding: 3px 12px; margin-right: 2px; border: 1px solid transparent; border-bottom: 0;"
-		" border-top-left-radius: 8px; border-top-right-radius: 8px; background: rgba(128, 128, 128, 28); }"
-		"QTabBar::tab:hover:!selected { background: rgba(128, 128, 128, 60); }"
-		"QTabBar::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"));
 	_documentTabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	_workbenchTabsRow->addWidget(_documentTabs);
 	connect(_documentTabs, &QTabBar::currentChanged, this, [this](int index) {
@@ -1387,24 +1379,12 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	if (_workbenchHeader) _workbenchHeader->setVisible(enabled);
 	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled);
 	updateMdiClip();
-	updateWorkbenchRounding();
 	const bool railVisible = enabled && (!_workbenchRailToggle || _workbenchRailToggle->isChecked());
 	if (_workbenchRail) _workbenchRail->setVisible(railVisible);
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
-	// Keep the panels' own square frames away from the card's rounded corners.
-	if (_rightPanelWindow) _rightPanelWindow->setContentsMargins(0, 0, 0, enabled ? 6 : 0);
-	for (QTabWidget* tabs : { _documentTabWidget, _documentSecondaryTabWidget }) {
-		if (!tabs) continue;
-		// Rounded tab tops like the document tabs; Classic keeps the native look.
-		tabs->tabBar()->setStyleSheet(enabled ? QStringLiteral(
-			"QTabBar::tab { padding: 4px 10px; margin-right: 2px; border: 1px solid transparent; border-bottom: 0;"
-			" border-top-left-radius: 7px; border-top-right-radius: 7px; background: rgba(128, 128, 128, 28); }"
-			"QTabBar::tab:hover:!selected { background: rgba(128, 128, 128, 60); }"
-			"QTabBar::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }") : QString());
-	}
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
 	if (_plot3DControlsPanel) _plot3DControlsPanel->setCompactLayout(enabled);
@@ -1416,10 +1396,6 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 			if (auto* summary = viewer->findChild<QWidget*>(QStringLiteral("workbenchTreeSummary")))
 				summary->setVisible(enabled);
 			if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->setVisible(!enabled);
-			if (auto* corners = viewport->findChild<QWidget*>(QStringLiteral("workbenchViewerCorners"))) {
-				corners->setVisible(enabled);
-				if (enabled) corners->raise();
-			}
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->setVisible(enabled);
 				if (enabled) controls->raise();
@@ -1436,56 +1412,6 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	if (enabled) {
 		showWorkbenchInspectorRoute(_workbenchInspectorRoutes->currentIndex());
 		updateWorkbenchHeader();
-	}
-}
-
-namespace {
-// A QOpenGLWidget is composited by the top-level window and ignores its parents' masks, so the viewer's rounded
-// corners are drawn as a click-through overlay that paints the surrounding background into the four corners.
-class RoundedCornerOverlay : public QWidget
-{
-public:
-	explicit RoundedCornerOverlay(QWidget* parent) : QWidget(parent)
-	{
-		setAttribute(Qt::WA_TransparentForMouseEvents);
-		setAttribute(Qt::WA_NoSystemBackground);
-	}
-protected:
-	void paintEvent(QPaintEvent*) override
-	{
-		QPainterPath outside;
-		outside.addRect(QRectF(rect()));
-		QPainterPath card;
-		card.addRoundedRect(QRectF(rect()), 8, 8);
-		QPainter painter(this);
-		painter.setRenderHint(QPainter::Antialiasing);
-		painter.fillPath(outside.subtracted(card), window()->palette().color(QPalette::Window));
-	}
-};
-}
-
-// Workbench: the viewer and the Inspector are rounded cards, as on the Web (12 px); Classic keeps square panes.
-void MainWindow::updateWorkbenchRounding()
-{
-	if (_rightPanelWindow) {
-		QWidget* overlay = _rightPanelWindow->findChild<QWidget*>(QStringLiteral("workbenchInspectorCorners"), Qt::FindDirectChildrenOnly);
-		if (!overlay) {
-			overlay = new RoundedCornerOverlay(_rightPanelWindow);
-			overlay->setObjectName(QStringLiteral("workbenchInspectorCorners"));
-		}
-		if (_workbenchEnabled && _rightPanelWindow->width() > 0 && _rightPanelWindow->height() > 0) {
-			// Floating card: what is outside its corners is the canvas, so the corners are cut away rather than painted.
-			overlay->hide();
-			QPainterPath path;
-			path.addRoundedRect(QRectF(_rightPanelWindow->rect()), 8, 8);
-			_rightPanelWindow->setMask(QRegion(path.toFillPolygon().toPolygon()));
-		} else {
-			// Docked: same antialiased corner overlay as the viewer.
-			_rightPanelWindow->clearMask();
-			overlay->setGeometry(_rightPanelWindow->rect());
-			overlay->setVisible(_workbenchEnabled);
-			if (_workbenchEnabled) overlay->raise();
-		}
 	}
 }
 
@@ -1543,7 +1469,7 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		_rightPanelWindow->setObjectName(QStringLiteral("rightPanelWindow"));
 		_rightPanelWindow->setAttribute(Qt::WA_StyledBackground);
 		_rightPanelWindow->setStyleSheet(QStringLiteral(
-			"QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); border-radius: 8px; }"));
+			"QMainWindow#rightPanelWindow { background: palette(window); border: 1px solid palette(mid); }"));
 		_rightPanelSplitter->installEventFilter(this);
 		placeWorkbenchInspectorCard();
 		_rightPanelWindow->show();
@@ -1561,7 +1487,6 @@ void MainWindow::setWorkbenchInspectorExpanded(bool expanded)
 		const int total = std::max(1, _rightPanelSplitter->width());
 		_rightPanelSplitter->setSizes({ std::max(1, total - _workbenchInspectorWidth), _workbenchInspectorWidth });
 	}
-	QTimer::singleShot(0, this, [this]() { updateWorkbenchRounding(); });
 }
 
 void MainWindow::showWorkbenchInspectorRoute(int route)
@@ -1804,7 +1729,6 @@ public:
 // title row with a close button, roomy rows, checked rows highlighted.
 void styleWorkbenchPopup(QMenu* menu, const QString& title)
 {
-	menu->setProperty("workbenchMenuStyled", true);
 	menu->setWindowFlags(menu->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
 	menu->setAttribute(Qt::WA_TranslucentBackground);
 	auto* popupStyle = new WorkbenchPopupStyle(menu->style()->name());
@@ -1836,22 +1760,6 @@ void styleWorkbenchPopup(QMenu* menu, const QString& title)
 	heading->setDefaultWidget(row);
 	menu->addAction(heading);
 	menu->addSeparator();
-}
-
-// Context menus, menu-bar and burger menus: the same rounded card without the title row (Workbench layout only).
-void styleWorkbenchMenu(QMenu* menu)
-{
-	if (menu->property("workbenchMenuStyled").toBool()) return;
-	menu->setProperty("workbenchMenuStyled", true);
-	menu->setWindowFlags(menu->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-	menu->setAttribute(Qt::WA_TranslucentBackground);
-	menu->setStyleSheet(QStringLiteral(
-		"QMenu { background: palette(window); border: 1px solid palette(mid); border-radius: 8px; padding: 4px; }"
-		"QMenu::item { padding: 5px 22px 5px 30px; min-height: 22px; border: 1px solid transparent; border-radius: 5px; margin: 1px 2px; }"
-		"QMenu::item:selected { background: palette(midlight); border-color: palette(highlight); }"
-		"QMenu::item:disabled { color: palette(placeholder-text); }"
-		"QMenu::icon { left: 6px; }"
-		"QMenu::separator { height: 1px; background: palette(mid); margin: 4px 4px; }"));
 }
 
 // A small dim group heading between rows (Web .ux-view-menu-heading).
@@ -2213,11 +2121,6 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	auto* viewport = viewer->getViewportWidget();
 	if (_workbenchEnabled)
 		if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->hide();
-	// Rounded viewer corners: drawn inside the viewport, where the other overlays already composite correctly.
-	auto* corners = new RoundedCornerOverlay(viewport);
-	corners->setObjectName(QStringLiteral("workbenchViewerCorners"));
-	corners->setGeometry(viewport->rect());
-	corners->setVisible(_workbenchEnabled);
 	auto* controls = new QWidget(viewport);
 	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
 	controls->setAttribute(Qt::WA_StyledBackground);
@@ -2298,7 +2201,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	selectionBar->setObjectName(QStringLiteral("workbenchSelectionActions"));
 	selectionBar->setAttribute(Qt::WA_StyledBackground);
 	selectionBar->setStyleSheet(QStringLiteral(
-		"QWidget#workbenchSelectionActions { background: palette(window); border: 1px solid palette(mid); border-radius: 8px; }"
+		"QWidget#workbenchSelectionActions { background: palette(window); border: 1px solid palette(mid); }"
 		"QToolButton { border: 0; padding: 5px; border-radius: 5px; }"
 		"QToolButton:hover { background: palette(midlight); }"));
 	auto* selectionRow = new QHBoxLayout(selectionBar);
@@ -2501,14 +2404,10 @@ void MainWindow::resizeEvent(QResizeEvent* event)
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
-	if (_workbenchEnabled && event->type() == QEvent::Polish)
-		if (auto* menu = qobject_cast<QMenu*>(watched)) styleWorkbenchMenu(menu);
 	if (_workbenchInspectorFloating && watched == _rightPanelSplitter && event->type() == QEvent::Resize)
 		placeWorkbenchInspectorCard();
 	if (watched == _mdiClip && event->type() == QEvent::Resize)
 		updateMdiClip();
-	if ((watched == _mdiClip || watched == _rightPanelWindow) && event->type() == QEvent::Resize)
-		updateWorkbenchRounding();
 	if (auto* handle = qobject_cast<QLabel*>(watched); handle && handle->objectName() == QLatin1String("workbenchSelectionHandle")) {
 		QWidget* bar = handle->parentWidget();
 		QWidget* viewport = bar ? bar->parentWidget() : nullptr;
@@ -2559,11 +2458,6 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 						} else if (controls->isVisible() && !timer->isActive()) timer->start();
 					}
 	if (event->type() == QEvent::Resize) {
-		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
-			if (auto* corners = viewport->findChild<QWidget*>(QStringLiteral("workbenchViewerCorners"))) {
-				corners->setGeometry(viewport->rect());
-				if (_workbenchEnabled) corners->raise();
-			}
 		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
