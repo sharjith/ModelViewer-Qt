@@ -2512,14 +2512,14 @@ void MainWindow::updateWorkbenchCompactness()
 	_workbenchRail->setVisible(!narrow && _workbenchRailToggle->isChecked());
 	// The Web turns the dock into an overlay below 900 px; here the docked Inspector gives the viewer room instead,
 	// once when the window shrinks past that width (a later manual drag is left alone).
-	const bool small = width() < 900;
-	if (small && !_workbenchSmallWindow && _rightPanelSplitter && !_workbenchInspectorFloating) {
+	const bool shortWidth = width() < 900;
+	if (shortWidth && !_workbenchSmallWindow && _rightPanelSplitter && !_workbenchInspectorFloating) {
 		const QList<int> sizes = _rightPanelSplitter->sizes();
 		const int total = sizes.value(0) + sizes.value(1);
 		if (sizes.value(1) > 0 && total > 0 && sizes.value(1) > total * 0.4)
 			_rightPanelSplitter->setSizes({ total - static_cast<int>(total * 0.4), static_cast<int>(total * 0.4) });
 	}
-	_workbenchSmallWindow = small;
+	_workbenchSmallWindow = shortWidth;
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
