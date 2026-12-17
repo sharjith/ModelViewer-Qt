@@ -435,8 +435,8 @@ MainWindow::MainWindow(QWidget* parent)
 		auto* documentControlsRow = new QWidget();
 		// One per line: side by side they clipped at the Inspector's 450 px minimum width.
 		auto* documentControlsLayout = new QVBoxLayout(documentControlsRow);
-		documentControlsLayout->setContentsMargins(4, 4, 4, 4);
-		documentControlsLayout->setSpacing(2);
+		documentControlsLayout->setContentsMargins(6, 2, 4, 2);
+		documentControlsLayout->setSpacing(0);
 		documentControlsLayout->addWidget(_checkBoxAutoFitView);
 		documentControlsLayout->addWidget(_checkBoxSelectionHighlight);
 
@@ -1385,7 +1385,7 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchInspectorHeader->setObjectName(QStringLiteral("workbenchInspectorHeader"));
 	_workbenchInspectorHeader->setMovable(false);
 	_workbenchInspectorHeader->setFloatable(false);
-	_workbenchInspectorHeader->setStyleSheet(QStringLiteral("QToolBar#workbenchInspectorHeader { border: 0; border-bottom: 1px solid palette(mid); padding: 3px; }"));
+	_workbenchInspectorHeader->setStyleSheet(QStringLiteral("QToolBar#workbenchInspectorHeader { border: 0; border-bottom: 1px solid palette(mid); padding: 1px 3px; }"));
 	_rightPanelWindow->addToolBar(Qt::TopToolBarArea, _workbenchInspectorHeader);
 	_workbenchInspectorRoutes = new QTabBar(_workbenchInspectorHeader);
 	_workbenchInspectorRoutes->setExpanding(false);
@@ -1393,7 +1393,7 @@ void MainWindow::setupWorkbenchUi()
 	for (const QString& name : { tr("Document"), tr("Materials"), tr("Transform"), tr("Environment") })
 		_workbenchInspectorRoutes->addTab(name);
 	_workbenchInspectorRoutes->setStyleSheet(QStringLiteral(
-		"QTabBar::tab { padding: 7px 8px; border-radius: 5px; }"
+		"QTabBar::tab { padding: 5px 8px; border-radius: 5px; }"
 		"QTabBar::tab:selected { background: palette(highlight); color: palette(highlighted-text); }"));
 	_workbenchInspectorHeader->addWidget(_workbenchInspectorRoutes);
 	connect(_workbenchInspectorRoutes, &QTabBar::currentChanged, this, &MainWindow::showWorkbenchInspectorRoute);
@@ -1450,7 +1450,20 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	updateWorkbenchCompactness();
 	// The Inspector header has the one Close button, so the individual panels drop their own title-bar close button.
 	for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
-		if (dock) dock->setFeatures(enabled ? QDockWidget::NoDockWidgetFeatures : QDockWidget::DockWidgetClosable);
+		if (dock) {
+			dock->setFeatures(enabled ? QDockWidget::NoDockWidgetFeatures : QDockWidget::DockWidgetClosable);
+			// The Inspector route tabs already name the panel, so the dock's own title row (a repeat of the name) goes too.
+			QWidget* current = dock->titleBarWidget();
+			if (enabled && !current) {
+				auto* none = new QWidget(dock);
+				none->setObjectName(QStringLiteral("workbenchNoTitle"));
+				dock->setTitleBarWidget(none);
+			}
+			else if (!enabled && current && current->objectName() == QLatin1String("workbenchNoTitle")) {
+				dock->setTitleBarWidget(nullptr);
+				delete current;
+			}
+		}
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
