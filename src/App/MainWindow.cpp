@@ -537,6 +537,7 @@ MainWindow::MainWindow(QWidget* parent)
 			"QDockWidget[dockTitleHidden=\"true\"]::title {"
 			"  background: palette(window);"
 			"  color: palette(window);"
+			"  height: 0px; padding: 0px; margin: 0px; border: 0px;"
 			"}"));
 		for (QDockWidget* dock : { documentDock, _propertiesDock, _environmentDock })
 		{
@@ -1393,17 +1394,6 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
-	for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock }) {
-		if (!dock) continue;
-		// The dock's own title ("Properties") duplicates the Inspector header, so it is removed in Workbench.
-		if (enabled && !dock->titleBarWidget()) {
-			auto* nothing = new QWidget(dock);
-			nothing->setFixedHeight(0);
-			dock->setTitleBarWidget(nothing);
-		} else if (!enabled && dock->titleBarWidget()) {
-			dock->setTitleBarWidget(nullptr);
-		}
-	}
 	// Keep the panels' own square frames away from the card's rounded corners.
 	if (_rightPanelWindow) _rightPanelWindow->setContentsMargins(0, 0, 0, enabled ? 6 : 0);
 	for (QTabWidget* tabs : { _documentTabWidget, _documentSecondaryTabWidget }) {
