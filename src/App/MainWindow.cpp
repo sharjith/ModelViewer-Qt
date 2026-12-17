@@ -1433,13 +1433,15 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	ui->menuBar->setVisible(!enabled);
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	updateWorkbenchDockTabs();
-	// Inspector text at the Web dock's 11.5 px (never larger than the application font); Classic restores the inherited font.
+	// Inspector text at the Web's 11 px density size (never larger than the application font); Classic restores the inherited font.
 	if (_rightPanelWindow) {
 		QFont inspectorFont = qApp->font();
-		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 11.5 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
+		inspectorFont.setPointSizeF(std::min(inspectorFont.pointSizeF(), 11.0 * 72.0 / std::max(1, _rightPanelWindow->logicalDpiY())));
 		_rightPanelWindow->setFont(enabled ? inspectorFont : QFont());
 	}
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
+	if (enabled && !_workbenchInspectorWidthFitted && isVisible())
+		QTimer::singleShot(0, this, [this]() { fitWorkbenchInspectorWidth(); });
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
 	if (_plot3DControlsPanel) _plot3DControlsPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_simulationPanel, enabled);
@@ -3327,20 +3329,6 @@ void MainWindow::readSettings()
 	const QByteArray rightPanelSplitterState = settings.value("rightPanelSplitterState").toByteArray();
 	if (_rightPanelSplitter && !rightPanelSplitterState.isEmpty())
 		_rightPanelSplitter->restoreState(rightPanelSplitterState);
-	// Default Inspector width: the Web dock's 380 px, or whatever the panels need so no scroll bar is shown. Applied
-	// once (an earlier saved width was a fixed 330 px that clipped the Materials and Simulation panels).
-	if (_rightPanelSplitter && settings.value("UI/workbenchInspectorWidthVersion", 0).toInt() < 2) {
-		int needed = 380;
-		for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
-			if (dock && dock->widget()) needed = std::max(needed, dock->widget()->minimumSizeHint().width() + 28);
-		_workbenchInspectorWidth = needed;
-		const QList<int> sizes = _rightPanelSplitter->sizes();
-		if (sizes.value(1) > 0) {
-			const int total = std::max(sizes.value(0) + sizes.value(1), needed + 400);
-			_rightPanelSplitter->setSizes({ total - needed, needed });
-		}
-		settings.setValue("UI/workbenchInspectorWidthVersion", 2);
-	}
 }
 
 void MainWindow::writeSettings()
@@ -3358,6 +3346,36 @@ void MainWindow::writeSettings()
 		settings.setValue("documentTabSplitterState", _documentTabSplitter->saveState());
 	if (_rightPanelSplitter)
 		settings.setValue("rightPanelSplitterState", _rightPanelSplitter->saveState());
+	// The Workbench Inspector's own width (the splitter state above is only trusted by Classic).
+	if (_workbenchInspectorWidthFitted && _rightPanelSplitter) {
+		const int docked = _workbenchInspectorFloating ? 0 : _rightPanelSplitter->sizes().value(1);
+		if (docked > 0) _workbenchInspectorWidth = docked;
+		settings.setValue("UI/workbenchInspectorWidth", _workbenchInspectorWidth);
+	}
+}
+
+// Workbench: the Inspector opens at the width the user left it at; the first time (or after a reset) at the Web
+// dock's 380 px, widened to whatever its pages need so that no horizontal scroll bar appears.
+void MainWindow::fitWorkbenchInspectorWidth()
+{
+	if (!_workbenchEnabled || !_rightPanelSplitter || _workbenchInspectorFloating || !isVisible()) return;
+	int width = QSettings().value("UI/workbenchInspectorWidth", 0).toInt();
+	if (width <= 0) {
+		width = 380;
+		for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
+			if (dock)
+				for (QScrollArea* area : dock->findChildren<QScrollArea*>())
+					if (area->widget()) {
+						const int content = std::max(area->widget()->minimumSizeHint().width(), area->widget()->minimumWidth());
+						width = std::max(width, std::min(content + 2 * area->frameWidth() + 28, 640));
+					}
+	}
+	_workbenchInspectorWidth = width;
+	_workbenchInspectorWidthFitted = true;
+	if (_rightPanelSplitter->sizes().value(1) > 0) {
+		const int total = std::max(1, _rightPanelSplitter->width());
+		_rightPanelSplitter->setSizes({ std::max(1, total - width), width });
+	}
 }
 
 
@@ -4004,6 +4022,9 @@ void MainWindow::on_actionAbout_triggered(bool /*checked*/)
 void MainWindow::showEvent(QShowEvent* event)
 {
 	QWidget::showEvent(event);
+	// After the first layout pass, so the splitter and the panels have their real sizes.
+	if (!_workbenchInspectorWidthFitted)
+		QTimer::singleShot(0, this, [this]() { fitWorkbenchInspectorWidth(); });
 
 #if defined _WIN32 && QT_VERSION_MAJOR == 5
 	QWinTaskbarButton* windowsTaskbarButton = new QWinTaskbarButton(this);    //Create the taskbar button which will show the progress
