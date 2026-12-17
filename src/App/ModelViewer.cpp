@@ -1010,6 +1010,24 @@ void ModelViewer::attachNavigationOverlay()
 	summaryRow->setContentsMargins(4, 0, 4, 0);
 	auto* selectedCount = new QLabel(treeSummary);
 	summaryRow->addWidget(selectedCount, 1);
+	// The Web's summary row: count, Actions (the tree's context menu for the selection) and Clear selection.
+	auto* treeActions = new QToolButton(treeSummary);
+	treeActions->setText(tr("Actions"));
+	treeActions->setToolTip(tr("Actions for the Model Tree selection"));
+	treeActions->setAutoRaise(true);
+	connect(treeActions, &QToolButton::clicked, this, [this]() {
+		const QList<QTreeWidgetItem*> items = treeWidgetModel->selectedItems();
+		if (items.isEmpty()) return;
+		treeWidgetModel->scrollToItem(items.first());
+		showContextMenu(treeWidgetModel->visualItemRect(items.first()).center());
+	});
+	summaryRow->addWidget(treeActions);
+	auto* treeClear = new QToolButton(treeSummary);
+	treeClear->setIcon(QIcon(QStringLiteral(":/icons/res/clear.png")));
+	treeClear->setToolTip(tr("Clear selection"));
+	treeClear->setAutoRaise(true);
+	connect(treeClear, &QToolButton::clicked, this, [this]() { deselectAll(); });
+	summaryRow->addWidget(treeClear);
 	// Model Tree options (Web: compact / comfortable rows), remembered between sessions.
 	auto* treeOptions = new QToolButton(treeSummary);
 	treeOptions->setText(QStringLiteral("\u22EF"));
@@ -1034,9 +1052,11 @@ void ModelViewer::attachNavigationOverlay()
 	treeWidgetModel->setRowPadding(comfortable ? 4 : 0);
 	if (auto* treeLayout = qobject_cast<QVBoxLayout*>(modelNavigationWidget->layout()))
 		treeLayout->insertWidget(2, treeSummary);
-	const auto refreshTreeSummary = [this, selectedCount]() {
+	const auto refreshTreeSummary = [this, selectedCount, treeActions, treeClear]() {
 		const int selected = getSelectedUuids().size();
-		selectedCount->setText(tr("%1 selected").arg(selected));
+		selectedCount->setText(selected > 0 ? tr("%1 selected").arg(selected) : tr("No selection"));
+		treeActions->setEnabled(selected > 0);
+		treeClear->setEnabled(selected > 0);
 	};
 	connect(treeWidgetModel, &SceneTreeWidget::selectionUpdated, treeSummary, refreshTreeSummary);
 	connect(_viewportWidget, &ViewportWidget::selectionChanged, treeSummary,
