@@ -2053,7 +2053,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addActions(ui->menuViewStandardViews->actions());
 			menu->addSeparator();
 			menu->addActions(ui->menuViewAxonometricViews->actions());
-		}, [this]() { ui->actionViewIso->trigger(); });
+		}, {}, [this]() { ui->actionViewIso->trigger(); }); // Isometric first; then a click repeats the last choice, the icon following it
 		group(tr("Camera"), icon("camera_orbit"), [this](QMenu* menu) {
 			addWorkbenchHeading(menu, tr("Camera modes"));
 			menu->addActions(ui->menuViewCamera->actions());
