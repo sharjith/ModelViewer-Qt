@@ -15,6 +15,7 @@
 #include <QFontMetrics>
 #include <QFont>
 #include <QMouseEvent>
+#include <QPainterPath>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
@@ -230,6 +231,7 @@ MainWindow::MainWindow(QWidget* parent)
 		_mdiClip = new QWidget();
 		_mdiArea->setParent(_mdiClip);
 		_mdiClip->installEventFilter(this);
+		if (_rightPanelWindow) _rightPanelWindow->installEventFilter(this);
 		_rightPanelSplitter->addWidget(_mdiClip);
 		_rightPanelSplitter->addWidget(_rightPanelWindow);
 		// The viewport is what should absorb extra space on a window resize; the panel column keeps whatever width
@@ -1181,6 +1183,11 @@ void MainWindow::setupWorkbenchUi()
 	_documentTabs->setIconSize(QSize(20, 20));
 	_documentTabs->setElideMode(Qt::ElideRight);
 	_documentTabs->installEventFilter(this);
+	_documentTabs->setStyleSheet(QStringLiteral(
+		"QTabBar::tab { padding: 6px 12px; margin-right: 2px; border: 1px solid transparent; border-bottom: 0;"
+		" border-top-left-radius: 8px; border-top-right-radius: 8px; background: rgba(128, 128, 128, 28); }"
+		"QTabBar::tab:hover:!selected { background: rgba(128, 128, 128, 60); }"
+		"QTabBar::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"));
 	_documentTabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 	_workbenchTabsRow->addWidget(_documentTabs);
 	connect(_documentTabs, &QTabBar::currentChanged, this, [this](int index) {
@@ -1377,6 +1384,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	if (_workbenchHeader) _workbenchHeader->setVisible(enabled);
 	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled);
 	updateMdiClip();
+	updateWorkbenchRounding();
 	const bool railVisible = enabled && (!_workbenchRailToggle || _workbenchRailToggle->isChecked());
 	if (_workbenchRail) _workbenchRail->setVisible(railVisible);
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
@@ -1394,6 +1402,10 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 			if (auto* summary = viewer->findChild<QWidget*>(QStringLiteral("workbenchTreeSummary")))
 				summary->setVisible(enabled);
 			if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->setVisible(!enabled);
+			if (auto* corners = viewport->findChild<QWidget*>(QStringLiteral("workbenchViewerCorners"))) {
+				corners->setVisible(enabled);
+				if (enabled) corners->raise();
+			}
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->setVisible(enabled);
 				if (enabled) controls->raise();
@@ -1410,6 +1422,48 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	if (enabled) {
 		showWorkbenchInspectorRoute(_workbenchInspectorRoutes->currentIndex());
 		updateWorkbenchHeader();
+	}
+}
+
+namespace {
+// A QOpenGLWidget is composited by the top-level window and ignores its parents' masks, so the viewer's rounded
+// corners are drawn as a click-through overlay that paints the surrounding background into the four corners.
+class RoundedCornerOverlay : public QWidget
+{
+public:
+	explicit RoundedCornerOverlay(QWidget* parent) : QWidget(parent)
+	{
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		setAttribute(Qt::WA_NoSystemBackground);
+	}
+protected:
+	void paintEvent(QPaintEvent*) override
+	{
+		QPainterPath outside;
+		outside.addRect(QRectF(rect()));
+		QPainterPath card;
+		card.addRoundedRect(QRectF(rect()), 12, 12);
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.fillPath(outside.subtracted(card), window()->palette().color(QPalette::Window));
+	}
+};
+}
+
+// Workbench: the viewer and the Inspector are rounded cards, as on the Web (12 px); Classic keeps square panes.
+void MainWindow::updateWorkbenchRounding()
+{
+	if (_rightPanelWindow) {
+		// Same antialiased corner overlay as the viewer, so both cards have exactly the same radius.
+		QWidget* overlay = _rightPanelWindow->findChild<QWidget*>(QStringLiteral("workbenchInspectorCorners"), Qt::FindDirectChildrenOnly);
+		if (!overlay) {
+			overlay = new RoundedCornerOverlay(_rightPanelWindow);
+			overlay->setObjectName(QStringLiteral("workbenchInspectorCorners"));
+		}
+		_rightPanelWindow->clearMask();
+		overlay->setGeometry(_rightPanelWindow->rect());
+		overlay->setVisible(_workbenchEnabled);
+		if (_workbenchEnabled) overlay->raise();
 	}
 }
 
@@ -2016,6 +2070,11 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	auto* viewport = viewer->getViewportWidget();
 	if (_workbenchEnabled)
 		if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->hide();
+	// Rounded viewer corners: drawn inside the viewport, where the other overlays already composite correctly.
+	auto* corners = new RoundedCornerOverlay(viewport);
+	corners->setObjectName(QStringLiteral("workbenchViewerCorners"));
+	corners->setGeometry(viewport->rect());
+	corners->setVisible(_workbenchEnabled);
 	auto* controls = new QWidget(viewport);
 	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
 	controls->setAttribute(Qt::WA_StyledBackground);
@@ -2303,6 +2362,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 		placeWorkbenchInspectorCard();
 	if (watched == _mdiClip && event->type() == QEvent::Resize)
 		updateMdiClip();
+	if ((watched == _mdiClip || watched == _rightPanelWindow) && event->type() == QEvent::Resize)
+		updateWorkbenchRounding();
 	if (auto* handle = qobject_cast<QLabel*>(watched); handle && handle->objectName() == QLatin1String("workbenchSelectionHandle")) {
 		QWidget* bar = handle->parentWidget();
 		QWidget* viewport = bar ? bar->parentWidget() : nullptr;
@@ -2353,6 +2414,11 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 						} else if (controls->isVisible() && !timer->isActive()) timer->start();
 					}
 	if (event->type() == QEvent::Resize) {
+		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
+			if (auto* corners = viewport->findChild<QWidget*>(QStringLiteral("workbenchViewerCorners"))) {
+				corners->setGeometry(viewport->rect());
+				if (_workbenchEnabled) corners->raise();
+			}
 		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
