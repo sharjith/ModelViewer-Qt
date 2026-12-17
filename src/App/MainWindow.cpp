@@ -87,6 +87,7 @@
 #include <cmath>
 #include <QStyle>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QShortcut>
 #include <functional>
 #include <QPointer>
@@ -254,6 +255,13 @@ MainWindow::MainWindow(QWidget* parent)
 		railScroll->setFrameShape(QFrame::NoFrame);
 		railScroll->setWidgetResizable(true);
 		railScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		// A hairline scroll bar: it only shows when the rail is taller than the window and takes 3 px.
+		railScroll->verticalScrollBar()->setStyleSheet(QStringLiteral(
+			"QScrollBar:vertical { background: transparent; width: 3px; margin: 0; }"
+			"QScrollBar::handle:vertical { background: rgba(128, 128, 128, 150); min-height: 24px; border-radius: 1px; }"
+			"QScrollBar::handle:vertical:hover { background: rgba(128, 128, 128, 220); }"
+			"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+			"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
 		auto* railContent = new QWidget(railScroll);
 		_workbenchRailLayout = new QVBoxLayout(railContent);
 		_workbenchRailLayout->setContentsMargins(3, 5, 3, 5);
