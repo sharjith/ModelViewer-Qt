@@ -416,11 +416,14 @@ void StartPageWidget::buildUi()
 	auto* canvas = new StartCanvasWidget(QPixmap(QStringLiteral(":/icons/res/Splashscreen.png")), scroll);
 	canvas->setObjectName(QStringLiteral("startCanvas"));
 	scroll->setWidget(canvas);
-	auto* canvasLayout = new QVBoxLayout(canvas);
+	// The cards take about 92% of the width so the splash backdrop stays visible on both sides, like the web start page.
+	auto* canvasLayout = new QHBoxLayout(canvas);
 	canvasLayout->setContentsMargins(0, 0, 0, 0);
 	auto* column = new QWidget(canvas);
 	column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-	canvasLayout->addWidget(column);
+	canvasLayout->addStretch(1);
+	canvasLayout->addWidget(column, 22);
+	canvasLayout->addStretch(1);
 
 	auto* page = new QVBoxLayout(column);
 	page->setContentsMargins(24, 22, 24, 22);

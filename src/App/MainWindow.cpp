@@ -1168,8 +1168,8 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchTabsRow->setMovable(false);
 	_workbenchTabsRow->setFloatable(false);
 	_workbenchTabsRow->setStyleSheet(QStringLiteral(
-		"QToolBar#workbenchTabsRow { border: 0; spacing: 6px; padding: 4px 7px 0 7px; }"
-		"QToolBar#workbenchTabsRow QToolButton { padding: 5px; border-radius: 5px; }"
+		"QToolBar#workbenchTabsRow { border: 0; spacing: 6px; padding: 2px 7px 0 7px; }"
+		"QToolBar#workbenchTabsRow QToolButton { padding: 1px 4px; border-radius: 5px; }"
 		"QToolBar#workbenchTabsRow QToolButton:hover { background: palette(midlight); }"));
 	addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
 	addToolBarBreak(Qt::TopToolBarArea);
@@ -1179,15 +1179,15 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchHeader->setFloatable(false);
 	_workbenchHeader->setIconSize(QSize(22, 22));
 	_workbenchHeader->setStyleSheet(QStringLiteral(
-		"QToolBar#workbenchHeader { border: 0; border-bottom: 1px solid palette(mid); spacing: 6px; padding: 4px 7px; }"
-		"QToolBar#workbenchHeader QToolButton { padding: 5px; border-radius: 5px; }"
+		"QToolBar#workbenchHeader { border: 0; border-bottom: 1px solid palette(mid); spacing: 6px; padding: 2px 7px; }"
+		"QToolBar#workbenchHeader QToolButton { padding: 4px; border-radius: 5px; }"
 		"QToolBar#workbenchHeader QToolButton:hover { background: palette(midlight); }"
 		"QToolBar#workbenchHeader QToolButton#workbenchHomeButton { padding: 0; }"));
 	addToolBar(Qt::TopToolBarArea, _workbenchHeader);
 	auto* menuButton = new QToolButton(_workbenchHeader);
 	menuButton->setObjectName(QStringLiteral("workbenchMenuButton"));
 	menuButton->setText(QString(QChar(0x2630)));
-	menuButton->setFont(QFont(menuButton->font().family(), 19));
+	menuButton->setFont(QFont(menuButton->font().family(), 14));
 	menuButton->setAccessibleName(tr("Application menu"));
 	menuButton->setToolTip(tr("Application menu"));
 	menuButton->setPopupMode(QToolButton::InstantPopup);
@@ -1233,7 +1233,7 @@ void MainWindow::setupWorkbenchUi()
 	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
 	{
-		constexpr int kLogoSize = 36;
+		constexpr int kLogoSize = 30;
 		const qreal ratio = devicePixelRatioF();
 		QPixmap logo = QPixmap(QStringLiteral(":/icons/res/logo.png"))
 			.scaled(QSize(kLogoSize, kLogoSize) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -1241,7 +1241,7 @@ void MainWindow::setupWorkbenchUi()
 		homeButton->setPixmap(logo);
 	}
 	// Same width as the tool rail's button column so the logo is centred above the rail icons (as in the Web).
-	homeButton->setFixedSize(64, 46);
+	homeButton->setFixedSize(64, 38);
 	homeButton->setAlignment(Qt::AlignCenter);
 	homeButton->setCursor(Qt::PointingHandCursor);
 	homeButton->setToolTip(tr("Start Page"));
@@ -1255,7 +1255,7 @@ void MainWindow::setupWorkbenchUi()
 	auto* railCollapse = new QToolButton(_workbenchHeader);
 	railCollapse->setObjectName(QStringLiteral("workbenchRailCollapse"));
 	railCollapse->setAutoRaise(true);
-	railCollapse->setFixedSize(40, 40);
+	railCollapse->setFixedSize(34, 34);
 	railCollapse->setIconSize(QSize(24, 24));
 	_workbenchHeader->addWidget(railCollapse);
 
@@ -1267,7 +1267,7 @@ void MainWindow::setupWorkbenchUi()
 		_workbenchWorkspaces->addTab(name);
 	_workbenchWorkspaces->setStyleSheet(QStringLiteral(
 		"QTabBar#workbenchWorkspaces { border: 1px solid rgba(150, 150, 150, 190); border-radius: 10px; padding: 2px; background: rgba(128, 128, 128, 28); }"
-		"QTabBar#workbenchWorkspaces::tab { padding: 6px 14px; margin: 1px; border: 1px solid transparent; border-radius: 7px; }"
+		"QTabBar#workbenchWorkspaces::tab { padding: 4px 14px; margin: 1px; border: 1px solid transparent; border-radius: 7px; }"
 		"QTabBar#workbenchWorkspaces::tab:selected { background: rgba(42, 130, 218, 80); border-color: rgba(42, 130, 218, 170); }"
 		"QTabBar#workbenchWorkspaces::tab:hover:!selected { background: palette(midlight); }"));
 	_workbenchWorkspacesAction = _workbenchHeader->addWidget(_workbenchWorkspaces);
@@ -1473,8 +1473,6 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget()) {
 			auto* viewport = viewer->getViewportWidget();
-			if (auto* summary = viewer->findChild<QWidget*>(QStringLiteral("workbenchTreeSummary")))
-				summary->setVisible(enabled);
 			if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->setVisible(!enabled);
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->setVisible(enabled);

@@ -1002,38 +1002,6 @@ void ModelViewer::attachNavigationOverlay()
 	connect(navPinButton, &QToolButton::toggled, this, [](bool pinned) {
 		ModelViewer::setNavigationPinnedPreference(pinned);
 	});
-	// Keep selection feedback beside the desktop tree; its context menu and
-	// keyboard shortcuts already provide the actions without extra buttons.
-	auto* treeSummary = new QWidget(modelNavigationWidget);
-	treeSummary->setObjectName(QStringLiteral("workbenchTreeSummary"));
-	auto* summaryRow = new QHBoxLayout(treeSummary);
-	summaryRow->setContentsMargins(4, 0, 4, 0);
-	auto* selectedCount = new QLabel(treeSummary);
-	summaryRow->addWidget(selectedCount, 1);
-	// Web Classic's summary row: the count and Actions (the tree's context menu for the selection).
-	auto* treeActions = new QToolButton(treeSummary);
-	treeActions->setText(tr("Actions"));
-	treeActions->setToolTip(tr("Actions for the Model Tree selection"));
-	treeActions->setAutoRaise(true);
-	connect(treeActions, &QToolButton::clicked, this, [this]() {
-		const QList<QTreeWidgetItem*> items = treeWidgetModel->selectedItems();
-		if (items.isEmpty()) return;
-		treeWidgetModel->scrollToItem(items.first());
-		showContextMenu(treeWidgetModel->visualItemRect(items.first()).center());
-	});
-	summaryRow->addWidget(treeActions);
-	if (auto* treeLayout = qobject_cast<QVBoxLayout*>(modelNavigationWidget->layout()))
-		treeLayout->insertWidget(2, treeSummary);
-	const auto refreshTreeSummary = [this, selectedCount, treeActions]() {
-		const int selected = getSelectedUuids().size();
-		selectedCount->setText(selected > 0 ? tr("%1 selected").arg(selected) : tr("No selection"));
-		treeActions->setEnabled(selected > 0);
-	};
-	connect(treeWidgetModel, &SceneTreeWidget::selectionUpdated, treeSummary, refreshTreeSummary);
-	connect(_viewportWidget, &ViewportWidget::selectionChanged, treeSummary,
-		[refreshTreeSummary](const QList<int>&) { refreshTreeSummary(); });
-	refreshTreeSummary();
-	treeSummary->setVisible(MainWindow::mainWindow()->workbenchEnabled());
 
 	// The overlay is an absolutely-positioned floating child of
 	// _viewportWidget (see attachOverlayPanel() below), not a normal

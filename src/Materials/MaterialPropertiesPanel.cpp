@@ -585,33 +585,62 @@ void MaterialPropertiesPanel::arrangeWorkbenchLayout()
 	// Keep the card and the tab row at their natural height; spare height goes to the library list / property pages.
 	_ui->previewFrame->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 	nav->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
-	// The Web's compact layout puts the three selectors beside the preview, label above field, instead of folding them away.
-	auto* settings = new QWidget(_ui->previewFrame);
-	auto* settingsColumn = new QVBoxLayout(settings);
-	settingsColumn->setContentsMargins(0, 0, 0, 0);
-	settingsColumn->setSpacing(2);
+	// The preview takes the full panel width and the three selectors float over its bottom edge as a translucent bar,
+	// like the controls of a media player: nothing beside the preview, so it is as large as the panel allows.
+	previewGrid->removeWidget(_ui->previewWidget);
+	_ui->previewWidget->setMinimumSize(0, 300);
+	_ui->previewWidget->setMaximumHeight(300);
+	_ui->previewWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	previewGrid->addWidget(_ui->previewWidget, 0, 0);
+	previewGrid->setColumnStretch(0, 1);
+	auto* overlayLayout = new QVBoxLayout(_ui->previewWidget);
+	overlayLayout->setContentsMargins(8, 8, 8, 8);
+	overlayLayout->addStretch(1);
+	auto* bar = new QWidget(_ui->previewWidget);
+	bar->setObjectName(QStringLiteral("previewSettingsBar"));
+	bar->setStyleSheet(QStringLiteral(
+		"QWidget#previewSettingsBar { background: rgba(20, 20, 20, 175); border-radius: 8px; }"
+		"QWidget#previewSettingsBar QLabel { background: transparent; color: rgba(255, 255, 255, 170); font-size: 10px; }"));
+	auto* barLayout = new QHBoxLayout(bar);
+	barLayout->setContentsMargins(8, 5, 8, 7);
+	barLayout->setSpacing(8);
 	for (auto pair : { qMakePair<QWidget*, QWidget*>(_ui->lblSampleModel, _ui->comboShape),
 		qMakePair<QWidget*, QWidget*>(_ui->lblLightingRig, _ui->comboEnv),
 		qMakePair<QWidget*, QWidget*>(_ui->lblTexMode, _ui->comboBoxTexMode) }) {
 		previewGrid->removeWidget(pair.first);
 		previewGrid->removeWidget(pair.second);
+		pair.first->setParent(bar);
+		pair.second->setParent(bar);
 		pair.second->setMinimumWidth(0);
-		pair.second->setSizePolicy(QSizePolicy::Ignored, pair.second->sizePolicy().verticalPolicy());
-		settingsColumn->addWidget(pair.first);
-		settingsColumn->addWidget(pair.second);
-		settingsColumn->addSpacing(4);
+		pair.second->setMinimumHeight(26);
+		pair.second->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+		auto* group = new QVBoxLayout;
+		group->setContentsMargins(0, 0, 0, 0);
+		group->setSpacing(2);
+		group->addWidget(pair.first);
+		group->addWidget(pair.second);
+		barLayout->addLayout(group, 1);
 	}
-	settingsColumn->addStretch(1);
-	// Preview on the left (square), selectors in the remaining width on the right.
-	previewGrid->removeWidget(_ui->previewWidget);
-	_ui->previewWidget->setFixedSize(220, 220);
-	previewGrid->addWidget(_ui->previewWidget, 0, 0, Qt::AlignTop);
-	previewGrid->addWidget(settings, 0, 1);
-	previewGrid->setColumnStretch(0, 0);
-	previewGrid->setColumnStretch(1, 1);
-	previewGrid->setHorizontalSpacing(10);
-
-	// ---- Footer: Apply and Save stay at hand, everything else under "More actions" -------------------------------------
+	overlayLayout->addWidget(bar);
+	// A small chip folds the bar away so the preview is unobstructed; it doubles as the hint that the options exist.
+	auto* chip = new QToolButton(_ui->previewWidget);
+	chip->setObjectName(QStringLiteral("previewSettingsChip"));
+	chip->setCheckable(true);
+	chip->setCursor(Qt::PointingHandCursor);
+	chip->setToolTip(tr("Show or hide the preview options (sample model, lighting rig, view components)"));
+	chip->setStyleSheet(QStringLiteral(
+		"QToolButton#previewSettingsChip { background: rgba(20, 20, 20, 150); color: rgba(255, 255, 255, 210);"
+		" border: 1px solid rgba(255, 255, 255, 50); border-radius: 10px; padding: 2px 10px; font-size: 11px; }"
+		"QToolButton#previewSettingsChip:hover { background: rgba(42, 130, 218, 200); }"));
+	const auto syncChip = [bar, chip](bool open) {
+		bar->setVisible(open);
+		chip->setText(open ? QObject::tr("\u2699  Preview options  \u25BE") : QObject::tr("\u2699  Preview options  \u25B4"));
+		QSettings().setValue(QStringLiteral("MaterialPreview/optionsOpen"), open);
+	};
+	connect(chip, &QToolButton::toggled, this, syncChip);
+	chip->setChecked(QSettings().value(QStringLiteral("MaterialPreview/optionsOpen"), false).toBool());
+	syncChip(chip->isChecked());
+	overlayLayout->addWidget(chip, 0, Qt::AlignLeft);	// ---- Footer: Apply and Save stay at hand, everything else under "More actions" -------------------------------------
 	auto* footer = new QWidget(this);
 	auto* footerLayout = new QHBoxLayout(footer);
 	footerLayout->setContentsMargins(4, 2, 4, 4);
