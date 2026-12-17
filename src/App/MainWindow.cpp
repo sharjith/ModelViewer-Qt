@@ -1339,7 +1339,7 @@ void MainWindow::setupWorkbenchUi()
 	connect(railCollapse, &QToolButton::clicked, _workbenchRailToggle, &QToolButton::toggle);
 	connect(_workbenchRailToggle, &QToolButton::toggled, this, [this](bool shown) {
 		QSettings().setValue(QStringLiteral("UI/workbenchRailCollapsed"), !shown);
-		_workbenchRail->setVisible(_workbenchEnabled && shown);
+		updateWorkbenchRailVisibility();
 	});
 	_workbenchInspectorToggle = new QToolButton(_workbenchHeader);
 	_workbenchInspectorToggle->setCheckable(true);
@@ -1429,8 +1429,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	if (_workbenchHeader) _workbenchHeader->setVisible(enabled);
 	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled);
 	updateMdiClip();
-	const bool railVisible = enabled && (!_workbenchRailToggle || _workbenchRailToggle->isChecked());
-	if (_workbenchRail) _workbenchRail->setVisible(railVisible);
+	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
 	if (_workbenchInspectorHeader) _workbenchInspectorHeader->setVisible(enabled);
 	ui->menuBar->setVisible(!enabled);
@@ -1593,6 +1592,15 @@ void MainWindow::updateWorkbenchDockTabs()
 	}
 }
 
+// Web Classic enables Transform and UVs only while something is selected.
+void MainWindow::updateWorkbenchSelectionTools()
+{
+	if (!_workbenchRail) return;
+	const bool selected = _activeDocument && !_activeDocument->getSelectedUuids().isEmpty();
+	for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>())
+		if (tool->text() == tr("Transform") || tool->text() == tr("UVs")) tool->setEnabled(selected);
+}
+
 void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
@@ -1603,7 +1611,9 @@ void MainWindow::updateWorkbenchHeader()
 	// disabled, except in Recent (Start Page, Open, recent files).
 	if (_workbenchRail && _workbenchWorkspaces)
 	{
+		updateWorkbenchRailVisibility();
 		_workbenchRail->setEnabled(_activeDocument || _workbenchWorkspaces->currentIndex() == 4);
+		updateWorkbenchSelectionTools();
 		// In Recent only the file buttons work without a document; the pinned and recent tools need one.
 		for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>())
 			if (tool->property("recentTool").toBool()) tool->setEnabled(_activeDocument != nullptr);
@@ -2056,24 +2066,43 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	if (workspace == 0) {
 		// Grouped tools: each opens the existing View-menu actions, so
 		// checked state and enablement stay shared with the menus.
-		// Web Classic: one "Views" group, the standard views, a separator, then the axonometric views and corners.
+		// Web Classic: one "Views" group (standard views, separator, axonometric views and corners); its icon never changes.
 		group(tr("Views"), icon("isometric"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewStandardViews->actions());
 			menu->addSeparator();
 			menu->addActions(ui->menuViewAxonometricViews->actions());
-		}, {}, [this]() { ui->actionViewIso->trigger(); }); // Isometric first; then a click repeats the last choice, the icon following it
+		}, [this]() { ui->actionViewIso->trigger(); }); // Web Classic: a fixed icon, and a click always goes to the Home (isometric) view
 		// Web Classic Camera: just the three camera modes; a click repeats the one in use.
 		group(tr("Camera"), icon("camera_orbit"), [this](QMenu* menu) {
 			menu->addAction(ui->actionViewOrbit);
 			menu->addAction(ui->actionViewFly);
 			menu->addAction(ui->actionViewFirstPerson);
 		}, [this]() { repeatCheckedAction({ ui->actionViewOrbit, ui->actionViewFly, ui->actionViewFirstPerson }); });
-		group(tr("Projection"), icon("Perspective"), [this](QMenu* menu) {
-			menu->addActions(ui->menuViewProjection->actions());
-		}, [this]() {
-			// Toggles between perspective and the parallel projection used last.
-			(ui->actionViewPerspective->isChecked() ? ui->actionViewOrtho : ui->actionViewPerspective)->trigger();
-		});
+		// Web Classic Projection: Cavalier, Cabinet, separator, Perspective, Orthographic. A click switches between
+		// Perspective and the parallel projection used last; the icon follows the projection in use.
+		{
+			const QList<QAction*> projections = { ui->actionViewCavalier, ui->actionViewCabinet, ui->actionViewPerspective, ui->actionViewOrtho };
+			auto lastParallel = std::make_shared<QPointer<QAction>>(ui->actionViewOrtho);
+			QToolButton* projectionTool = group(tr("Projection"), icon("Perspective"), [this](QMenu* menu) {
+				menu->addAction(ui->actionViewCavalier);
+				menu->addAction(ui->actionViewCabinet);
+				menu->addSeparator();
+				menu->addAction(ui->actionViewPerspective);
+				menu->addAction(ui->actionViewOrtho);
+			}, [this, lastParallel]() {
+				if (!ui->actionViewPerspective->isChecked()) ui->actionViewPerspective->trigger();
+				else if (*lastParallel) (*lastParallel)->trigger();
+			});
+			const auto follow = [this, projectionTool, projections, lastParallel]() {
+				for (QAction* action : projections) {
+					if (!action->isChecked()) continue;
+					if (action != ui->actionViewPerspective) *lastParallel = action;
+					if (!action->icon().isNull()) projectionTool->setIcon(action->icon());
+				}
+			};
+			for (QAction* action : projections) connect(action, &QAction::toggled, projectionTool, follow);
+			follow();
+		}
 		// Web Classic Display: the five display styles; a click repeats the one in use, and the icon follows it.
 		if (QToolButton* displayTool = group(tr("Display"), icon("shaded"), [this](QMenu* menu) {
 			menu->addActions(ui->menuViewDisplayMode->actions());
@@ -2126,7 +2155,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			});
 		}, [this]() { ui->actionViewClipping->trigger(); }))
 			sectionTool->setProperty("sectionTool", true);
-		fromName("actionViewExploded", tr("Explode"));
+		fromName("actionViewExploded", tr("Exploded view"));
 		group(tr("Analysis"), icon("surface_analysis"), [this, &icon, &onViewer](QMenu* menu) {
 			const auto analysis = [this](const char* command) {
 				return [this, command]() { if (auto* child = activeMdiChild()) child->executeToolCommand(QLatin1String(command)); };
@@ -2218,8 +2247,9 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		}
 	}
 	_workbenchRailLayout->addStretch();
-	custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
-		[this, workspace]() { showCommandPalette(workspace <= 3 ? workspace : -1); });
+	if (workspace <= 3) // Web Classic has no "All tools" in Recent
+		custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
+			[this, workspace]() { showCommandPalette(workspace); });
 	updateSectionRailIcon();
 	updateWorkbenchHeader();
 	if (!_workbenchToolsReady) {
@@ -2393,7 +2423,12 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	selectionMore->setIconSize(QSize(22, 22));
 	selectionMore->setFixedSize(34, 34);
 	selectionMore->setPopupMode(QToolButton::InstantPopup);
-	selectionMore->setMenu(ui->menuSelection);
+	// Web Classic's selection choices (the same list from the selection bar and the quick view tools).
+	auto* selectionChoices = new QMenu(selectionMore);
+	selectionChoices->addAction(ui->actionViewLasso);
+	selectionChoices->addSeparator();
+	selectionChoices->addAction(QIcon(QStringLiteral(":/icons/res/clear.png")), tr("Clear selection"), this, [viewer]() { viewer->deselectAll(); });
+	selectionMore->setMenu(selectionChoices);
 	selectionRow->addWidget(selectionMore);
 	selectionBar->adjustSize();
 	placeSelectionStrip(viewport, selectionBar);
@@ -2403,6 +2438,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 		selectionBar->adjustSize();
 		placeSelectionStrip(viewport, selectionBar);
 		selectionBar->setVisible(_workbenchEnabled && selected > 0);
+		updateWorkbenchSelectionTools();
 		if (selectionBar->isVisible()) selectionBar->raise();
 	};
 	connect(viewport, &ViewportWidget::selectionChanged, selectionBar,
@@ -2569,7 +2605,16 @@ void MainWindow::updateWorkbenchCompactness()
 	if (_workbenchWorkspacesAction) _workbenchWorkspacesAction->setVisible(!narrow);
 	if (_workbenchWorkspaceSelectAction) _workbenchWorkspaceSelectAction->setVisible(narrow);
 	if (_workbenchToolsLauncherAction) _workbenchToolsLauncherAction->setVisible(narrow);
-	_workbenchRail->setVisible(!narrow && _workbenchRailToggle->isChecked());
+	updateWorkbenchRailVisibility();
+}
+
+// Web Classic hides the tool rail while the Start Page is the only thing shown, as well as when it is
+// collapsed or the window is narrow.
+void MainWindow::updateWorkbenchRailVisibility()
+{
+	if (!_workbenchRail) return;
+	const bool collapsed = _workbenchRailToggle && !_workbenchRailToggle->isChecked();
+	_workbenchRail->setVisible(_workbenchEnabled && !collapsed && width() >= 740 && _activeDocument != nullptr);
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)

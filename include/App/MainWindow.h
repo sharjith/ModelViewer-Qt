@@ -303,6 +303,8 @@ private:
 	QAction* _workbenchToolsLauncherAction = nullptr;
 	// Below 740 px (the Web breakpoint) the workspace tabs fold into a selector and the rail into a Tools menu.
 	void updateWorkbenchCompactness();
+	void updateWorkbenchRailVisibility();
+	void updateWorkbenchSelectionTools();
 	void recordWorkbenchTool(const QString& id);
 	void toggleWorkbenchPin(const QString& id);
 	int _workbenchInspectorWidth = 450;
