@@ -3327,6 +3327,20 @@ void MainWindow::readSettings()
 	const QByteArray rightPanelSplitterState = settings.value("rightPanelSplitterState").toByteArray();
 	if (_rightPanelSplitter && !rightPanelSplitterState.isEmpty())
 		_rightPanelSplitter->restoreState(rightPanelSplitterState);
+	// Default Inspector width: the Web dock's 380 px, or whatever the panels need so no scroll bar is shown. Applied
+	// once (an earlier saved width was a fixed 330 px that clipped the Materials and Simulation panels).
+	if (_rightPanelSplitter && settings.value("UI/workbenchInspectorWidthVersion", 0).toInt() < 2) {
+		int needed = 380;
+		for (QDockWidget* dock : { _documentDock, _propertiesDock, _environmentDock })
+			if (dock && dock->widget()) needed = std::max(needed, dock->widget()->minimumSizeHint().width() + 28);
+		_workbenchInspectorWidth = needed;
+		const QList<int> sizes = _rightPanelSplitter->sizes();
+		if (sizes.value(1) > 0) {
+			const int total = std::max(sizes.value(0) + sizes.value(1), needed + 400);
+			_rightPanelSplitter->setSizes({ total - needed, needed });
+		}
+		settings.setValue("UI/workbenchInspectorWidthVersion", 2);
+	}
 }
 
 void MainWindow::writeSettings()

@@ -305,7 +305,7 @@ private:
 	void updateWorkbenchCompactness();
 	void recordWorkbenchTool(const QString& id);
 	void toggleWorkbenchPin(const QString& id);
-	int _workbenchInspectorWidth = 330;
+	int _workbenchInspectorWidth = 380;
 	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
 	bool _workbenchInspectorFloating = false;
 	bool _workbenchSmallWindow = false; // below 900 px the docked Inspector is limited to 40% of the window
