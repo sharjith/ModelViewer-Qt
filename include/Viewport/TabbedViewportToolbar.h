@@ -22,7 +22,11 @@ public:
     void refreshVisualizationButtons();
     // The Workbench layout has no ribbon: while suppressed the band stays hidden.
     void setSuppressed(bool suppressed);
+    // Moves the band from the viewport to the frame that holds it, so a pinned band can push the viewport down instead of covering it.
+    void attachTo(QWidget* host);
 signals:
+    // The band was shown or hidden (the document may need to make room for it).
+    void shownChanged();
     void commandRequested(const QString& command);
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

@@ -349,6 +349,9 @@ ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent)
 	QVBoxLayout* flayout = new QVBoxLayout(glFrame);
 	flayout->setContentsMargins(0, 0, 0, 0);
 	flayout->addWidget(_viewportWidget, 1);
+	// The ribbon's band is a sibling above the viewport in this frame: it covers the top of the viewport, or - pinned open - the viewport starts below it.
+	if (auto* band = _viewportWidget->tabbedToolbar())
+		band->attachTo(glFrame);
 
 	connect(_viewportWidget, &ViewportWidget::singleSelectionDone, this, &ModelViewer::setListRow);
 	connect(_viewportWidget, &ViewportWidget::sweepSelectionDone, this, &ModelViewer::setListRows);
@@ -584,9 +587,17 @@ ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent)
 	label_23->setProperty("transparentOverlayText", true);
 	labelMeshCount->setProperty("transparentOverlayText", true);
 	attachNavigationOverlay();
-	// The band's own slot (connected when the viewport was built) has already shown or hidden it when this runs.
-	connect(&RibbonState::instance(), &RibbonState::openChanged, this, [this]() { updateNavigationOverlayGeometry(); });
-
+	{
+		const auto makeRoomForBand = [this]() {
+			auto* band = _viewportWidget->tabbedToolbar();
+			const bool pushDown = band && !band->isHidden() && RibbonState::instance().isPinned();
+			glFrame->layout()->setContentsMargins(0, pushDown ? band->height() : 0, 0, 0);
+			updateNavigationOverlayGeometry();
+		};
+		connect(_viewportWidget->tabbedToolbar(), &TabbedViewportToolbar::shownChanged, this, makeRoomForBand);
+		connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, makeRoomForBand);
+		makeRoomForBand();
+	}
 	_hasPBRAlbedoTex = false;	
 	_hasPBRMetallicTex = false;
 	_hasPBRRoughnessTex = false;
@@ -959,7 +970,8 @@ QString ModelViewer::getSupportedQtImagesFilter()
 static int ribbonBandHeight(const ViewportWidget* viewport)
 {
 	const TabbedViewportToolbar* band = viewport ? viewport->tabbedToolbar() : nullptr;
-	return band && !band->isHidden() ? band->height() : 0;
+	// Pinned open, the viewport itself starts below the band, so only a floating band needs the tree moved.
+	return band && !band->isHidden() && !RibbonState::instance().isPinned() ? band->height() : 0;
 }
 
 void ModelViewer::attachNavigationOverlay(){

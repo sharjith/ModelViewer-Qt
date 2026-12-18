@@ -233,7 +233,8 @@ void TabbedViewportToolbar::reposition()
 {
     const QMargins margins = layout()->contentsMargins();
     const int pageHeight = std::max({ _file->sizeHint().height(), _standard->sizeHint().height(), _tools->sizeHint().height(), _visualization->sizeHint().height() });
-    setGeometry(0, 0, _viewport->width(), pageHeight + margins.top() + margins.bottom());
+    QWidget* host = parentWidget() ? parentWidget() : _viewport;
+    setGeometry(0, 0, host->width(), pageHeight + margins.top() + margins.bottom());
 }
 
 void TabbedViewportToolbar::applyTab(int tab)
@@ -255,6 +256,13 @@ void TabbedViewportToolbar::applyOpen(bool open)
         _standard->stopScrolling();
         hide();
     }
+    emit shownChanged();
+}
+
+void TabbedViewportToolbar::attachTo(QWidget* host)
+{
+    setParent(host);
+    applyOpen(RibbonState::instance().isOpen());
 }
 
 // The Workbench layout has no ribbon: the band stays away there whatever the shared state says.
