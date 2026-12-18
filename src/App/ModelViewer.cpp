@@ -32,6 +32,7 @@
 #include "RenameMeshCommand.h"
 #include "RenameNodeCommand.h"
 #include "ViewportWidget.h"
+#include "RibbonState.h"
 #include "PhaseLog.h"
 #include "MeasurementDialog.h"
 #include "AnnotationDialog.h"
@@ -583,6 +584,8 @@ ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent)
 	label_23->setProperty("transparentOverlayText", true);
 	labelMeshCount->setProperty("transparentOverlayText", true);
 	attachNavigationOverlay();
+	// The band's own slot (connected when the viewport was built) has already shown or hidden it when this runs.
+	connect(&RibbonState::instance(), &RibbonState::openChanged, this, [this]() { updateNavigationOverlayGeometry(); });
 
 	_hasPBRAlbedoTex = false;	
 	_hasPBRMetallicTex = false;
@@ -952,8 +955,14 @@ QString ModelViewer::getSupportedQtImagesFilter()
 	return filter;
 }
 
-void ModelViewer::attachNavigationOverlay()
+// While the ribbon's band is open over the top of the viewport the navigation tree starts below it, so the two never overlap.
+static int ribbonBandHeight(const ViewportWidget* viewport)
 {
+	const TabbedViewportToolbar* band = viewport ? viewport->tabbedToolbar() : nullptr;
+	return band && !band->isHidden() ? band->height() : 0;
+}
+
+void ModelViewer::attachNavigationOverlay(){
 	// Permanent now, not a toggle - the docked/detached choice and its
 	// tab-removal/reattach-button bookkeeping are gone. Called once from the
 	// constructor; the navigation tree lives as a transparent CAD-style
@@ -1219,7 +1228,10 @@ void ModelViewer::revealNavigation()
 	_navResizeHandle->setVisible(true);
 	_navRevealAnimation->stop();
 	_navRevealAnimation->setStartValue(_navigationOverlay->geometry());
-	_navRevealAnimation->setEndValue(QRect(0, 0, _navigationOverlayWidth, _navigationOverlay->height()));
+	{
+		const int top = ribbonBandHeight(_viewportWidget);
+		_navRevealAnimation->setEndValue(QRect(0, top, _navigationOverlayWidth, std::max(120, _viewportWidget->height() - top)));
+	}
 	_navRevealAnimation->start();
 }
 
@@ -1263,7 +1275,10 @@ void ModelViewer::collapseNavigationNow()
 	}
 	_navRevealAnimation->stop();
 	_navRevealAnimation->setStartValue(_navigationOverlay->geometry());
-	_navRevealAnimation->setEndValue(QRect(0, 0, kNavigationCollapsedWidth, _navigationOverlay->height()));
+	{
+		const int top = ribbonBandHeight(_viewportWidget);
+		_navRevealAnimation->setEndValue(QRect(0, top, kNavigationCollapsedWidth, std::max(120, _viewportWidget->height() - top)));
+	}
 	// Content stays visible until the animation's finished handler (connected
 	// once, at construction - see attachNavigationOverlay()) hides it, only
 	// once fully narrowed - hiding it up front would squash/reflow the
@@ -1366,7 +1381,7 @@ void ModelViewer::updateNavigationOverlayGeometry()
 	// this overlay (into MainWindow's shared Document tab), there's no
 	// longer anything needing headroom above the search box/tree - flush
 	// against the viewport's top-left edge for a seamless look.
-	const int overlayTop = 0;
+	const int overlayTop = ribbonBandHeight(_viewportWidget); // below the ribbon's band while that is open
 	const int overlayLeft = 0;
 	// A live reveal/hide animation and a direct geometry write (this
 	// function, called e.g. from viewport resizeEvent()) must never fight
