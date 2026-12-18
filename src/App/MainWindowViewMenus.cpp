@@ -115,6 +115,8 @@ void MainWindow::updateViewMenus()
         // QActionGroup so its exclusive-selection bookkeeping stays current.
         const bool pin = it.key() == QLatin1String("pin");
         action->setEnabled(pin || (viewer && state.value(QStringLiteral("available.") + it.key(), true).toBool()));
+        // The menu shows the state: a pinned icon while the band is kept open, an unpinned one otherwise.
+        if (pin) action->setIcon(QIcon(RibbonState::instance().isPinned() ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
         if (action->isCheckable()) action->setChecked(pin
             ? RibbonState::instance().isPinned()
             : state.value(it.key(), false).toBool());

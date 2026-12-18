@@ -1,4 +1,4 @@
-#include "Workbench/WorkbenchInspector.h"
+﻿#include "Workbench/WorkbenchInspector.h"
 
 #include "Workbench/WorkbenchSettings.h"
 
@@ -263,12 +263,13 @@ void WorkbenchInspector::setPanelsEnabled(bool enabled)
 
 void WorkbenchInspector::setDocumentPresent(bool present)
 {
+	const bool wasPresent = _documentPresent;
 	_documentPresent = present;
 	_toggle->setEnabled(present);
 	if (present) {
-		// Switching from the Start Page back to a document: bring the Inspector back if it was open before. Classic has no
-		// Inspector button, so without this it would stay lost.
-		if (_reopenWithDocument && _hosts.splitter->sizes().value(1) == 0) showDocked(_width);
+		// The first document after the Start Page: bring the Inspector back if it was open before. Classic has no Inspector button,
+		// so it always opens there (a closed one would stay lost); the Workbench opens it only if it was open.
+		if (!wasPresent && (_reopenWithDocument || !_enabled) && _hosts.splitter->sizes().value(1) == 0) showDocked(_width);
 		_reopenWithDocument = false;
 		return;
 	}

@@ -328,6 +328,7 @@ private:
 	// The header's document tab strip (mirrors the MDI area's tab bar).
 	WorkbenchDocumentTabs* _docTabs = nullptr;
 	QToolBar* _workbenchTabsRow = nullptr;
+	class WorkbenchDocumentTabs* _classicDocTabs = nullptr; // single-row header: Classic's own document tabs in the top row
 	class RibbonTabStrip* _ribbonTabs = nullptr; // Classic: the ribbon's groups, in the top row beside the document tabs
 	QWidget* _mdiClip = nullptr;
 	QDockWidget* _propertiesDock = nullptr;

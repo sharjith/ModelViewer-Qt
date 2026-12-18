@@ -1205,9 +1205,27 @@ void MainWindow::setupWorkbenchUi()
 	connect(_docTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
 	_docTabs->bar()->installEventFilter(this); // tab tooltips (file path)
 	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
+	if (singleRow) {
+		// The single-row header holds the Workbench's menu button and tabs, so Classic gets its own pair in the top row: the same menus
+		// behind a menu button, and a second mirror of the document area's tab strip.
+		auto* classicMenuButton = new QToolButton(_workbenchTabsRow);
+		classicMenuButton->setText(QString(QChar(0x2630)));
+		classicMenuButton->setFont(QFont(classicMenuButton->font().family(), 14));
+		classicMenuButton->setAccessibleName(tr("Application menu"));
+		classicMenuButton->setToolTip(tr("Application menu"));
+		classicMenuButton->setPopupMode(QToolButton::InstantPopup);
+		auto* classicMenu = new QMenu(classicMenuButton);
+		for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
+			ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }) classicMenu->addMenu(menu);
+		classicMenuButton->setMenu(classicMenu);
+		_workbenchTabsRow->addWidget(classicMenuButton);
+		_classicDocTabs = new WorkbenchDocumentTabs(_mdiArea, _workbenchTabsRow, this);
+		connect(_classicDocTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
+		_classicDocTabs->bar()->installEventFilter(this);
+		_workbenchTabsRow->addWidget(_classicDocTabs->bar());
+	}
 	_ribbonTabs = new RibbonTabStrip(_workbenchTabsRow);
-	_workbenchTabsRow->addWidget(_ribbonTabs);
-	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
+	_workbenchTabsRow->addWidget(_ribbonTabs);	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
 	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
 	{
@@ -1381,7 +1399,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
 	if (_inspector) _inspector->setWorkbenchEnabled(enabled); // dock chrome, header, tabs, card style, width
-	ui->menuBar->setVisible(!enabled && singleRow); // Classic: the menu button in the top row opens the same menus
+	ui->menuBar->setVisible(false); // both layouts open the menus from the menu button in their top row
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
@@ -1420,10 +1438,9 @@ void MainWindow::updateMdiClip()
 	// In Workbench the document tabs live in the header row, so the MDI area is moved up by the height of its own
 	// tab strip; that strip is then clipped by _mdiClip and the document fills the pane.
 	int shift = 0;
-	// Both layouts show the document tabs in the top row (a mirror); only Classic with the single-row header keeps the area's own strip.
-	if (_workbenchEnabled || !(_workbenchTabsRow && _workbenchTabsRow->property("unused").toBool()))
-		if (auto* real = _mdiArea->findChild<QTabBar*>())
-			shift = std::max(0, real->height() > 0 ? real->height() : real->sizeHint().height());
+	// Both layouts show the document tabs in a row of their own (a mirror), so the area's own strip is always clipped away.
+	if (auto* real = _mdiArea->findChild<QTabBar*>())
+		shift = std::max(0, real->height() > 0 ? real->height() : real->sizeHint().height());
 	_mdiArea->setGeometry(0, -shift, _mdiClip->width(), _mdiClip->height() + shift);
 }
 
@@ -1469,6 +1486,7 @@ void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
 	if (_docTabs) _docTabs->sync();
+	if (_classicDocTabs) _classicDocTabs->sync();
 	if (_ribbonTabs) _ribbonTabs->setEnabled(_activeDocument != nullptr); // nothing for the ribbon to act on over the Start Page
 	if (!_activeDocument) RibbonState::instance().setOpen(false);
 	updateSectionRailIcon();
