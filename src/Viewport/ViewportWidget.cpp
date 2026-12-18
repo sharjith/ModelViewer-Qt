@@ -1,3 +1,4 @@
+#include "ViewportSettings.h"
 #include "BackgroundSettings.h"
 #include "TextureMipChain.h"
 
@@ -106,7 +107,7 @@ static unsigned long long interactionFastPathBytes()
 	static unsigned long long bytes = 52428800ull;
 	if (!clock.isValid() || clock.elapsed() > 1000)
 	{
-		bytes = (unsigned long long)qBound(1, QSettings().value(QStringLiteral("interactionFastPathMB"), 50).toInt(), 65536) * 1024ull * 1024ull;
+		bytes = (unsigned long long)qBound(1, ViewportSettings::interactionFastPathMB(), 65536) * 1024ull * 1024ull;
 		clock.restart();
 	}
 	return bytes;
@@ -473,16 +474,10 @@ _floorPlane(nullptr),
 
 	connect(this, &ViewportWidget::visibleSwapped, _viewToolbar, &ViewToolbar::setSwapVisibleChecked);
 
-    const QSettings displaySettings(QCoreApplication::organizationName(),
-                                    QCoreApplication::applicationName());
-	const bool wireframeFeaturesEnabled =
-		displaySettings.value("showWireframeCheckBox", true).toBool();
-    const bool boundingBoxOverlayEnabled =
-        displaySettings.value("showBoundingBoxCheckBox", true).toBool();
-    const bool vertexNormalsOverlayEnabled =
-        displaySettings.value("showVertexNormalsCheckBox", true).toBool();
-    const bool faceNormalsOverlayEnabled =
-        displaySettings.value("showFaceNormalsCheckBox", true).toBool();
+	const bool wireframeFeaturesEnabled = ViewportSettings::showWireframe();
+    const bool boundingBoxOverlayEnabled = ViewportSettings::showBoundingBox();
+    const bool vertexNormalsOverlayEnabled = ViewportSettings::showVertexNormals();
+    const bool faceNormalsOverlayEnabled = ViewportSettings::showFaceNormals();
 	_viewToolbar->setFeatureEdgeModesVisible(wireframeFeaturesEnabled);
     _viewToolbar->setDebugOverlayModesAvailable(
         boundingBoxOverlayEnabled,
@@ -496,11 +491,10 @@ _floorPlane(nullptr),
 	loadBgColorSettings();
 
 
-	QSettings initialViewSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 	const InitialView initialView = resolveInitialView(
-		initialViewSettings.value("comboDefaultView", 0).toInt(),
-		initialViewSettings.value("comboDefaultProjection", 0).toInt());
-	const ViewProjection initialProjection = initialViewSettings.value("comboProjectionMode", 0).toInt() == 1
+		ViewportSettings::defaultView(),
+		ViewportSettings::defaultProjection());
+	const ViewProjection initialProjection = ViewportSettings::projectionMode() == 1
 		? ViewProjection::PERSPECTIVE : ViewProjection::ORTHOGRAPHIC;
 	const Camera::ProjectionType initialCameraProjection = (initialProjection == ViewProjection::PERSPECTIVE)
 		? Camera::ProjectionType::PERSPECTIVE : Camera::ProjectionType::ORTHOGRAPHIC;
@@ -526,10 +520,7 @@ _floorPlane(nullptr),
 	_orthoViewsCamera->setView(initialView.cameraView);
 
 	loadNavigationSettings();
-	{
-		QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		setCameraUpAxisZUp(settings.value("comboCameraUpAxis", 0).toInt() == 0);
-	}
+	setCameraUpAxisZUp(ViewportSettings::cameraUpAxis() == 0);
 
 	_viewCtrl.syncPoseFromCamera(*_primaryCamera);
 	_viewCtrl.setCurrentViewRange(_viewCtrl.viewRange());
@@ -589,8 +580,7 @@ _floorPlane(nullptr),
 			});
 
 	// Load hover highlight mode from saved settings
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	int modeIndex = settings.value("comboBoxHoverHighlightMode", static_cast<int>(HoverHighlightMode::Disabled)).toInt();
+	int modeIndex = ViewportSettings::hoverHighlightMode();
 	if (modeIndex >= 0 && modeIndex <= 2) {
 		_selectionManager->setHoverHighlightMode(static_cast<HoverHighlightMode>(modeIndex));
 	}
@@ -1395,17 +1385,16 @@ void ViewportWidget::initializeGL()
 	// Sheen is part of the guaranteed 0..31 budget, so its LUTs live on fixed
 	// units 8/9 instead of using the older overflow/fallback layout.
 	
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 	// Set Anisotropic Filtering Level
 	int anIsoVals[] = { 1, 2, 4, 8, 16, 32 };
 	// Default 4x (index 2), and never more than the GPU reports (maxAniso, queried above; 0 if unsupported).
-	const int anIsoLevel = anIsoVals[std::clamp(settings.value("anisotropyComboBox", 2).toInt(), 0, 5)];
+	const int anIsoLevel = anIsoVals[std::clamp(ViewportSettings::anisotropyIndex(), 0, 5)];
 	_renderCtrl.setAnisotropicFilteringLevel(maxAniso >= 1.0f ? std::min<float>(static_cast<float>(anIsoLevel), maxAniso) : 1.0f);
 
-	_viewCtrl.setUserShowAxisOverride(settings.value("showCenterTrihedronCheckBox", true).toBool());
-	_viewCtrl.setUserShowCornerAxisOverride(settings.value("showCornerTrihedronCheckBox", true).toBool());
-	_viewCtrl.setCornerAxisPosition(static_cast<CornerAxisPosition>(settings.value("comboBoxCornerTrihedronPosition", 1).toInt()));
-	_viewCtrl.setShowViewCubeOverride(settings.value("showViewCubeCheckBox", true).toBool() && (_viewCtrl.cornerAxisPosition() != CornerAxisPosition::BOTTOM_RIGHT));
+	_viewCtrl.setUserShowAxisOverride(ViewportSettings::showCenterTrihedron());
+	_viewCtrl.setUserShowCornerAxisOverride(ViewportSettings::showCornerTrihedron());
+	_viewCtrl.setCornerAxisPosition(static_cast<CornerAxisPosition>(ViewportSettings::cornerTrihedronPosition()));
+	_viewCtrl.setShowViewCubeOverride(ViewportSettings::showViewCube() && (_viewCtrl.cornerAxisPosition() != CornerAxisPosition::BOTTOM_RIGHT));
 		
 	makeCurrent();
 
@@ -1713,8 +1702,7 @@ void ViewportWidget::initializeGL()
 	// Seed the default navigation/camera mode. setCameraMode() calls setProjection()
 	// internally for Fly/FirstPerson, which touches shader state — must run after GL init.
 	{
-		QSettings navModeSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		const int navModeIdx = navModeSettings.value("navigationModeComboBox", 0).toInt();
+		const int navModeIdx = ViewportSettings::navigationMode();
 		if (navModeIdx == 1)
 			setCameraMode(Camera::CameraMode::Fly);
 		else if (navModeIdx == 2)
@@ -10259,7 +10247,7 @@ void ViewportWidget::extractFrustumPlanes()
 	static float cullPixels = 4.0f;
 	if (!cullSettingClock.isValid() || cullSettingClock.elapsed() > 1000)
 	{
-		cullPixels = QSettings().value(QStringLiteral("smallPartCullPixels"), 4.0).toFloat();
+		cullPixels = static_cast<float>(ViewportSettings::smallPartCullPixels());
 		cullSettingClock.restart();
 	}
 	VisibilityComputationHelper::ScreenSizeContext& screen = _screenSizeCtx;
@@ -14247,7 +14235,7 @@ void ViewportWidget::render(Camera* camera)
 	static bool profileSetting = false;
 	if (!profileSettingClock.isValid() || profileSettingClock.elapsed() > 1000)
 	{
-		profileSetting = QSettings().value(QStringLiteral("profileRenderingCheckBox"), false).toBool();
+		profileSetting = ViewportSettings::profileRendering();
 		profileSettingClock.restart();
 	}
 	const bool profileRendering = profileSetting;
@@ -14649,7 +14637,7 @@ void ViewportWidget::logMemoryAudit()
 			QStringLiteral("Performance"));
 		// Walks every region of the address space: seconds on a 9 GB process. Opt-in: QSettings memoryAuditBreakdown (bool).
 		ProcessMemory::Breakdown b;
-		if (QSettings().value(QStringLiteral("memoryAuditBreakdown"), false).toBool() && ProcessMemory::breakdown(b))
+		if (ViewportSettings::memoryAuditBreakdown() && ProcessMemory::breakdown(b))
 		{
 			const auto m = [&](quint64 bytes) { return QString::number(static_cast<double>(bytes) / MB, 'f', 0); };
 			Logger::instance().info(
@@ -15344,27 +15332,19 @@ void ViewportWidget::loadBgColorSettings()
 
 void ViewportWidget::loadSectionCappingSettings()
 {
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	_renderCtrl.setHatchMode(static_cast<ClippingPlaneHatchMode>(
-		settings.value("sectionCappingMode", 0).toInt()));
-	_renderCtrl.setHatchPattern(static_cast<HatchPattern>(
-		settings.value("sectionCappingHatchPattern", 0).toInt()));
-	_renderCtrl.setHatchTiling(settings.value("sectionCappingHatchTiling", 100).toInt());
-	_renderCtrl.setHatchThickness(static_cast<float>(
-		settings.value("sectionCappingHatchThickness", 0.05).toDouble()));
-	_renderCtrl.setHatchSpacingMode(static_cast<HatchSpacingMode>(
-		settings.value("sectionCappingHatchSpacingMode", 0).toInt()));
-	_renderCtrl.setHatchSpacingPx(static_cast<float>(
-		settings.value("sectionCappingHatchSpacingPx", double(OverlayLineWeights::hatchSpacingPx)).toDouble()));
-	_renderCtrl.setHatchSpacingModelUnits(static_cast<float>(
-		settings.value("sectionCappingHatchSpacingModelUnits", 2.0).toDouble()));
-	_renderCtrl.setHatchWidthPx(static_cast<float>(
-		settings.value("sectionCappingHatchWidthPx", double(OverlayLineWeights::hatchLine)).toDouble()));
-	_renderCtrl.setTextureTiling(settings.value("sectionCappingTextureTiling", 3).toInt());
-	_renderCtrl.setTextureBlend(static_cast<float>(settings.value("sectionCappingTextureBlend", 0.25).toDouble()));
-	_renderCtrl.setHatchIntensity(static_cast<float>(
-		settings.value("sectionCappingHatchIntensity", 1.0).toDouble()));
-	const QColor hatchColor = settings.value("sectionCappingHatchLineColor", QColor(0, 0, 0)).value<QColor>();
+	const ViewportSettings::SectionCapping cap = ViewportSettings::sectionCapping(double(OverlayLineWeights::hatchSpacingPx), double(OverlayLineWeights::hatchLine));
+	_renderCtrl.setHatchMode(static_cast<ClippingPlaneHatchMode>(cap.mode));
+	_renderCtrl.setHatchPattern(static_cast<HatchPattern>(cap.hatchPattern));
+	_renderCtrl.setHatchTiling(cap.hatchTiling);
+	_renderCtrl.setHatchThickness(static_cast<float>(cap.hatchThickness));
+	_renderCtrl.setHatchSpacingMode(static_cast<HatchSpacingMode>(cap.hatchSpacingMode));
+	_renderCtrl.setHatchSpacingPx(static_cast<float>(cap.hatchSpacingPx));
+	_renderCtrl.setHatchSpacingModelUnits(static_cast<float>(cap.hatchSpacingModelUnits));
+	_renderCtrl.setHatchWidthPx(static_cast<float>(cap.hatchWidthPx));
+	_renderCtrl.setTextureTiling(cap.textureTiling);
+	_renderCtrl.setTextureBlend(static_cast<float>(cap.textureBlend));
+	_renderCtrl.setHatchIntensity(static_cast<float>(cap.hatchIntensity));
+	const QColor hatchColor = cap.hatchLineColor;
 	_renderCtrl.setHatchLineColor(QVector3D(static_cast<float>(hatchColor.redF()),
 		static_cast<float>(hatchColor.greenF()), static_cast<float>(hatchColor.blueF())));
 	update();
@@ -15375,51 +15355,45 @@ void ViewportWidget::loadTextOverlaySettings()
 {
 	if (!_textRenderer || !_axisTextRenderer)
 		return; // called from initializeGL() before either exists otherwise
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	const float overlayTextScale = static_cast<float>(
-		settings.value("doubleSpinBoxOverlayTextScale", 1.0).toDouble());
+	const float overlayTextScale = static_cast<float>(ViewportSettings::overlayTextScale());
 	_textRenderer->setGlobalScale(overlayTextScale);
 	_axisTextRenderer->setGlobalScale(overlayTextScale);
 }
 
 void ViewportWidget::loadNavigationSettings()
 {
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-
-	_invertZoom        = settings.value("checkInvertZoom", false).toBool();
-	_invertYAxis       = settings.value("invertYAxisCheckBox", false).toBool();
-	_smoothNavigation  = settings.value("smoothNavigationCheckBox", true).toBool();
+	_invertZoom        = ViewportSettings::invertZoom();
+	_invertYAxis       = ViewportSettings::invertYAxis();
+	_smoothNavigation  = ViewportSettings::smoothNavigation();
 
 	// Sliders run 1–10; 5 = neutral (1.0×). Map linearly: value/5.0.
-	int mouseSens = settings.value("mouseSensitivitySlider", 5).toInt();
+	int mouseSens = ViewportSettings::mouseSensitivity();
 	_mouseSensitivity = std::clamp(mouseSens, 1, 10) / 5.0f;
 
-	int wheelSens = settings.value("wheelSensitivitySlider", 5).toInt();
+	int wheelSens = ViewportSettings::wheelSensitivity();
 	_wheelSensitivity = std::clamp(wheelSens, 1, 10) / 5.0f;
 }
 
 void ViewportWidget::loadRenderSettings()
 {
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-
 	// Backface culling — applied in render() GL state setup; no GL context needed
-	_renderCtrl.setBackfaceCulling(settings.value("checkBackfaceCulling", false).toBool());
+	_renderCtrl.setBackfaceCulling(ViewportSettings::backfaceCulling());
 
 	if (!_renderCtrl.isOpenGLInitialized())
 		return;
 
 	// Shadows
-	showShadows(settings.value("enableShadowsCheckBox", false).toBool());
+	showShadows(ViewportSettings::shadowsEnabled());
 
 	// Display mode: 0=Shaded, 1=Hollow Mesh, 2=Mesh Edges, 3=Wireframe, 4=Shaded with Edges
 	// (1:1 with the DisplayMode enum order)
-	const int displayIdx = std::clamp(settings.value("comboShadingMode", 0).toInt(), 0, 4);
+	const int displayIdx = std::clamp(ViewportSettings::shadingMode(), 0, 4);
 	setDisplayMode(static_cast<DisplayMode>(displayIdx));
 
 	// Rendering model: 0=Blinn-Phong (ADS), 1=PBR
 	// Route through the same path as the toolbar (ModelViewer::onRenderingModeSelected)
 	// so that PBR also enables environment mapping / IBL / HDRI sky, not just the equation.
-	const int renderIdx = settings.value("shaderModelComboBox", 0).toInt();
+	const int renderIdx = ViewportSettings::shaderModel();
 	if (_viewer)
 		_viewer->onRenderingModeSelected(renderIdx == 1 ? QStringLiteral("PBR") : QStringLiteral("ADS"));
 	else
@@ -15427,21 +15401,21 @@ void ViewportWidget::loadRenderSettings()
 		                                 : RenderingMode::ADS_BLINN_PHONG);
 
 	// Shading normal: 0=Smooth, 1=Flat
-	const int shadingNormalIdx = settings.value("shadingNormalComboBox", 0).toInt();
+	const int shadingNormalIdx = ViewportSettings::shadingNormal();
 	setShadingNormalMode(shadingNormalIdx == 1 ? ShadingNormalMode::FLAT
 	                                            : ShadingNormalMode::SMOOTH);
 
 	_renderCtrl.fgShader()->bind();
 
 	// Lighting enable: maps to the default-lights flag
-	const bool lightingOn = settings.value("enableLightingCheckBox", true).toBool();
+	const bool lightingOn = ViewportSettings::lightingEnabled();
 	_renderCtrl.setUseDefaultLights(lightingOn);
 	_renderCtrl.fgShader()->setUniformValue("useDefaultLights", lightingOn);
 
 	// Ambient / diffuse / specular intensity sliders (0–100; 100 = full default colour)
-	const int ambientVal  = std::clamp(settings.value("ambientLightSlider",  20).toInt(), 0, 100);
-	const int diffuseVal  = std::clamp(settings.value("diffuseLightSlider",  80).toInt(), 0, 100);
-	const int specularVal = std::clamp(settings.value("specularLightSlider", 50).toInt(), 0, 100);
+	const int ambientVal  = std::clamp(ViewportSettings::ambientLight(), 0, 100);
+	const int diffuseVal  = std::clamp(ViewportSettings::diffuseLight(), 0, 100);
+	const int specularVal = std::clamp(ViewportSettings::specularLight(), 0, 100);
 	_ambientIntensity  = ambientVal  / 100.0f;
 	_diffuseIntensity  = diffuseVal  / 100.0f;
 	_specularIntensity = specularVal / 100.0f;
