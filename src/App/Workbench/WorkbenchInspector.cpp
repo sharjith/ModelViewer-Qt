@@ -179,6 +179,11 @@ void WorkbenchInspector::setWorkbenchEnabled(bool enabled)
 {
 	if (!enabled && _floating) _expand->setChecked(false);
 	_enabled = enabled;
+	// Classic has no Inspector button: a panel closed in the Workbench would stay closed with no way back, so it is reopened.
+	if (!enabled) {
+		const QList<int> sizes = _hosts.splitter->sizes();
+		if (_hosts.splitter->width() > 0 && sizes.size() > 1 && sizes[1] == 0) showDocked(_width); // not before the first layout
+	}
 	applyDockChrome(enabled);
 	_header->setVisible(enabled);
 	updateDockTabs();
