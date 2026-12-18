@@ -254,35 +254,12 @@ MainWindow::MainWindow(QWidget* parent)
 		auto* shellLayout = new QHBoxLayout(_workbenchShell);
 		shellLayout->setContentsMargins(0, 0, 0, 0);
 		shellLayout->setSpacing(0);
-		_workbenchRail = new QWidget(_workbenchShell);
+		_rail = new WorkbenchRail(_workbenchShell, shellLayout, this);
 		// Rail buttons for tools with a window or panel show "on" while it is open, like the Web's on state.
 		auto* panelStateTimer = new QTimer(this);
 		panelStateTimer->setInterval(300);
 		connect(panelStateTimer, &QTimer::timeout, this, &MainWindow::updateWorkbenchPanelStates);
 		panelStateTimer->start();
-		_workbenchRail->setObjectName(QStringLiteral("workbenchRail"));
-		_workbenchRail->setFixedWidth(70);
-		auto* railShell = new QVBoxLayout(_workbenchRail);
-		railShell->setContentsMargins(0, 0, 0, 0);
-		auto* railScroll = new QScrollArea(_workbenchRail);
-		railScroll->setFrameShape(QFrame::NoFrame);
-		railScroll->setWidgetResizable(true);
-		railScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-		// A hairline scroll bar: it only shows when the rail is taller than the window and takes 3 px.
-		railScroll->verticalScrollBar()->setStyleSheet(QStringLiteral(
-			"QScrollBar:vertical { background: transparent; width: 3px; margin: 0; }"
-			"QScrollBar::handle:vertical { background: rgba(128, 128, 128, 150); min-height: 24px; border-radius: 1px; }"
-			"QScrollBar::handle:vertical:hover { background: rgba(128, 128, 128, 220); }"
-			"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-			"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
-		auto* railContent = new QWidget(railScroll);
-		_workbenchRailLayout = new QVBoxLayout(railContent);
-		_workbenchRailLayout->setContentsMargins(3, 5, 3, 5);
-		_workbenchRailLayout->setSpacing(3);
-		railScroll->setWidget(railContent);
-		railShell->addWidget(railScroll);
-		_workbenchRail->hide();
-		shellLayout->addWidget(_workbenchRail);
 		shellLayout->addWidget(_rightPanelSplitter, 1);
 		setCentralWidget(_workbenchShell);
 
@@ -1441,15 +1418,9 @@ void MainWindow::setupWorkbenchUi()
 		hosts.propertiesDock = _propertiesDock;
 		hosts.environmentDock = _environmentDock;
 		hosts.propertiesTabs = _propertiesTabWidget;
-		hosts.railWidth = [this]() { return _workbenchRail && _workbenchRail->isVisible() ? _workbenchRail->width() : 0; };
+		hosts.railWidth = [this]() { return _rail ? _rail->shownWidth() : 0; };
 		_inspector = new WorkbenchInspector(hosts, this);
 	}
-	_workbenchRail->setStyleSheet(QStringLiteral(
-		"QWidget#workbenchRail { background: palette(window); border-right: 1px solid palette(mid); }"
-		"QToolButton#workbenchTool { border: 0; border-radius: 6px; padding: 2px; font-size: 11px; font-weight: 500; }"
-		"QToolButton#workbenchTool:hover { background: palette(midlight); }"
-		"QToolButton#workbenchTool::menu-indicator { image: none; }"
-		"QToolButton#workbenchTool:checked, QToolButton#workbenchTool[panelOn=\"true\"] { background: palette(highlight); color: palette(highlighted-text); }"));
 
 
 	if (ui->actionOpenSimulationResult->icon().isNull())
@@ -1548,30 +1519,22 @@ void MainWindow::syncDocumentTabs()
 // Icons-only rail: 46 px wide instead of 70, names stay in the tooltips.
 void MainWindow::applyWorkbenchRailCompact()
 {
-	if (!_workbenchRail) return;
-	const bool compact = QSettings().value(QStringLiteral("UI/workbenchCompactRail"), false).toBool();
-	const int railWidth = compact ? 46 : 70;
-	_workbenchRail->setFixedWidth(railWidth);
-	for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>(QStringLiteral("workbenchTool"))) {
-		tool->setFixedSize(compact ? 40 : 66, compact ? 42 : 68);
-		tool->setIconSize(compact ? QSize(28, 28) : QSize(34, 34));
-		tool->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextUnderIcon);
-		if (compact && tool->toolTip().isEmpty()) tool->setToolTip(tool->text());
-	}
-	for (QLabel* note : _workbenchRail->findChildren<QLabel*>()) note->setVisible(!compact);
+	if (!_rail) return;
+	const bool compact = WorkbenchRail::compactPreference();
+	const int railWidth = _rail->applyDensity(compact);
 	if (auto* home = _workbenchHeader ? _workbenchHeader->findChild<QLabel*>(QStringLiteral("workbenchHomeButton")) : nullptr)
 		home->setFixedWidth(railWidth - (compact ? 0 : 6));
 }
 void MainWindow::updateWorkbenchPanelStates()
 {
-	if (!_workbenchRail || !_workbenchEnabled || !_workbenchRail->isVisible()) return;
+	if (!_rail || !_workbenchEnabled || !_rail->isShown()) return;
 	ModelViewer* doc = _activeDocument;
 	const auto open = [doc](auto* tag) {
 		using Panel = std::remove_pointer_t<decltype(tag)>;
 		const Panel* panel = doc ? doc->findChild<Panel*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
 		return panel && panel->isVisible();
 	};
-	const struct { QString label; bool on; } states[] = {
+	const QList<QPair<QString, bool>> states = {
 		{ tr("Model Tree"), doc && doc->isNavigationRevealed() },
 		{ tr("Measure"), open(static_cast<MeasurementDialog*>(nullptr)) },
 		{ tr("Annotate"), open(static_cast<AnnotationDialog*>(nullptr)) },
@@ -1580,25 +1543,15 @@ void MainWindow::updateWorkbenchPanelStates()
 		{ tr("Plot 3D"), open(static_cast<Plot3DPanel*>(nullptr)) },
 		{ tr("Section"), ui->actionViewClipping->isChecked() },
 	};
-	for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>(QStringLiteral("workbenchTool"))) {
-		for (const auto& state : states) {
-			if (tool->text() != state.label) continue;
-			if (tool->property("panelOn").toBool() == state.on) break;
-			tool->setProperty("panelOn", state.on);
-			tool->style()->unpolish(tool);
-			tool->style()->polish(tool);
-			break;
-		}
-	}
+	_rail->setPanelStates(states);
 }
 
 // Web Classic enables Transform and UVs only while something is selected.
 void MainWindow::updateWorkbenchSelectionTools()
 {
-	if (!_workbenchRail) return;
+	if (!_rail) return;
 	const bool selected = _activeDocument && !_activeDocument->getSelectedUuids().isEmpty();
-	for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>())
-		if (tool->text() == tr("Transform") || tool->text() == tr("UVs")) tool->setEnabled(selected);
+	_rail->setToolsEnabled({ tr("Transform"), tr("UVs") }, selected);
 }
 
 void MainWindow::updateWorkbenchHeader()
@@ -1609,14 +1562,13 @@ void MainWindow::updateWorkbenchHeader()
 	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
 	// The tools act on a document; with only the Start Page open the rail is
 	// disabled, except in Recent (Start Page, Open, recent files).
-	if (_workbenchRail && _workbenchWorkspaces)
+	if (_rail && _workbenchWorkspaces)
 	{
 		updateWorkbenchRailVisibility();
-		_workbenchRail->setEnabled(_activeDocument || _workbenchWorkspaces->currentIndex() == 4);
+		_rail->setUsable(_activeDocument || _workbenchWorkspaces->currentIndex() == 4);
 		updateWorkbenchSelectionTools();
 		// In Recent only the file buttons work without a document; the pinned and recent tools need one.
-		for (QToolButton* tool : _workbenchRail->findChildren<QToolButton*>())
-			if (tool->property("recentTool").toBool()) tool->setEnabled(_activeDocument != nullptr);
+		_rail->setRecentToolsEnabled(_activeDocument != nullptr);
 	}
 	if (_inspector) {
 		_inspector->setDocumentPresent(_activeDocument != nullptr); // nothing to inspect on the Start Page
@@ -1916,14 +1868,10 @@ void addWorkbenchHeading(QMenu* menu, const QString& text)
 
 void MainWindow::updateSectionRailIcon()
 {
-	if (!_workbenchRail) return;
+	if (!_rail) return;
 	const ViewportWidget* viewport = activeMdiChild() ? activeMdiChild()->getViewportWidget() : nullptr;
 	const QString name = QLatin1String(kSectionPresets[activeSectionPreset(viewport)].icon);
-	for (QToolButton* button : _workbenchRail->findChildren<QToolButton*>()) {
-		if (!button->property("sectionTool").toBool() || button->property("clipIcon").toString() == name) continue;
-		button->setProperty("clipIcon", name);
-		button->setIcon(QIcon(QStringLiteral(":/icons/res/") + name + QStringLiteral(".png")));
-	}
+	_rail->setSectionIcon(name);
 }
 
 // A click on a rail group repeats what is already selected (the Web's "click: set the current value again").
@@ -1940,12 +1888,9 @@ static void repeatCheckedAction(const QList<QAction*>& actions)
 
 void MainWindow::populateWorkbenchRail(int workspace)
 {
-	if (!_workbenchRailLayout) return;
+	if (!_rail) return;
 	QSettings().setValue(QStringLiteral("UI/workbenchWorkspace"), workspace);
-	while (QLayoutItem* item = _workbenchRailLayout->takeAt(0)) {
-		delete item->widget();
-		delete item;
-	}
+	_rail->clearTools();
 	const auto icon = [](const char* name) {
 		QString file = QLatin1String(name);
 		if (!file.endsWith(QLatin1String(".svg"))) file += QStringLiteral(".png");
@@ -1968,7 +1913,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	};
 	const auto button = [this, &track, &trackedTool](QAction* action, const QString& label, const QIcon& fallback = QIcon()) {
 		if (!action) return;
-		auto* tool = new QToolButton(_workbenchRail);
+		auto* tool = new QToolButton(_rail->widget());
 		tool->setObjectName(QStringLiteral("workbenchTool"));
 		tool->setFixedSize(66, 68);
 		tool->setIconSize(QSize(34, 34));
@@ -1987,10 +1932,10 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		});
 		tool->setDefaultAction(entry);
 		trackedTool(tool, track(label, entry->icon(), [action]() { if (action->isEnabled()) action->trigger(); }));
-		_workbenchRailLayout->addWidget(tool);
+		_rail->toolLayout()->addWidget(tool);
 	};
 	const auto custom = [this, workspace, &track, &trackedTool](const QString& label, const QIcon& art, std::function<void()> run) {
-		auto* tool = new QToolButton(_workbenchRail);
+		auto* tool = new QToolButton(_rail->widget());
 		tool->setObjectName(QStringLiteral("workbenchTool"));
 		tool->setFixedSize(66, 68);
 		tool->setIconSize(QSize(34, 34));
@@ -2000,7 +1945,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		tool->setToolTip(label);
 		if (label != tr("Model Tree") && label != tr("All Tools") && workspace <= 3) trackedTool(tool, track(label, art, run));
 		connect(tool, &QToolButton::clicked, this, std::move(run));
-		_workbenchRailLayout->addWidget(tool);
+		_rail->toolLayout()->addWidget(tool);
 	};
 	const auto fromName = [this, &button](const char* name, const QString& label, const QIcon& fallback = QIcon()) {
 		button(findChild<QAction*>(QLatin1String(name)), label, fallback);
@@ -2010,13 +1955,13 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		return [this, command]() { if (auto* child = activeMdiChild()) (child->*command)(); };
 	};
 	const auto separator = [this]() {
-		auto* line = new QFrame(_workbenchRail);
+		auto* line = new QFrame(_rail->widget());
 		line->setFrameShape(QFrame::HLine);
-		_workbenchRailLayout->addWidget(line);
+		_rail->toolLayout()->addWidget(line);
 	};
 	const auto group = [this, &track](const QString& label, const QIcon& art, std::function<void(QMenu*)> fill, std::function<void()> click = {}, std::function<void()> firstClick = {}) -> QToolButton* {
 		const std::function<void()> recentRun = click ? click : firstClick;
-		auto* tool = new HoldToolButton(_workbenchRail);
+		auto* tool = new HoldToolButton(_rail->widget());
 		tool->setObjectName(QStringLiteral("workbenchTool"));
 		tool->setFixedSize(66, 68);
 		tool->setIconSize(QSize(34, 34));
@@ -2061,7 +2006,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		chevron->setStyleSheet(QStringLiteral("background: transparent; font-size: 26px; font-weight: 700;"));
 		chevron->setAlignment(Qt::AlignCenter);
 		chevron->setGeometry(tool->width() - 20, 0, 18, 28);
-		_workbenchRailLayout->addWidget(tool);
+		_rail->toolLayout()->addWidget(tool);
 		return tool;
 	};
 	custom(tr("Model Tree"), icon("navigation"), [this]() {
@@ -2212,7 +2157,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		// Static entries on top, below the Model Tree: Start Page, Open and Recent files (not recently used commands).
 		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
 		fromName("actionOpen", tr("Open"));
-		auto* recent = new QToolButton(_workbenchRail);
+		auto* recent = new QToolButton(_rail->widget());
 		recent->setObjectName(QStringLiteral("workbenchTool"));
 		recent->setFixedSize(66, 68);
 		recent->setIcon(icon("recent_files"));
@@ -2221,7 +2166,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		recent->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
 		recent->setPopupMode(QToolButton::InstantPopup);
 		recent->setMenu(recentFilesMenu());
-		_workbenchRailLayout->addWidget(recent);
+		_rail->toolLayout()->addWidget(recent);
 		separator();
 		// Then the pinned tools first, then the tools used last (right-click a tool in any workspace to pin it).
 		const QStringList pins = QSettings().value(QStringLiteral("UI/workbenchPinnedTools")).toStringList();
@@ -2234,7 +2179,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			if (found == _workbenchTools.constEnd()) continue;
 			const WorkbenchTool entry = found.value();
 			custom(entry.label, entry.icon, [this, id, run = entry.run]() { recordWorkbenchTool(id); run(); });
-			auto* tool = qobject_cast<QToolButton*>(_workbenchRailLayout->itemAt(_workbenchRailLayout->count() - 1)->widget());
+			auto* tool = qobject_cast<QToolButton*>(_rail->toolLayout()->itemAt(_rail->toolLayout()->count() - 1)->widget());
 			if (!tool) continue;
 			tool->setProperty("recentTool", true); // needs a document, unlike Start Page / Open / Recent files
 			tool->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -2243,14 +2188,14 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			++added;
 		}
 		if (!added) {
-			auto* note = new QLabel(tr("Tools you use appear here"), _workbenchRail);
+			auto* note = new QLabel(tr("Tools you use appear here"), _rail->widget());
 			note->setWordWrap(true);
 			note->setAlignment(Qt::AlignCenter);
 			note->setFixedWidth(66);
-			_workbenchRailLayout->addWidget(note);
+			_rail->toolLayout()->addWidget(note);
 		}
 	}
-	_workbenchRailLayout->addStretch();
+	_rail->toolLayout()->addStretch();
 	if (workspace <= 3) // Web Classic has no "All tools" in Recent
 		custom(tr("All Tools"), QIcon(QStringLiteral(":/icons/res/workbench_search.svg")),
 			[this, workspace]() { showCommandPalette(workspace); });
@@ -2601,7 +2546,7 @@ void MainWindow::resizeEvent(QResizeEvent* event)
 
 void MainWindow::updateWorkbenchCompactness()
 {
-	if (!_workbenchEnabled || !_workbenchRail || !_workbenchRailToggle) return;
+	if (!_workbenchEnabled || !_rail || !_workbenchRailToggle) return;
 	const bool narrow = width() < 740;
 	if (_workbenchWorkspacesAction) _workbenchWorkspacesAction->setVisible(!narrow);
 	if (_workbenchWorkspaceSelectAction) _workbenchWorkspaceSelectAction->setVisible(narrow);
@@ -2613,9 +2558,9 @@ void MainWindow::updateWorkbenchCompactness()
 // collapsed or the window is narrow.
 void MainWindow::updateWorkbenchRailVisibility()
 {
-	if (!_workbenchRail) return;
+	if (!_rail) return;
 	const bool collapsed = _workbenchRailToggle && !_workbenchRailToggle->isChecked();
-	_workbenchRail->setVisible(_workbenchEnabled && !collapsed && width() >= 740 && _activeDocument != nullptr);
+	_rail->setShown(_workbenchEnabled && !collapsed && width() >= 740 && _activeDocument != nullptr);
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
@@ -3777,8 +3722,8 @@ void MainWindow::setLoadingUiLocked(bool locked)
 	_mainWindow->menuBar()->setEnabled(enabled);
 	if (_mainWindow->_workbenchHeader)
 		_mainWindow->_workbenchHeader->setEnabled(enabled);
-	if (_mainWindow->_workbenchRail)
-		_mainWindow->_workbenchRail->setEnabled(enabled);
+	if (_mainWindow->_rail)
+		_mainWindow->_rail->setUsable(enabled);
 	if (_mainWindow->_inspector)
 		_mainWindow->_inspector->setPanelsEnabled(enabled);
 	if (_mainWindow->_mdiArea)

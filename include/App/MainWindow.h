@@ -2,6 +2,7 @@
 
 #include "Workbench/InspectorGroupAccordion.h"
 #include "Workbench/WorkbenchInspector.h"
+#include "Workbench/WorkbenchRail.h"
 #include <QMainWindow>
 #include <QPointer>
 #include <QSettings>
@@ -281,8 +282,8 @@ private:
 	QWidget* _workbenchShell = nullptr;
 	// The Inspector panel group (header button, route tabs, docked/card presentation, pin, width): owned by its own class.
 	WorkbenchInspector* _inspector = nullptr;
-	QWidget* _workbenchRail = nullptr;
-	QVBoxLayout* _workbenchRailLayout = nullptr;
+	// The left tool rail (widget, density, button state marks); MainWindow only fills it with tools.
+	WorkbenchRail* _rail = nullptr;
 	QToolBar* _workbenchHeader = nullptr;
 	QTabBar* _workbenchWorkspaces = nullptr;
 	QLabel* _workbenchDocumentName = nullptr;
