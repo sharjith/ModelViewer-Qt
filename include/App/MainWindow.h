@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Workbench/InspectorGroupAccordion.h"
+#include "Workbench/WorkbenchDocumentTabs.h"
 #include "Workbench/WorkbenchInspector.h"
 #include "Workbench/WorkbenchRail.h"
 #include <QMainWindow>
@@ -235,7 +236,6 @@ private:
 	void activateDocumentForClose(ModelViewer* viewer);
 	void setupWorkbenchUi();
 	void applyWorkbenchLayout(bool enabled);
-	void syncDocumentTabs();
 	void updateSectionRailIcon();
 	void updateMdiClip();
 	void populateWorkbenchRail(int workspace);
@@ -309,11 +309,10 @@ private:
 	void toggleWorkbenchPin(const QString& id);
 	// Workbench document tabs: a mirror of the MDI area's own tab bar, shown in the full-width top row. The MDI area is
 	// hosted in _mdiClip and shifted up so its own (still functional) bar is clipped out of sight.
-	QTabBar* _documentTabs = nullptr;
+	// The header's document tab strip (mirrors the MDI area's tab bar).
+	WorkbenchDocumentTabs* _docTabs = nullptr;
 	QToolBar* _workbenchTabsRow = nullptr;
 	QWidget* _mdiClip = nullptr;
-	bool _syncingDocumentTabs = false;
-	bool _documentTabSyncQueued = false;
 	QDockWidget* _propertiesDock = nullptr;
 	QDockWidget* _environmentDock = nullptr;
 	QDockWidget* _documentDock = nullptr;

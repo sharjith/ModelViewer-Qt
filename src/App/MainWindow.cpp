@@ -1213,39 +1213,10 @@ void MainWindow::setupWorkbenchUi()
 	});
 	menuButton->setMenu(applicationMenu);
 	(singleRow ? _workbenchHeader : _workbenchTabsRow)->addWidget(menuButton);
-	_documentTabs = new QTabBar(singleRow ? static_cast<QWidget*>(_workbenchHeader) : _workbenchTabsRow);
-	_documentTabs->setObjectName(QStringLiteral("workbenchDocumentTabs"));
-	_documentTabs->setDocumentMode(true);
-	_documentTabs->setExpanding(false);
-	_documentTabs->setAutoHide(false);
-	_documentTabs->setTabsClosable(true);
-	_documentTabs->setMovable(true);
-	_documentTabs->setUsesScrollButtons(true);
-	_documentTabs->setIconSize(QSize(20, 20));
-	_documentTabs->setElideMode(Qt::ElideRight);
-	_documentTabs->installEventFilter(this);
-	_documentTabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-	if (!singleRow) _workbenchTabsRow->addWidget(_documentTabs); // single-row: added to the header, before its spacer
-	connect(_documentTabs, &QTabBar::currentChanged, this, [this](int index) {
-		if (_syncingDocumentTabs || index < 0) return;
-		if (auto* real = _mdiArea->findChild<QTabBar*>()) real->setCurrentIndex(index);
-	});
-	connect(_documentTabs, &QTabBar::tabCloseRequested, this, [this](int index) {
-		if (auto* real = _mdiArea->findChild<QTabBar*>()) emit real->tabCloseRequested(index);
-	});
-	connect(_documentTabs, &QTabBar::tabMoved, this, [this](int from, int to) {
-		if (_syncingDocumentTabs) return;
-		if (auto* real = _mdiArea->findChild<QTabBar*>()) {
-			QScopedValueRollback<bool> guard(_syncingDocumentTabs, true);
-			real->moveTab(from, to);
-		}
-	});
-	if (auto* real = _mdiArea->findChild<QTabBar*>()) {
-		connect(real, &QTabBar::currentChanged, this, [this]() { syncDocumentTabs(); });
-		connect(real, &QTabBar::tabMoved, this, [this]() { syncDocumentTabs(); });
-	}
-	// New or destroyed document windows show up as child events of the MDI viewport.
-	_mdiArea->viewport()->installEventFilter(this);
+	_docTabs = new WorkbenchDocumentTabs(_mdiArea, singleRow ? static_cast<QWidget*>(_workbenchHeader) : static_cast<QWidget*>(_workbenchTabsRow), this);
+	connect(_docTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
+	_docTabs->bar()->installEventFilter(this); // tab tooltips (file path)
+	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
 	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
 	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
@@ -1325,42 +1296,7 @@ void MainWindow::setupWorkbenchUi()
 	connect(_workbenchWorkspaces, &QTabBar::currentChanged, this, &MainWindow::populateWorkbenchRail);
 
 	if (singleRow) {
-		_workbenchHeader->addWidget(_documentTabs);
-		// Window list at the right end of the tab strip: every open document, the current one ticked.
-		auto* windowList = new QToolButton(_workbenchHeader);
-		{
-			// Two overlapping windows drawn in the text colour (the menu indicator supplies the drop-down arrow).
-			const qreal ratio = devicePixelRatioF();
-			QPixmap glyph(QSize(18, 18) * ratio);
-			glyph.setDevicePixelRatio(ratio);
-			glyph.fill(Qt::transparent);
-			QPainter painter(&glyph);
-			painter.setRenderHint(QPainter::Antialiasing);
-			QPen pen(palette().color(QPalette::ButtonText), 1.4);
-			painter.setPen(pen);
-			painter.drawRoundedRect(QRectF(5.5, 2.5, 10, 8), 1.5, 1.5);
-			painter.setBrush(palette().color(QPalette::Button));
-			painter.drawRoundedRect(QRectF(2.5, 6.5, 10, 8), 1.5, 1.5);
-			painter.drawLine(QPointF(2.5, 9.0), QPointF(12.5, 9.0));
-			painter.end();
-			windowList->setIcon(QIcon(glyph));
-			windowList->setIconSize(QSize(18, 18));
-		}
-		windowList->setToolTip(tr("Open documents"));
-		windowList->setPopupMode(QToolButton::InstantPopup);
-		auto* windowMenu = new QMenu(windowList);
-		windowList->setMenu(windowMenu);
-		connect(windowMenu, &QMenu::aboutToShow, windowMenu, [this, windowMenu]() {
-			windowMenu->clear();
-			for (int i = 0; i < _documentTabs->count(); ++i) {
-				QAction* entry = windowMenu->addAction(_documentTabs->tabIcon(i), _documentTabs->tabText(i));
-				entry->setCheckable(true);
-				entry->setChecked(i == _documentTabs->currentIndex());
-				connect(entry, &QAction::triggered, this, [this, i]() { _documentTabs->setCurrentIndex(i); });
-			}
-		});
-		_workbenchHeader->addWidget(windowList);
-		_workbenchHeader->installEventFilter(this);
+		_docTabs->attachToHeader(_workbenchHeader);
 		_workbenchWorkspaces->setUsesScrollButtons(false);
 	}
 	auto* spacer = new QWidget(_workbenchHeader);
@@ -1496,26 +1432,6 @@ void MainWindow::updateMdiClip()
 	_mdiArea->setGeometry(0, -shift, _mdiClip->width(), _mdiClip->height() + shift);
 }
 
-void MainWindow::syncDocumentTabs()
-{
-	if (!_documentTabs || !_mdiArea || _documentTabSyncQueued) return;
-	_documentTabSyncQueued = true;
-	QTimer::singleShot(0, this, [this]() {
-		_documentTabSyncQueued = false;
-		auto* real = _mdiArea ? _mdiArea->findChild<QTabBar*>() : nullptr;
-		if (!real || !_documentTabs) return;
-		QScopedValueRollback<bool> guard(_syncingDocumentTabs, true);
-		while (_documentTabs->count() > real->count()) _documentTabs->removeTab(_documentTabs->count() - 1);
-		while (_documentTabs->count() < real->count()) _documentTabs->addTab(QString());
-		for (int i = 0; i < real->count(); ++i) {
-			_documentTabs->setTabText(i, real->tabText(i));
-			_documentTabs->setTabIcon(i, real->tabIcon(i));
-		}
-		_documentTabs->setCurrentIndex(real->currentIndex());
-		updateMdiClip();
-	});
-}
-
 // Icons-only rail: 46 px wide instead of 70, names stay in the tooltips.
 void MainWindow::applyWorkbenchRailCompact()
 {
@@ -1557,7 +1473,7 @@ void MainWindow::updateWorkbenchSelectionTools()
 void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
-	syncDocumentTabs();
+	if (_docTabs) _docTabs->sync();
 	updateSectionRailIcon();
 	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
 	// The tools act on a document; with only the Start Page open the rail is
@@ -2565,16 +2481,6 @@ void MainWindow::updateWorkbenchRailVisibility()
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
-	if (watched == _workbenchHeader && event->type() == QEvent::Resize && _documentTabs && _documentTabs->parentWidget() == _workbenchHeader) {
-		// Single-row header: the document tabs take what the other header widgets leave and scroll; the workspace tabs never do.
-		int used = 28;
-		for (QAction* action : _workbenchHeader->actions()) {
-			QWidget* widget = _workbenchHeader->widgetForAction(action);
-			if (!widget || widget == _documentTabs || !action->isVisible()) continue;
-			used += widget->sizeHint().width() + _workbenchHeader->layout()->spacing();
-		}
-		_documentTabs->setMaximumWidth(std::max(120, _workbenchHeader->width() - used));
-	}
 	if (watched == _mdiClip && event->type() == QEvent::Resize)
 		updateMdiClip();
 	if (auto* handle = qobject_cast<QLabel*>(watched); handle && handle->objectName() == QLatin1String("workbenchSelectionHandle")) {
@@ -2610,10 +2516,6 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 		ui->actionStartPage->trigger();
 		return true;
 	}
-	if (_mdiArea && watched == _mdiArea->viewport()
-		&& (event->type() == QEvent::ChildAdded || event->type() == QEvent::ChildRemoved)) {
-		syncDocumentTabs();
-	}
 	if (_workbenchEnabled && event->type() == QEvent::MouseMove)
 		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls")))
@@ -2640,7 +2542,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 	if (event->type() == QEvent::ToolTip)
 	{
 		auto* tabBar = qobject_cast<QTabBar*>(watched);
-		if (tabBar && _mdiArea && (tabBar->parentWidget() == _mdiArea || tabBar == _documentTabs))
+		if (tabBar && _mdiArea && (tabBar->parentWidget() == _mdiArea || (_docTabs && tabBar == _docTabs->bar())))
 		{
 			auto* helpEvent = static_cast<QHelpEvent*>(event);
 			const int index = tabBar->tabAt(helpEvent->pos());
