@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // The stored import options (Settings > Import/Export and the UV prompt). The only place that spells these keys, so the
 // Settings dialog, the loader and the viewer read and write the same value with the same default. The key strings are
@@ -36,6 +36,11 @@ namespace ImportSettings
 	bool rememberUVMethod(bool fallback = false);
 	void setRememberUVMethod(bool on);
 	void clearRememberUVMethod();
+	// Loading behaviour
+	bool progressiveLoading();                    // show the model while it loads
+	bool animateProgressiveFit();
+	bool purgeRedundantNodes();                  // drop single-child wrapper nodes after a load
+
 	int uvMethod(int fallback);                  // the remembered UV method (an UVMethod value)
 	void setUvMethod(int method);
 	void clearUvMethod();

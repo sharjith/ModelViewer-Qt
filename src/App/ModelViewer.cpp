@@ -1,4 +1,6 @@
-#include "ImportSettings.h"
+﻿#include "ImportSettings.h"
+#include "GeneralSettings.h"
+#include "ViewportSettings.h"
 #include "Workbench/WorkbenchDensity.h"
 #include "FloatingPanelDialog.h"
 #include "ImportDiagnostics.h"
@@ -249,9 +251,7 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 
 	// Initialize undo stack
 	_undoStack = new QUndoStack(this);
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	int maxUndo = settings.value("spinBoxUndoLimit", 50).toInt(); // Keep last 50 operations as default
-	_undoStack->setUndoLimit(maxUndo);
+	_undoStack->setUndoLimit(GeneralSettings::undoLimit()); // last 50 operations by default
 
 	// Settings -> General -> Navigation Tree Font Size - seeded once here
 	// (MainWindow's SettingsDialog::settingsChanged handler re-applies this
@@ -260,7 +260,7 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 	if (treeWidgetModel)
 	{
 		QFont treeFont = treeWidgetModel->font();
-		treeFont.setPointSize(settings.value("spinBoxNavigationTreeFontSize", treeFont.pointSize()).toInt());
+		treeFont.setPointSize(GeneralSettings::navigationTreeFontSize(treeFont.pointSize()));
 		treeWidgetModel->setFont(treeFont);
 	}
 
@@ -271,7 +271,7 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 	{
 		const QString envmapRoot = PathUtils::getDataDirectory() + "/textures/envmap/skyboxes";
 
-		const QString hdriPresetName = settings.value("comboBoxDefaultSkyboxHDRI", QString()).toString();
+		const QString hdriPresetName = GeneralSettings::defaultSkyboxHDRI();
 		if (!hdriPresetName.isEmpty())
 		{
 			QDir hdriDir(envmapRoot + "/HDRI");
@@ -280,7 +280,7 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 				_skyBoxHDRIIndex = idx;
 		}
 
-		const QString ldriPresetName = settings.value("comboBoxDefaultSkyboxLDRI", QString()).toString();
+		const QString ldriPresetName = GeneralSettings::defaultSkyboxLDRI();
 		if (!ldriPresetName.isEmpty())
 		{
 			QDir ldriDir(envmapRoot + "/LDRI");
@@ -314,9 +314,8 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 
 	setAttribute(Qt::WA_DeleteOnClose);
 		
-	int values[] = { 0, 2, 4, 8, 16, 32 };
-	int samples = values[std::clamp(settings.value("msaaComboBox", 2).toInt(), 0, 5)]; // default 4x, see ModelViewerApplication.cpp
-	bool vsyncEnabled = settings.value("vsyncCheckBox", true).toBool();
+	int samples = ViewportSettings::msaaSamples(); // default 4x, see ModelViewerApplication.cpp
+	bool vsyncEnabled = ViewportSettings::vsyncEnabled();
 
 	QSurfaceFormat format;
 	format.setVersion(4, 5); // OpenGL version 4.5
@@ -592,8 +591,8 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 	_hasPBRHeightTex = false;
 	_heightPBRTexScale = 0.02f;
 
-	_progressiveLoadingEnabled = QSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName()).value("checkProgressiveLoading", true).toBool();
-	_animateProgressiveFitEnabled = QSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName()).value("checkAnimateProgressiveFit", true).toBool();
+	_progressiveLoadingEnabled = ImportSettings::progressiveLoading();
+	_animateProgressiveFitEnabled = ImportSettings::animateProgressiveFit();
 
 	updateControls();
 
@@ -980,10 +979,7 @@ void ModelViewer::attachNavigationOverlay()
 	// already at its resting geometry (no animation, no hide-timer flash of
 	// full width) - _navRevealAnimation/_navHideTimer are for USER-triggered
 	// reveal/hide afterward, not this initial setup.
-	{
-		QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		_navigationPinned = settings.value(QStringLiteral("NavigationPanelPinned"), true).toBool();
-	}
+	_navigationPinned = GeneralSettings::navigationPanelPinned();
 	_navigationRevealed = _navigationPinned;
 
 	// navPinButton is a real .ui member (ModelViewer.ui's search-box row,
@@ -1311,8 +1307,7 @@ void ModelViewer::applyNavigationPinned(bool pinned)
 // TabbedViewportToolbar::setPinnedPreference()'s identical app-wide sync.
 void ModelViewer::setNavigationPinnedPreference(bool pinned)
 {
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	settings.setValue(QStringLiteral("NavigationPanelPinned"), pinned);
+	GeneralSettings::setNavigationPanelPinned(pinned);
 	for (QWidget* widget : QApplication::allWidgets())
 	{
 		if (auto* viewer = qobject_cast<ModelViewer*>(widget))
@@ -2449,7 +2444,6 @@ void ModelViewer::dropEvent(QDropEvent* event)
 			else
 			{
 				UVMethod method;
-				QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 				bool remember = ImportSettings::rememberUVMethod();
 				if (remember)
 				{
@@ -2459,8 +2453,8 @@ void ModelViewer::dropEvent(QDropEvent* event)
 				else
 					method = askUserForUVMethod(this).method;
 				QString errMsg;
-				_progressiveLoadingEnabled = settings.value("checkProgressiveLoading", true).toBool();
-				_animateProgressiveFitEnabled = settings.value("checkAnimateProgressiveFit", true).toBool();
+				_progressiveLoadingEnabled = ImportSettings::progressiveLoading();
+				_animateProgressiveFitEnabled = ImportSettings::animateProgressiveFit();
 				bool success = _viewportWidget->loadAssImpModel(fileName, method, errMsg, _progressiveLoadingEnabled);
 				if (!success)
 				{
@@ -4905,8 +4899,7 @@ namespace
 
 void ModelViewer::purgeRedundantNodesAfterLoad(SceneNode* fileNode)
 {
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	if (!settings.value("checkPurgeRedundantNodes", true).toBool())
+	if (!ImportSettings::purgeRedundantNodes())
 		return;
 
 	// Runtime animation bindings refer to the imported node identities. These
@@ -8070,7 +8063,6 @@ bool ModelViewer::loadFile(const QString& fileName)
 	else
 	{
 		UVMethod method;
-		QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 		bool remember = ImportSettings::rememberUVMethod();
 		if (remember)
 		{
@@ -8080,8 +8072,8 @@ bool ModelViewer::loadFile(const QString& fileName)
 		else
 			method = askUserForUVMethod(this).method;
 
-		_progressiveLoadingEnabled = settings.value("checkProgressiveLoading", true).toBool();
-		_animateProgressiveFitEnabled = settings.value("checkAnimateProgressiveFit", true).toBool();
+		_progressiveLoadingEnabled = ImportSettings::progressiveLoading();
+		_animateProgressiveFitEnabled = ImportSettings::animateProgressiveFit();
 		success = _viewportWidget->loadAssImpModel(fileName, method, errMsg, _progressiveLoadingEnabled);
 	}
 

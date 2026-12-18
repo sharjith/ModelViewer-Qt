@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <QColor>
 
@@ -68,4 +68,8 @@ namespace ViewportSettings
 	double smallPartCullPixels();
 	bool profileRendering();
 	bool memoryAuditBreakdown();
+
+	// Surface format (read before the first GL window is created)
+	int msaaSamples();                // 0, 2, 4, 8, 16 or 32; 4 by default
+	bool vsyncEnabled();
 }

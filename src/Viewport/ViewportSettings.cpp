@@ -1,7 +1,9 @@
-#include "ViewportSettings.h"
+﻿#include "ViewportSettings.h"
 
 #include <QCoreApplication>
 #include <QSettings>
+
+#include <algorithm>
 
 namespace {
 // The Settings dialog's own location: organisation and application name, spelled out as the dialog does.
@@ -70,4 +72,11 @@ namespace ViewportSettings
 	double smallPartCullPixels() { return real("smallPartCullPixels", 4.0); }
 	bool profileRendering() { return boolean("profileRenderingCheckBox", false); }
 	bool memoryAuditBreakdown() { return boolean("memoryAuditBreakdown", false); }
+
+	int msaaSamples()
+	{
+		static const int values[] = { 0, 2, 4, 8, 16, 32 };
+		return values[std::clamp(integer("msaaComboBox", 2), 0, 5)];
+	}
+	bool vsyncEnabled() { return boolean("vsyncCheckBox", true); }
 }

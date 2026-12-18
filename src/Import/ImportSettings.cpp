@@ -1,4 +1,4 @@
-#include "ImportSettings.h"
+﻿#include "ImportSettings.h"
 
 #include <QSettings>
 
@@ -32,6 +32,10 @@ namespace ImportSettings
 	void setInventorStrict(bool on) { writeValue("inventorStrict", on); }
 	int usdMaxVariantMeshes() { return QSettings().value(QStringLiteral("usdMaxVariantMeshes"), 4000).toInt(); }
 	void setUsdMaxVariantMeshes(int count) { writeValue("usdMaxVariantMeshes", count); }
+
+	bool progressiveLoading() { return readBool("checkProgressiveLoading", true); }
+	bool animateProgressiveFit() { return readBool("checkAnimateProgressiveFit", true); }
+	bool purgeRedundantNodes() { return readBool("checkPurgeRedundantNodes", true); }
 
 	bool rememberUVMethod(bool fallback) { return readBool("RememberUVMethod", fallback); }
 	void setRememberUVMethod(bool on) { writeValue("RememberUVMethod", on); }
