@@ -1,4 +1,5 @@
-#include "MainWindow.h"
+﻿#include "MainWindow.h"
+#include "ViewportSettings.h"
 #include "ui_MainWindow.h"
 #include "ModelViewer.h"
 #include "ViewportWidget.h"
@@ -114,7 +115,7 @@ void MainWindow::updateViewMenus()
         const bool pin = it.key() == QLatin1String("pin");
         action->setEnabled(pin || (viewer && state.value(QStringLiteral("available.") + it.key(), true).toBool()));
         if (action->isCheckable()) action->setChecked(pin
-            ? QSettings().value(QStringLiteral("ViewportToolbar/pinned"), false).toBool()
+            ? ViewportSettings::toolbarPinned()
             : state.value(it.key(), false).toBool());
     }
 }

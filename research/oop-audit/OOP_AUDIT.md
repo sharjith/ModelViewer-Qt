@@ -1,4 +1,4 @@
-# OOP / encapsulation audit (first pass)
+﻿# OOP / encapsulation audit (first pass)
 
 Date: 2026-12-17. Scope: desktop app `src/` and `include/` (third-party excluded). Method: static counts and targeted reads only; nothing was built or run.
 Status: **observations** are counted from the tree; **hypotheses** are marked as such and have not been tested. Owner acceptance: none yet.
@@ -154,7 +154,9 @@ grep -rhoE "(value|setValue)\(\s*(QStringLiteral\()?\"[A-Za-z0-9_/ .-]+\"" src -
 
 ## Status of step 2 (typed settings)
 
-Step 2(a) done: `WorkbenchSettings` (`include/App/Workbench/WorkbenchSettings.h`) is the only place that spells the 14 stored Workbench keys (`UI/workbench*`, `UI/compactTree`), with their defaults and types; the key strings are unchanged. `MainWindow`, `WorkbenchInspector`, `WorkbenchDensity`, `WorkbenchRail`, `ModelViewer` and `TabbedViewportToolbar` use it. Step 2(b), the five areas with most call sites, is next.
+Step 2(a) done: `WorkbenchSettings` (`include/App/Workbench/WorkbenchSettings.h`) is the only place that spells the 14 stored Workbench keys (`UI/workbench*`, `UI/compactTree`), with their defaults and types; the key strings are unchanged. `MainWindow`, `WorkbenchInspector`, `WorkbenchDensity`, `WorkbenchRail`, `ModelViewer` and `TabbedViewportToolbar` use it. Step 2(b) done for every area whose keys are read or written by more than one class: `BackgroundSettings`, `ImportSettings` (now also progressive loading and purge-redundant-nodes), `ViewportSettings` (display, navigation, shading, section capping, performance, MSAA/vsync, floating toolbar), `RayTracingSettings` (with the one-time `pathtracing/*` migration), `GeneralSettings` (undo limit, tree font size, default skybox, tutorial mode, navigation panel pin), `ExportSettings` and `Pdf3DSettings`. Key strings are unchanged.
+
+Deliberately left as they are: keys used by a single class that is already their owner (the `Print/*` keys in `PrintDialog`, `logviewer/*` in `LogViewer`, `logging/*` in `Logger`, `filterBy*/*` and the other dialogs' own geometry). Wrapping those would add a file per dialog without removing any duplicated key. Still open: the Settings dialog is the writer of many of the keys above and still spells them itself; moving it onto the typed classes is a separate step.
 
 ## Gates
 

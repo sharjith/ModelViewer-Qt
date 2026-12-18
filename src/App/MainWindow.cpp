@@ -1,5 +1,6 @@
-
+﻿
 #include <QApplication>
+#include "GeneralSettings.h"
 #include <QCoreApplication>
 #include <QCursor>
 #include <QEventLoop>
@@ -3779,10 +3780,8 @@ void MainWindow::on_actionUserGuide_triggered()
 
 void MainWindow::showTutorial(int lesson)
 {
-	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-
 	// Check if user has saved a preference
-	QString tutorialMode = settings.value("tutorial/displayMode", "ask").toString();
+	QString tutorialMode = GeneralSettings::tutorialDisplayMode();
 
 	if (tutorialMode == "ask")
 	{
@@ -3807,8 +3806,8 @@ void MainWindow::showTutorial(int lesson)
 			tutorialMode = "dialog";
 			if (rememberCheckbox->isChecked())
 			{
-				settings.setValue("tutorial/displayMode", "dialog");
-				settings.setValue("checkTutorialLaunch", false);
+				GeneralSettings::setTutorialDisplayMode(QStringLiteral("dialog"));
+				GeneralSettings::setTutorialLauncherPrompt(false);
 			}
 		}
 		else if (msgBox.clickedButton() == browserButton)
@@ -3816,8 +3815,8 @@ void MainWindow::showTutorial(int lesson)
 			tutorialMode = "browser";
 			if (rememberCheckbox->isChecked())
 			{
-				settings.setValue("tutorial/displayMode", "browser");
-				settings.setValue("checkTutorialLaunch", false);
+				GeneralSettings::setTutorialDisplayMode(QStringLiteral("browser"));
+				GeneralSettings::setTutorialLauncherPrompt(false);
 			}
 		}
 		else

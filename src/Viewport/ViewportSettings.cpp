@@ -73,6 +73,11 @@ namespace ViewportSettings
 	bool profileRendering() { return boolean("profileRenderingCheckBox", false); }
 	bool memoryAuditBreakdown() { return boolean("memoryAuditBreakdown", false); }
 
+	bool toolbarPinned() { return boolean("ViewportToolbar/pinned", false); }
+	void setToolbarPinned(bool pinned) { QSettings().setValue(QStringLiteral("ViewportToolbar/pinned"), pinned); }
+	int toolbarTab(int fallback) { return integer("ViewportToolbar/tab", fallback); }
+	void setToolbarTab(int index) { QSettings().setValue(QStringLiteral("ViewportToolbar/tab"), index); }
+
 	int msaaSamples()
 	{
 		static const int values[] = { 0, 2, 4, 8, 16, 32 };

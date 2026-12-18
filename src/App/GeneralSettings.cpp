@@ -9,6 +9,10 @@ namespace GeneralSettings
 	QString defaultSkyboxHDRI() { return QSettings().value(QStringLiteral("comboBoxDefaultSkyboxHDRI"), QString()).toString(); }
 	QString defaultSkyboxLDRI() { return QSettings().value(QStringLiteral("comboBoxDefaultSkyboxLDRI"), QString()).toString(); }
 
+	QString tutorialDisplayMode() { return QSettings().value(QStringLiteral("tutorial/displayMode"), QStringLiteral("ask")).toString(); }
+	void setTutorialDisplayMode(const QString& mode) { QSettings().setValue(QStringLiteral("tutorial/displayMode"), mode); }
+	void setTutorialLauncherPrompt(bool show) { QSettings().setValue(QStringLiteral("checkTutorialLaunch"), show); }
+
 	bool navigationPanelPinned() { return QSettings().value(QStringLiteral("NavigationPanelPinned"), true).toBool(); }
 	void setNavigationPanelPinned(bool pinned) { QSettings().setValue(QStringLiteral("NavigationPanelPinned"), pinned); }
 }

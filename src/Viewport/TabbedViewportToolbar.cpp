@@ -1,4 +1,5 @@
-#include "Workbench/WorkbenchSettings.h"
+﻿#include "Workbench/WorkbenchSettings.h"
+#include "ViewportSettings.h"
 #include "TabbedViewportToolbar.h"
 #include "ViewToolbar.h"
 #include "ToolsToolbar.h"
@@ -129,7 +130,7 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
         _standard->stopScrolling();
         _pages->setCurrentIndex(index);
         if (index == kVisualizationTab) refreshVisualizationButtons();
-        QSettings().setValue(QStringLiteral("ViewportToolbar/tab"), index);
+        ViewportSettings::setToolbarTab(index);
         reveal();
     });
     connect(_file, &FileToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
@@ -150,14 +151,14 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     });
     // The tab last used (Standard on a first run); the stored value is the tab's position.
     {
-        const int stored = QSettings().value(QStringLiteral("ViewportToolbar/tab"), kStandardTab).toInt();
+        const int stored = ViewportSettings::toolbarTab(kStandardTab);
         const int tab = (stored >= 0 && stored < _tabs->count()) ? stored : kStandardTab;
         const QSignalBlocker blocker(_tabs);
         _tabs->setCurrentIndex(tab);
         _pages->setCurrentIndex(tab);
     }
     reposition();
-    applyPinned(QSettings().value(QStringLiteral("ViewportToolbar/pinned"), false).toBool());
+    applyPinned(ViewportSettings::toolbarPinned());
 }
 
 void TabbedViewportToolbar::populateVisualization()
@@ -357,7 +358,7 @@ void TabbedViewportToolbar::applyPinned(bool pinned)
 
 void TabbedViewportToolbar::setPinnedPreference(bool pinned)
 {
-    QSettings().setValue(QStringLiteral("ViewportToolbar/pinned"), pinned);
+    ViewportSettings::setToolbarPinned(pinned);
     for (QWidget* widget : QApplication::allWidgets()) {
         if (auto* toolbar = qobject_cast<TabbedViewportToolbar*>(widget))
             toolbar->applyPinned(pinned);

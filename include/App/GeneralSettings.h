@@ -12,6 +12,11 @@ namespace GeneralSettings
 	QString defaultSkyboxHDRI();                // preset folder name, empty = none
 	QString defaultSkyboxLDRI();
 
+	// Tutorial launcher: "ask" (default), "dialog" or "browser"
+	QString tutorialDisplayMode();
+	void setTutorialDisplayMode(const QString& mode);
+	void setTutorialLauncherPrompt(bool show);   // the Settings "show tutorial launcher" check box
+
 	bool navigationPanelPinned();               // shared by all documents, default pinned
 	void setNavigationPanelPinned(bool pinned);
 }

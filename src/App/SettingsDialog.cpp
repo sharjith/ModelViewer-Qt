@@ -1,4 +1,5 @@
-#include "LanguageManager.h"
+﻿#include "LanguageManager.h"
+#include "GeneralSettings.h"
 #include "BackgroundSettings.h"
 #include "ImportSettings.h"
 #include "Logger.h"
@@ -523,7 +524,7 @@ void SettingsDialog::applySettings()
 
     if (general_showTutorialLauncher)
     {
-        settings.setValue("tutorial/displayMode", "ask");
+        GeneralSettings::setTutorialDisplayMode(QStringLiteral("ask"));
     }
 
     if (fileLoggingChanged)

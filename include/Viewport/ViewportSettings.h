@@ -69,6 +69,12 @@ namespace ViewportSettings
 	bool profileRendering();
 	bool memoryAuditBreakdown();
 
+	// Floating viewport toolbar (shared by all documents)
+	bool toolbarPinned();
+	void setToolbarPinned(bool pinned);
+	int toolbarTab(int fallback);              // the tab's position
+	void setToolbarTab(int index);
+
 	// Surface format (read before the first GL window is created)
 	int msaaSamples();                // 0, 2, 4, 8, 16 or 32; 4 by default
 	bool vsyncEnabled();
