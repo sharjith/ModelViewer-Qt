@@ -1,16 +1,16 @@
 ﻿#pragma once
-#include <QElapsedTimer>
 #include <QWidget>
 class ViewToolbar;
 class ToolsToolbar;
 class FileToolbar;
-class QTabBar;
 class QStackedWidget;
-class QTimer;
 class QToolButton;
 class QAction;
 class ModelViewer;
 
+// The band of the viewport ribbon: the buttons of the chosen group (Project, View, Model or Visualize) in captioned clusters, laid over the top
+// of the document's viewport while that group is open. The group is chosen in the window's top row (RibbonTabStrip); the choice, and whether the
+// band is open, are shared by all documents through RibbonState.
 class TabbedViewportToolbar : public QWidget
 {
     Q_OBJECT
@@ -20,20 +20,18 @@ public:
     ToolsToolbar* toolsToolbar() const { return _tools; }
     void reposition();
     void refreshVisualizationButtons();
-    static void setPinnedPreference(bool pinned);
+    // The Workbench layout has no ribbon: while suppressed the band stays hidden.
+    void setSuppressed(bool suppressed);
 signals:
-    void pinnedChanged(bool pinned);
     void commandRequested(const QString& command);
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
 private:
     void populateVisualization();
     ModelViewer* visualizationDocument() const;
-    void applyPinned(bool pinned);
-    void updatePinButton();
-    // The tabs in order: File, Standard, Tools, Visualization.
-    void retranslateTabs();
-    static constexpr int kFileTab = 0, kStandardTab = 1, kToolsTab = 2, kVisualizationTab = 3;
+    void applyTab(int tab);
+    void applyOpen(bool open);
     QWidget* _viewport;
     FileToolbar* _file;
     ViewToolbar* _standard;
@@ -43,9 +41,6 @@ private:
     QToolButton* _plotButton = nullptr;
     QAction* _rayAction = nullptr;
     QAction* _plotAction = nullptr;
-    QTabBar* _tabs;
     QStackedWidget* _pages;
-    QElapsedTimer _expandedAt;
-    QToolButton* _pinButton;
-    bool _pinned = false;
+    bool _suppressed = false;
 };

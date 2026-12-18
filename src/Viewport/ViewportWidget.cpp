@@ -849,7 +849,7 @@ _floorPlane(nullptr),
 	// adds on top, so the Clipping Planes/Exploded View panels (anchored to
 	// this margin) sat low enough to crowd the now-taller tabbed toolbar.
 	// _tabbedToolbar->height() is the full combined height.
-	// The ribbon is docked above the viewport, so it no longer covers the bottom of it.
+	// The ribbon band opens over the top of the viewport, so nothing needs to stay clear at the bottom.
 	_lowerLayout->setContentsMargins(0, 0, 0, 0);
 
 	_clippingPlanesEditor = new ClippingPlanesEditor(this);
@@ -882,7 +882,6 @@ _floorPlane(nullptr),
     connect(this, &ViewportWidget::lassoToolArmedChanged, this, &ViewportWidget::viewStateChanged);
     connect(this, &ViewportWidget::turntableStateChanged, this, &ViewportWidget::viewStateChanged);
     connect(_viewToolbar, &ViewToolbar::viewActionsChanged, this, &ViewportWidget::viewStateChanged);
-    connect(_tabbedToolbar, &TabbedViewportToolbar::pinnedChanged, this, &ViewportWidget::viewStateChanged);
     emit viewStateChanged();
 	connect(this, &ViewportWidget::customContextMenuRequested, this, &ViewportWidget::showContextMenu);
 

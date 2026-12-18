@@ -4,6 +4,7 @@
 #include "ModelViewer.h"
 #include "ViewportWidget.h"
 #include "TabbedViewportToolbar.h"
+#include "RibbonState.h"
 #include "IsoCornerIcons.h"
 #include <QActionGroup>
 #include <QMenu>
@@ -83,7 +84,7 @@ void MainWindow::setupViewMenus()
         // These actions deliberately have no shortcuts. The toolbar's
         // viewport-scoped registrations remain the sole keyboard bindings.
         connect(it.value(), &QAction::triggered, this, [this, command](bool checked) {
-            if (command == QLatin1String("pin")) TabbedViewportToolbar::setPinnedPreference(checked);
+            if (command == QLatin1String("pin")) RibbonState::instance().setPinned(checked);
             else if (auto* viewer = activeMdiChild()) viewer->getViewportWidget()->executeViewCommand(command, checked);
             updateViewMenus();
         });
@@ -115,7 +116,7 @@ void MainWindow::updateViewMenus()
         const bool pin = it.key() == QLatin1String("pin");
         action->setEnabled(pin || (viewer && state.value(QStringLiteral("available.") + it.key(), true).toBool()));
         if (action->isCheckable()) action->setChecked(pin
-            ? ViewportSettings::toolbarPinned()
+            ? RibbonState::instance().isPinned()
             : state.value(it.key(), false).toBool());
     }
 }

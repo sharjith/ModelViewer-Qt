@@ -1215,7 +1215,7 @@ public:
 
     ToolsToolbar* getToolsToolbar() const;
 	ViewToolbar* getViewToolbar() const { return _viewToolbar; }
-	// The ribbon is docked above the viewport by the document (it is a child of the document's frame, not of this widget).
+	// The ribbon band that opens over the top of this viewport.
 	TabbedViewportToolbar* tabbedToolbar() const { return _tabbedToolbar; }
     void raiseViewportToolbar();
 

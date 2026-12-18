@@ -10,6 +10,7 @@
 #include "Plot3DPanel.h"
 #include "FlyOutViewButton.h"
 #include "RibbonGroups.h"
+#include "RibbonState.h"
 #include "LanguageManager.h"
 #include <QAction>
 #include <QApplication>
@@ -20,7 +21,7 @@
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QPainter>
-#include <QPropertyAnimation>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTimer>
@@ -62,52 +63,15 @@ static QIcon simulationFieldIcon()
 TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewport), _viewport(viewport)
 {
     setObjectName(QStringLiteral("tabbedViewportToolbar"));
-    setAttribute(Qt::WA_StyledBackground);
     setAutoFillBackground(false);
-    // A ribbon docked above the viewport (ModelViewer puts it there): a panel-coloured band with a hairline under it, the groups as a
-    // segmented control on top, and the buttons of the chosen group in captioned clusters below.
+    // The band of the ribbon: one group's buttons in captioned clusters, laid over the top of the viewport while a group is open. The
+    // groups themselves are chosen in the window's top row (RibbonTabStrip); the shared choice lives in RibbonState.
     setStyleSheet(QStringLiteral(
         "QToolTip { color: #ffffff; background-color: #2a82da; border: 1px solid white; }"
-        "QWidget#tabbedViewportToolbar { background: palette(window); border: none; border-bottom: 1px solid rgba(128, 128, 128, 110); }"
-        "QStackedWidget#toolbarPages { background: transparent; border: none; }"
-        "QFrame#toolbarSegment { background: rgba(128, 128, 128, 40); border: none; border-radius: 13px; }"
-        "QTabBar#toolbarTabs { background: transparent; }"
-        "QTabBar#toolbarTabs::tab { color: palette(window-text); background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 3px 16px; margin: 0; font-size: 12px; font-weight: 500; }"
-        "QTabBar#toolbarTabs::tab:hover { background: rgba(128, 128, 128, 45); }"
-        "QTabBar#toolbarTabs::tab:selected { color: #2a82da; background: palette(base); border-color: rgba(42, 130, 218, 120); }"
-        "QToolButton#toolbarPin { background: transparent; border: 1px solid transparent; border-radius: 4px; }"
-        "QToolButton#toolbarPin:hover { background: rgba(42, 130, 218, 50); }"));
+        "QStackedWidget#toolbarPages { background: transparent; border: none; }"));
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(6, 4, 6, 3);
-    layout->setSpacing(2);
-    auto* tabsRow = new QHBoxLayout;
-    _tabs = new QTabBar(this);
-    _tabs->setObjectName(QStringLiteral("toolbarTabs"));
-    _tabs->setAutoFillBackground(false);
-    _tabs->setExpanding(false);
-    _tabs->setDrawBase(false);
-    // Named by what the person is doing, not by menu: Project (new, open, save, export, print), View (cameras, display, selection),
-    // Model (analyse and edit meshes), Visualize (ray tracing, simulation, plots). The positions are unchanged, so the stored tab still fits.
-    for (int i = 0; i < 4; ++i)
-        _tabs->addTab(QString());
-    retranslateTabs();
-    _tabs->installEventFilter(this); // a click on a collapsed ribbon opens it, a double click collapses it
-    _pinButton = new QToolButton(this);
-    _pinButton->setObjectName(QStringLiteral("toolbarPin"));
-    _pinButton->setCheckable(true);
-    _pinButton->setAutoRaise(true);
-    _pinButton->setFocusPolicy(Qt::TabFocus);
-    _pinButton->setFixedSize(26, 26);
-    auto* segment = new QFrame(this);
-    segment->setObjectName(QStringLiteral("toolbarSegment"));
-    auto* segmentLayout = new QHBoxLayout(segment);
-    segmentLayout->setContentsMargins(2, 2, 2, 2);
-    segmentLayout->setSpacing(0);
-    segmentLayout->addWidget(_tabs);
-    tabsRow->addWidget(segment);
-    tabsRow->addStretch();
-    tabsRow->addWidget(_pinButton);
-    layout->addLayout(tabsRow);
+    layout->setContentsMargins(6, 4, 6, 4);
+    layout->setSpacing(0);
     _pages = new QStackedWidget(this);
     _pages->setObjectName(QStringLiteral("toolbarPages"));
     _pages->setAutoFillBackground(false);
@@ -123,34 +87,24 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     _pages->addWidget(_visualization);
     populateVisualization();
     layout->addWidget(_pages);
-    connect(_pinButton, &QToolButton::toggled, this, [](bool expanded) {
-        setPinnedPreference(expanded);
-    });
-    connect(_tabs, &QTabBar::currentChanged, this, [this](int index) {
-        _standard->stopScrolling();
-        _pages->setCurrentIndex(index);
-        if (index == kVisualizationTab) refreshVisualizationButtons();
-        ViewportSettings::setToolbarTab(index);
-    });
+    RibbonState& state = RibbonState::instance();
+    connect(&state, &RibbonState::tabChanged, this, &TabbedViewportToolbar::applyTab);
+    connect(&state, &RibbonState::openChanged, this, &TabbedViewportToolbar::applyOpen);
     connect(_file, &FileToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
     connect(_tools, &ToolsToolbar::commandRequested, this, &TabbedViewportToolbar::commandRequested);
     connect(_tools, &ToolsToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
-    connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this]() {
-        retranslateTabs();
-        updatePinButton();
-        reposition();
+    connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, &TabbedViewportToolbar::reposition);
+    // A click in the viewport (outside the band) or Escape closes the band, unless it is pinned open.
+    _viewport->installEventFilter(this);
+    auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    escape->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(escape, &QShortcut::activated, this, []() {
+        if (!RibbonState::instance().isPinned()) RibbonState::instance().setOpen(false);
     });
-    // The tab last used (Standard on a first run); the stored value is the tab's position.
-    {
-        const int stored = ViewportSettings::toolbarTab(kStandardTab);
-        const int tab = (stored >= 0 && stored < _tabs->count()) ? stored : kStandardTab;
-        const QSignalBlocker blocker(_tabs);
-        _tabs->setCurrentIndex(tab);
-        _pages->setCurrentIndex(tab);
-    }
-    applyPinned(ViewportSettings::toolbarPinned());
+    applyTab(state.tab());
+    reposition();
+    applyOpen(state.isOpen());
 }
-
 void TabbedViewportToolbar::populateVisualization()
 {
     auto* window = MainWindow::mainWindow();
@@ -274,73 +228,58 @@ void TabbedViewportToolbar::refreshVisualizationButtons()
     }
 }
 
-// Docked: the height follows the content (tabs only when collapsed, tabs and the chosen page when expanded); the width is the layout's.
+// Over the top of the viewport, the full width, as tall as the chosen page.
 void TabbedViewportToolbar::reposition()
 {
-    _tabs->ensurePolished();
     const QMargins margins = layout()->contentsMargins();
-    int h = std::max(_tabs->sizeHint().height() + 4, _pinButton->height()) + margins.top() + margins.bottom();
-    if (_pinned) {
-        const int pageHeight = std::max({ _file->sizeHint().height(), _standard->sizeHint().height(), _tools->sizeHint().height(), _visualization->sizeHint().height() });
-        h += layout()->spacing() + pageHeight;
-    }
-    setFixedHeight(h);
+    const int pageHeight = std::max({ _file->sizeHint().height(), _standard->sizeHint().height(), _tools->sizeHint().height(), _visualization->sizeHint().height() });
+    setGeometry(0, 0, _viewport->width(), pageHeight + margins.top() + margins.bottom());
 }
+
+void TabbedViewportToolbar::applyTab(int tab)
+{
+    _standard->stopScrolling();
+    _pages->setCurrentIndex(tab);
+    if (tab == RibbonState::Visualize) refreshVisualizationButtons();
+}
+
+void TabbedViewportToolbar::applyOpen(bool open)
+{
+    if (open && !_suppressed) {
+        reposition();
+        show();
+        raise();
+        if (_pages->currentIndex() == RibbonState::Visualize) refreshVisualizationButtons();
+    }
+    else {
+        _standard->stopScrolling();
+        hide();
+    }
+}
+
+// The Workbench layout has no ribbon: the band stays away there whatever the shared state says.
+void TabbedViewportToolbar::setSuppressed(bool suppressed)
+{
+    _suppressed = suppressed;
+    applyOpen(RibbonState::instance().isOpen());
+}
+
+void TabbedViewportToolbar::paintEvent(QPaintEvent*)
+{
+    QPainter painter(this);
+    QColor panel = palette().color(QPalette::Window);
+    panel.setAlpha(244);
+    painter.fillRect(rect(), panel);
+    painter.setPen(QColor(128, 128, 128, 120));
+    painter.drawLine(0, height() - 1, width(), height() - 1);
+}
+
 bool TabbedViewportToolbar::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == _tabs) {
-        if (event->type() == QEvent::MouseButtonPress && !_pinned) {
-            _expandedAt.start();
-            setPinnedPreference(true);
-        }
-        else if (event->type() == QEvent::MouseButtonDblClick && _pinned && (!_expandedAt.isValid() || _expandedAt.elapsed() > 600)) {
-            setPinnedPreference(false);
-            return true;
-        }
-    }
-    if (watched != this && watched != _tabs && (event->type() == QEvent::Show || event->type() == QEvent::Hide))
+    if (watched == _viewport && event->type() == QEvent::MouseButtonPress && isVisible()
+        && !RibbonState::instance().isPinned())
+        RibbonState::instance().setOpen(false);
+    if (watched != this && watched != _viewport && (event->type() == QEvent::Show || event->type() == QEvent::Hide))
         QTimer::singleShot(0, this, &TabbedViewportToolbar::refreshVisualizationButtons);
     return QWidget::eventFilter(watched, event);
-}
-
-// "Pinned" is the ribbon being expanded; collapsed it shows only the tabs and gives the height back to the viewport.
-void TabbedViewportToolbar::applyPinned(bool pinned)
-{
-    const bool changed = _pinned != pinned;
-    _pinned = pinned;
-    const QSignalBlocker blocker(_pinButton);
-    _pinButton->setChecked(pinned);
-    updatePinButton();
-    _pages->setVisible(pinned);
-    reposition();
-    if (changed) emit pinnedChanged(pinned);
-}
-
-void TabbedViewportToolbar::retranslateTabs()
-{
-    _tabs->setTabText(kFileTab, tr("Project"));
-    _tabs->setTabText(kStandardTab, tr("View"));
-    _tabs->setTabText(kToolsTab, tr("Model"));
-    _tabs->setTabText(kVisualizationTab, tr("Visualize"));
-    _tabs->setTabToolTip(kFileTab, tr("New, open, save, import, export and print"));
-    _tabs->setTabToolTip(kStandardTab, tr("Cameras, views, display modes and selection"));
-    _tabs->setTabToolTip(kToolsTab, tr("Analyse and edit meshes"));
-    _tabs->setTabToolTip(kVisualizationTab, tr("Ray tracing, simulation and plots"));
-}
-
-void TabbedViewportToolbar::setPinnedPreference(bool pinned)
-{
-    ViewportSettings::setToolbarPinned(pinned);
-    for (QWidget* widget : QApplication::allWidgets()) {
-        if (auto* toolbar = qobject_cast<TabbedViewportToolbar*>(widget))
-            toolbar->applyPinned(pinned);
-    }
-}
-
-void TabbedViewportToolbar::updatePinButton()
-{
-    _pinButton->setArrowType(_pinned ? Qt::UpArrow : Qt::DownArrow);
-    const QString text = _pinned ? tr("Collapse the ribbon (double-click a tab does the same)") : tr("Expand the ribbon");
-    _pinButton->setToolTip(text);
-    _pinButton->setAccessibleName(text);
 }

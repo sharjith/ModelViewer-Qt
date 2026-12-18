@@ -48,6 +48,8 @@
 #include "StartupSplash.h"
 #include "TextShrink.h"
 #include "ViewportWidget.h"
+#include "RibbonState.h"
+#include "RibbonTabStrip.h"
 #include "ToolsToolbar.h"
 #include <QtOpenGL>
 #include <QProgressBar>
@@ -1160,11 +1162,9 @@ void MainWindow::setupWorkbenchUi()
 	// separate tab row - about 36 px - is not used at all.
 	const bool singleRow = WorkbenchDensity::singleRowHeader();
 	_workbenchTabsRow->setProperty("unused", singleRow);
-	if (singleRow) _workbenchTabsRow->hide();
-	else {
-		addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
-		addToolBarBreak(Qt::TopToolBarArea);
-	}
+	// Classic keeps this row too (menu button, document tabs and the ribbon's groups). In the single-row header it holds only the ribbon's groups.
+	addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
+	addToolBarBreak(Qt::TopToolBarArea);
 	_workbenchHeader = new QToolBar(tr("Workbench"), this);
 	_workbenchHeader->setObjectName(QStringLiteral("workbenchHeader"));
 	_workbenchHeader->setMovable(false);
@@ -1205,6 +1205,8 @@ void MainWindow::setupWorkbenchUi()
 	connect(_docTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
 	_docTabs->bar()->installEventFilter(this); // tab tooltips (file path)
 	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
+	_ribbonTabs = new RibbonTabStrip(_workbenchTabsRow);
+	_workbenchTabsRow->addWidget(_ribbonTabs);
 	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
 	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
@@ -1370,12 +1372,16 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	statusBar()->setMaximumHeight(enabled ? 20 : QWIDGETSIZE_MAX);
 	statusBar()->setSizeGripEnabled(!enabled);
 	statusBar()->setStyleSheet(enabled ? QStringLiteral("QStatusBar { min-height: 0; } QStatusBar QLabel { padding: 0 6px; font-size: 11px; }") : QString());
-	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled && !_workbenchTabsRow->property("unused").toBool());
+	// The top row: Workbench shows it unless the single-row header is in use; Classic always (document tabs and the ribbon's groups, or only the groups).
+	const bool singleRow = _workbenchTabsRow && _workbenchTabsRow->property("unused").toBool();
+	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(!enabled || !singleRow);
+	if (_ribbonTabs) _ribbonTabs->setVisible(!enabled);
+	if (enabled) RibbonState::instance().setOpen(false);
 	updateMdiClip();
 	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
 	if (_inspector) _inspector->setWorkbenchEnabled(enabled); // dock chrome, header, tabs, card style, width
-	ui->menuBar->setVisible(!enabled);
+	ui->menuBar->setVisible(!enabled && singleRow); // Classic: the menu button in the top row opens the same menus
 	if (_propertiesTabWidget) _propertiesTabWidget->tabBar()->setVisible(!enabled);
 	if (_visualizationEnvironmentPanel) _visualizationEnvironmentPanel->setCompactLayout(enabled);
 	InspectorDensity::setCompactFields(_objectTransformPanel, enabled);
@@ -1388,7 +1394,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget()) {
 			auto* viewport = viewer->getViewportWidget();
-			if (auto* toolbar = viewport->tabbedToolbar()) toolbar->setVisible(!enabled);
+			if (auto* toolbar = viewport->tabbedToolbar()) toolbar->setSuppressed(enabled);
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->setVisible(enabled);
 				if (enabled) controls->raise();
@@ -1414,7 +1420,8 @@ void MainWindow::updateMdiClip()
 	// In Workbench the document tabs live in the header row, so the MDI area is moved up by the height of its own
 	// tab strip; that strip is then clipped by _mdiClip and the document fills the pane.
 	int shift = 0;
-	if (_workbenchEnabled)
+	// Both layouts show the document tabs in the top row (a mirror); only Classic with the single-row header keeps the area's own strip.
+	if (_workbenchEnabled || !(_workbenchTabsRow && _workbenchTabsRow->property("unused").toBool()))
 		if (auto* real = _mdiArea->findChild<QTabBar*>())
 			shift = std::max(0, real->height() > 0 ? real->height() : real->sizeHint().height());
 	_mdiArea->setGeometry(0, -shift, _mdiClip->width(), _mdiClip->height() + shift);
@@ -1462,6 +1469,8 @@ void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
 	if (_docTabs) _docTabs->sync();
+	if (_ribbonTabs) _ribbonTabs->setEnabled(_activeDocument != nullptr); // nothing for the ribbon to act on over the Start Page
+	if (!_activeDocument) RibbonState::instance().setOpen(false);
 	updateSectionRailIcon();
 	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
 	// The tools act on a document; with only the Start Page open the rail is
@@ -2136,7 +2145,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	if (!viewer || !viewer->getViewportWidget()) return;
 	auto* viewport = viewer->getViewportWidget();
 	if (_workbenchEnabled)
-		if (auto* toolbar = viewport->tabbedToolbar()) toolbar->hide();
+		if (auto* toolbar = viewport->tabbedToolbar()) toolbar->setSuppressed(true);
 	auto* controls = new QWidget(viewport);
 	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
 	controls->setAttribute(Qt::WA_StyledBackground);
@@ -3026,6 +3035,7 @@ void MainWindow::activateDocument(ModelViewer* child)
 	_activeDocument = child;
 	if (child)
 		child->showDocumentWindows();
+	if (!RibbonState::instance().isPinned()) RibbonState::instance().setOpen(false); // an open band belongs to the document it was opened on
 	updateWorkbenchHeader();
 
 	updateMenus();
