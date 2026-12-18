@@ -158,6 +158,8 @@ Step 2(a) done: `WorkbenchSettings` (`include/App/Workbench/WorkbenchSettings.h`
 
 Deliberately left as they are: keys used by a single class that is already their owner (the `Print/*` keys in `PrintDialog`, `logviewer/*` in `LogViewer`, `logging/*` in `Logger`, `filterBy*/*` and the other dialogs' own geometry). Wrapping those would add a file per dialog without removing any duplicated key. Still open: the Settings dialog is the writer of many of the keys above and still spells them itself; moving it onto the typed classes is a separate step.
 
+Step 3 done: IDocumentHost (include/App/IDocumentHost.h) is implemented by MainWindow and handed to each ModelViewer when it is created (new ModelViewer(this, nullptr)). ModelViewer.cpp, ModelViewerSimulation.cpp and ModelViewerPlot3D.cpp no longer include MainWindow.h or call MainWindow::mainWindow() or its static status and progress helpers; those go through the host (showMessage, showBalloon, beginProgress / setProgress / endProgress, showInspectorPage, openDocument, requestAttention, sharedPanels). The plan counted 12 mainWindow() calls; the status and progress statics (about 45 more) were a fourth group the plan had not listed, and are routed the same way. Other files (ViewportWidget, AssImpModelLoader, the mesh-tool dialogs) still call the statics and are left for later steps.
+
 ## Gates
 
 No code is changed by this audit. Per the working rules, refactors start only after the owner has tested and confirmed the current uncommitted batch, and each step is a separate commit that the owner builds and tests.
