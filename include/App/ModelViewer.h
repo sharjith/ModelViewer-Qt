@@ -1,9 +1,10 @@
-#pragma once
+﻿#pragma once
 
 
 #include <memory>
 #include <QDateTime>
 #include "ui_ModelViewer.h"
+#include "IDocumentHost.h"
 
 #include "ViewportWidget.h"
 #include "Material.h"
@@ -134,7 +135,10 @@ class ModelViewer : public QWidget, public Ui::ModelViewer
 {
 	Q_OBJECT
 public:
-	ModelViewer(QWidget* parent = 0);
+	IDocumentHost* documentHost() const { return _documentHost; }
+
+	// The host is the application shell the document asks for shared panels, Inspector pages and status reports.
+	ModelViewer(IDocumentHost* host, QWidget* parent = nullptr);
 	~ModelViewer();
 
 	void retranslateUI();
@@ -972,6 +976,7 @@ protected:
 	void mouseMoveEvent(QMouseEvent* event);
 
 private:
+	IDocumentHost* _documentHost = nullptr; // the application shell; set once when the document is created
 	bool prepareOperationDialog(QWidget* keep = nullptr);
 	// Builds the scene node/mesh/legend for a loaded simulation result (main thread; see openSimulationResult()).
 	void presentSimulationResult(const QString& path, LoadedSimulationResult& result);

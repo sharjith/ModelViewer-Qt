@@ -1,4 +1,4 @@
-// ModelViewer's side of simulation results: file dialog, off-thread read, turning the boundary surface into an
+﻿// ModelViewer's side of simulation results: file dialog, off-thread read, turning the boundary surface into an
 // undoable scene node, and keeping that node's colouring and legend in step with the Simulation dock panel. Kept
 // in its own translation unit (these are ModelViewer members, declared in ModelViewer.h) so ModelViewer.cpp does
 // not grow further.
@@ -18,7 +18,7 @@
 
 #include "AnalysisColorRamp.h"
 #include "LengthUnits.h"
-#include "MainWindow.h"
+#include "IDocumentHost.h"
 #include "MeshSurfaceAnchor.h"
 #include "MeshVertex.h"
 #include "DeleteMeshCommand.h"
@@ -113,7 +113,7 @@ void ModelViewer::openSimulationResult()
 		return;
 	if (_simulationLoadInFlight)
 	{
-		MainWindow::showStatusMessage(tr("A simulation result is already loading."), 3000);
+		_documentHost->showMessage(tr("A simulation result is already loading."), 3000);
 		return;
 	}
 
@@ -139,14 +139,14 @@ bool ModelViewer::openSimulationResultFile(const QString& path)
 	{
 		// A multi-file import starts several results: the rest wait their turn instead of being dropped.
 		_pendingSimulationFiles << path;
-		MainWindow::showStatusMessage(tr("%1 is queued: another simulation result is still loading.").arg(QFileInfo(path).fileName()), 4000);
+		_documentHost->showMessage(tr("%1 is queued: another simulation result is still loading.").arg(QFileInfo(path).fileName()), 4000);
 		return true;
 	}
 
 	// Read and extract off the UI thread: a production-size result must not freeze the application.
 	_simulationLoadInFlight = true;
 	if (++_simulationLoadsInFlight == 1)
-		MainWindow::showProgressBar(false);
+		_documentHost->beginProgress(false);
 	QApplication::setOverrideCursor(Qt::WaitCursor);
 
 	auto holder = std::make_shared<LoadedSimulationResult>();
@@ -154,13 +154,14 @@ bool ModelViewer::openSimulationResultFile(const QString& path)
 	QPointer<ModelViewer> self(this);
 	// `thread` lives in the main thread, so this queued handler runs there. If the document was closed in the
 	// meantime, `self` is null and the result is simply dropped.
-	connect(thread, &QThread::finished, thread, [self, thread, holder, path]() {
+	IDocumentHost* host = _documentHost; // the shell outlives the document, so the progress bar can still be hidden if the document is closed
+	connect(thread, &QThread::finished, thread, [self, thread, holder, path, host]() {
 		thread->deleteLater();
 		QApplication::restoreOverrideCursor();
 		if (--_simulationLoadsInFlight <= 0)
 		{
 			_simulationLoadsInFlight = 0;
-			MainWindow::hideProgressBar();
+			host->endProgress();
 		}
 		if (!self)
 			return;
@@ -293,7 +294,7 @@ void ModelViewer::presentSimulationResult(const QString& path, LoadedSimulationR
 		message += tr(" - no field to colour by");
 	if (!result.warnings.isEmpty())
 		message += QStringLiteral(" - ") + result.warnings.first();
-	MainWindow::showStatusMessage(message, 12000);
+	_documentHost->showMessage(message, 12000);
 
 	emit simulationSessionChanged(true);
 }
@@ -1091,7 +1092,7 @@ void ModelViewer::checkSimulationCompare()
 		if (!_viewportWidget || !_viewportWidget->getMeshByUuid(id) || !_visibleMeshUuids.contains(id))
 		{
 			stopSimulationCompare();
-			MainWindow::showStatusMessage(tr("Compare ended: one of the compared results is no longer shown."), 5000);
+			_documentHost->showMessage(tr("Compare ended: one of the compared results is no longer shown."), 5000);
 			return;
 		}
 }
@@ -2554,7 +2555,7 @@ void ModelViewer::onSimulationChartPointsPicked(const QUuid& meshUuid, const QVe
 				_chartPickTarget = chart;
 				_chartPickTargetMesh = chartMesh;
 				_viewportWidget->setSimulationChartPickArmed(true, 1, [chartMesh](const QUuid& uuid) { return uuid == chartMesh; });
-				MainWindow::showStatusMessage(tr("Click a point on the result to add its history to the chart."));
+				_documentHost->showMessage(tr("Click a point on the result to add its history to the chart."));
 			});
 			if (const SimulationSession* linked = findSimulationSession(chartMesh))
 				updateSimulationChartCursors(*linked);

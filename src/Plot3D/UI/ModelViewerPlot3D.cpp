@@ -1,6 +1,6 @@
-#include "ModelViewer.h"
+﻿#include "ModelViewer.h"
 
-#include "MainWindow.h"
+#include "IDocumentHost.h"
 
 #include "AnalysisColorRamp.h"
 #include "Plot3DAssembly.h"
@@ -811,7 +811,7 @@ void ModelViewer::unifyPlot3DAxes(const QUuid& referenceMesh)
 	if (moved)
 		_viewportWidget->updateView();
 	if (!downgraded.isEmpty())
-		MainWindow::showStatusMessage(tr("The %1 axis was returned to Linear: a plot's values there reach zero or below, which a Log 10 axis cannot show.").arg(downgraded.join(QStringLiteral(", "))), 8000);
+		_documentHost->showMessage(tr("The %1 axis was returned to Linear: a plot's values there reach zero or below, which a Log 10 axis cannot show.").arg(downgraded.join(QStringLiteral(", "))), 8000);
 }
 
 void ModelViewer::setPlot3DTextLabels(const QUuid& meshUuid, const std::vector<Plot3DTextLabel>& labels, const QString& undoText)

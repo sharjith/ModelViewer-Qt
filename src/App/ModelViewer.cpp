@@ -50,7 +50,6 @@
 #include "FillHolesDialog.h"
 #include "UVGenerationDialog.h"
 #include "LanguageManager.h"
-#include "MainWindow.h"
 #include "MaterialPreviewWidget.h"
 #include "MeshProperties.h"
 #include "ModelViewer.h"
@@ -235,8 +234,9 @@ QVector3D computeSelectionCog(ViewportWidget* widget, const std::vector<int>& id
 }
 }
 
-ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
+ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent), _documentHost(host)
 {
+	Q_ASSERT_X(host, "ModelViewer", "a document needs its host");
 	setAttribute(Qt::WA_DeleteOnClose);
 
 	_documentSaved = false;
@@ -296,7 +296,7 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 		this, [this](bool canUndo) {
 			if (_lastCanUndo && !canUndo)  // Transition: true -> false
 			{
-				MainWindow::showStatusMessage(tr("Nothing to undo"), 2000);
+				_documentHost->showMessage(tr("Nothing to undo"), 2000);
 			}
 			_lastCanUndo = canUndo;
 		});
@@ -306,7 +306,7 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 		this, [this](bool canRedo) {
 			if (_lastCanRedo && !canRedo)  // Transition: true -> false
 			{
-				MainWindow::showStatusMessage(tr("Nothing to redo"), 2000);
+				_documentHost->showMessage(tr("Nothing to redo"), 2000);
 			}
 			_lastCanRedo = canRedo;
 		});
@@ -544,10 +544,11 @@ ModelViewer::ModelViewer(QWidget* parent) : QWidget(parent)
 	// now (used to be built per-document by Ui_ModelViewer::setupUi()) -
 	// their signal wiring and rebind-to-this-document calls live in
 	// MainWindow's constructor/rebindSharedPanelsTo() instead of here.
-	predefinedMaterialsPanel = MainWindow::mainWindow()->materialPropertiesPanel();
-	objectTransformPanel = MainWindow::mainWindow()->objectTransformPanel();
-	tabWidgetVizAttribs = MainWindow::mainWindow()->propertiesTabWidget();
-	visualizationEnvironmentPanel = MainWindow::mainWindow()->visualizationEnvironmentPanel();
+	const IDocumentHost::SharedPanels shared = _documentHost->sharedPanels();
+	predefinedMaterialsPanel = shared.materials;
+	objectTransformPanel = shared.transform;
+	tabWidgetVizAttribs = shared.properties;
+	visualizationEnvironmentPanel = shared.environment;
 
 	connectPlot3DViewportSignals(); // Plot3D text notes: placed / moved / edit / delete (any document, with or without a Simulation result)
 
@@ -1693,7 +1694,7 @@ bool ModelViewer::prepareOperationDialog(QWidget* keep)
 		if (window != keep && isOperation(window)
 			&& window->property("operationBusy").toBool())
 		{
-			MainWindow::showStatusMessage(tr("Finish the current operation before opening another tool."), 5000);
+			_documentHost->showMessage(tr("Finish the current operation before opening another tool."), 5000);
 			return false;
 		}
 	}
@@ -1701,7 +1702,7 @@ bool ModelViewer::prepareOperationDialog(QWidget* keep)
 	{
 		if (window != keep && isOperation(window) && !window->close())
 		{
-			MainWindow::showStatusMessage(tr("Close the current operation before opening another tool."), 5000);
+			_documentHost->showMessage(tr("Close the current operation before opening another tool."), 5000);
 			return false;
 		}
 	}
@@ -2090,7 +2091,7 @@ bool ModelViewer::saveMaterialsBeforeClose(bool quiet)
 	else if (savedCount > 0)
 	{
 		if (quiet)
-			MainWindow::showStatusMessage(tr("Saved %n material(s) to the library.", nullptr, savedCount), 5000);
+			_documentHost->showMessage(tr("Saved %n material(s) to the library.", nullptr, savedCount), 5000);
 		else
 		{
 			QString msg = QString(tr("Successfully saved %1 material(s) to library.")).arg(savedCount);
@@ -2226,10 +2227,10 @@ void ModelViewer::updateSelectionStatusMessage()
 	if (count)
 	{
 		QString noun = count > 1 ? tr("objects") : tr("object");
-		MainWindow::showStatusMessage(QString(tr("Selected %1 %2")).arg(count).arg(noun));
+		_documentHost->showMessage(QString(tr("Selected %1 %2")).arg(count).arg(noun));
 	}
 	else
-		MainWindow::showStatusMessage(tr("No selection"), 2000);
+		_documentHost->showMessage(tr("No selection"), 2000);
 }
 
 void ModelViewer::showEvent(QShowEvent*)
@@ -2440,7 +2441,7 @@ void ModelViewer::dropEvent(QDropEvent* event)
 				// every plot/simulation session on it - silently, with no unsaved-changes prompt. Open it as its own
 				// document exactly like File > Open and a drop on the main window do (MainWindow::openFile() also
 				// re-activates it if that file is already open).
-				MainWindow::mainWindow()->openFile(fileName);
+				_documentHost->openDocument(fileName);
 			}
 			else
 			{
@@ -2790,11 +2791,11 @@ void ModelViewer::checkFileOnDisk()
 	{
 		// The document is intact in memory: it counts as modified, so closing it offers to save it again, and Save writes the file again.
 		markNonUndoDocumentModified();
-		MainWindow::showStatusMessage(tr("%1 was deleted from disk. Save writes it again.").arg(name), 10000);
+		_documentHost->showMessage(tr("%1 was deleted from disk. Save writes it again.").arg(name), 10000);
 	}
 	else
 	{
-		MainWindow::showStatusMessage(tr("%1 was changed on disk by another program. Saving will ask before overwriting it.").arg(name), 10000);
+		_documentHost->showMessage(tr("%1 was changed on disk by another program. Saving will ask before overwriting it.").arg(name), 10000);
 	}
 }
 
@@ -2824,7 +2825,7 @@ bool ModelViewer::writeDocument(QString fileName, bool force)
 	// Save is available for every document with content, so a repeated click must not rewrite the file for nothing.
 	if (!force && !_documentModified && !hasUnsavedViewState() && QFileInfo::exists(fileName))
 	{
-		MainWindow::showStatusMessage(tr("Nothing to save"), 2000);
+		_documentHost->showMessage(tr("Nothing to save"), 2000);
 		return true;
 	}
 
@@ -2859,9 +2860,9 @@ bool ModelViewer::writeDocument(QString fileName, bool force)
 		_savedUndoIndex = _undoStack ? _undoStack->index() : 0;
 		setDocumentModified(false);
 		if (!_simulationSaveNotes.isEmpty())
-			MainWindow::showStatusMessage(tr("File saved - %1").arg(_simulationSaveNotes.join(QLatin1Char(' '))), 8000);
+			_documentHost->showMessage(tr("File saved - %1").arg(_simulationSaveNotes.join(QLatin1Char(' '))), 8000);
 		else
-			MainWindow::showStatusMessage(tr("File saved"), 2000);
+			_documentHost->showMessage(tr("File saved"), 2000);
 		return true;
 	}
 	else
@@ -3877,7 +3878,7 @@ void ModelViewer::performCrossDocumentCutPaste(SceneNode* target)
 	if (!src)
 	{
 		s_clipboard.clear();
-		MainWindow::showStatusMessage(tr("Paste failed: the document this was cut from has since been closed."), 4000);
+		_documentHost->showMessage(tr("Paste failed: the document this was cut from has since been closed."), 4000);
 		return;
 	}
 
@@ -3999,7 +4000,7 @@ void ModelViewer::performCrossDocumentCutPaste(SceneNode* target)
 		// QMenu's own exec() is still unwinding), and popping a modal
 		// dialog there - even deferred via QTimer::singleShot(0) - was
 		// observed to interfere with the paste that had just completed.
-		MainWindow::showStatusMessage(
+		_documentHost->showMessage(
 			tr("Pasted group as a copy - moving a whole group into a different document isn't supported yet, so the original was left in place."),
 			5000);
 	}
@@ -4182,12 +4183,12 @@ void ModelViewer::splitSelectedMeshesByConnectivity()
 	}
 	else if (alreadyConnectedCount > 0)
 	{
-		MainWindow::showStatusMessage(tr("Split %1 mesh(es) into %2 piece(s); %3 mesh(es) were already a single connected piece.")
+		_documentHost->showMessage(tr("Split %1 mesh(es) into %2 piece(s); %3 mesh(es) were already a single connected piece.")
 			.arg(commands.size()).arg(fragmentCount).arg(alreadyConnectedCount));
 	}
 	else if (!commands.isEmpty())
 	{
-		MainWindow::showStatusMessage(tr("Split %1 mesh(es) into %2 piece(s).").arg(commands.size()).arg(fragmentCount));
+		_documentHost->showMessage(tr("Split %1 mesh(es) into %2 piece(s).").arg(commands.size()).arg(fragmentCount));
 	}
 }
 
@@ -4511,7 +4512,7 @@ void ModelViewer::mergeSelectedMeshesByAdjacency()
 			details << tr("%1 mixed-material group(s) left unmerged").arg(skippedClusterCount);
 		if (!details.isEmpty())
 			summary += tr(" (%1)").arg(details.join(tr("; ")));
-		MainWindow::showStatusMessage(summary);
+		_documentHost->showMessage(summary);
 	}
 }
 
@@ -4707,13 +4708,13 @@ void ModelViewer::combineSelectedMeshes(
 		// that failed, and the user said no to the plain-merge fallback) -
 		// nothing was combined at all, so neither of the two messages below
 		// (which both assume at least one result) fits.
-		MainWindow::showStatusMessage(tr("Nothing combined - union declined for %1 group(s).").arg(groupsDeclinedByUser));
+		_documentHost->showMessage(tr("Nothing combined - union declined for %1 group(s).").arg(groupsDeclinedByUser));
 	}
 	else if (commands.size() == 1 && separatedSingletonCount == 0 && groupsDeclinedByUser == 0)
 	{
 		// Exact wording as before this change, for the common (already-compatible or
 		// merge-anyway) single-result case - no behavior/message change there.
-		MainWindow::showStatusMessage(tr("Combined %1 selected meshes into 1.").arg(meshes.size())
+		_documentHost->showMessage(tr("Combined %1 selected meshes into 1.").arg(meshes.size())
 			+ (groupsUsedFallback > 0 ? tr(" (geometry couldn't be unioned - used plain concatenation instead)") : QString()));
 	}
 	else
@@ -4729,7 +4730,7 @@ void ModelViewer::combineSelectedMeshes(
 			details << tr("%1 mesh(es) left uncombined - unique material within the selection").arg(separatedSingletonCount);
 		if (!details.isEmpty())
 			summary += tr(" (%1)").arg(details.join(tr("; ")));
-		MainWindow::showStatusMessage(summary);
+		_documentHost->showMessage(summary);
 	}
 }
 
@@ -4843,7 +4844,7 @@ void ModelViewer::groupSelectedMeshes()
 
 	QApplication::restoreOverrideCursor();
 
-	MainWindow::showStatusMessage(tr("Grouped %1 mesh(es).").arg(meshEntries.size()));
+	_documentHost->showMessage(tr("Grouped %1 mesh(es).").arg(meshEntries.size()));
 }
 
 namespace
@@ -4950,7 +4951,7 @@ void ModelViewer::purgeRedundantAssemblyNodes(SceneNode* scanRoot, bool automati
 	{
 		QApplication::restoreOverrideCursor();
 		if (!automatic)
-			MainWindow::showStatusMessage(tr("Nothing to purge - no redundant single-mesh sub-assembly nodes found."));
+			_documentHost->showMessage(tr("Nothing to purge - no redundant single-mesh sub-assembly nodes found."));
 		return;
 	}
 
@@ -4962,7 +4963,7 @@ void ModelViewer::purgeRedundantAssemblyNodes(SceneNode* scanRoot, bool automati
 	QApplication::restoreOverrideCursor();
 
 	if (!automatic)
-		MainWindow::showStatusMessage(tr("Purged %1 redundant node(s).").arg(promotions.size()));
+		_documentHost->showMessage(tr("Purged %1 redundant node(s).").arg(promotions.size()));
 }
 
 void ModelViewer::openShrinkWrapDialog()
@@ -6126,22 +6127,22 @@ void ModelViewer::displaySelectedMeshInfo()
 
 void ModelViewer::showVisualizationModelPage()
 {
-	MainWindow::mainWindow()->showEnvironmentDockPage();
+	_documentHost->showInspectorPage(IDocumentHost::InspectorPage::Environment);
 }
 
 void ModelViewer::showPredefinedMaterialsPage()
 {
-	MainWindow::mainWindow()->showMaterialsPropertiesPage();
+	_documentHost->showInspectorPage(IDocumentHost::InspectorPage::Materials);
 }
 
 void ModelViewer::showTransformationsPage()
 {
-	MainWindow::mainWindow()->showTransformationsPropertiesPage();
+	_documentHost->showInspectorPage(IDocumentHost::InspectorPage::Transform);
 }
 
 void ModelViewer::showEnvironmentPage()
 {
-	MainWindow::mainWindow()->showEnvironmentDockPage();
+	_documentHost->showInspectorPage(IDocumentHost::InspectorPage::Environment);
 }
 
 void ModelViewer::handleTreeWidgetVisibilityChanged()
@@ -6370,8 +6371,7 @@ void ModelViewer::importFiles(QStringList& fileNames)
 		_viewportWidget->clearMeasurementGeometryCaches();
 
 		QApplication::restoreOverrideCursor();
-		MainWindow::mainWindow()->activateWindow();
-		QApplication::alert(MainWindow::mainWindow());
+		_documentHost->requestAttention();
 
 		qDebug() << "ModelViewer::importFiles - import complete for viewer=" << (void*)this
 		         << "parentWidget=" << (parentWidget() ? parentWidget()->metaObject()->className() : "null");
@@ -7335,7 +7335,7 @@ void ModelViewer::printView(bool publish)
 				return;
 			}
 			dialog.rememberPublishedOutput();
-			MainWindow::showStatusMessage(tr("Saved SVG sheets to %1").arg(QDir::toNativeSeparators(folder)), 6000);
+			_documentHost->showMessage(tr("Saved SVG sheets to %1").arg(QDir::toNativeSeparators(folder)), 6000);
 			const bool open = dialog.openAfterSaving();
 			ExportSettings::setOpenSavedSheet(open);
 			if (open && !QDesktopServices::openUrl(QUrl::fromLocalFile(folder)))
@@ -7370,7 +7370,7 @@ void ModelViewer::printView(bool publish)
 		if (publish)
 			dialog.rememberPublishedOutput();
 		const QString status = svg ? tr("Saved SVG") : tr("Saved PDF");
-		MainWindow::showStatusMessage(usedViewportFallback ? tr("%1 using viewport resolution").arg(status) : status, 4000);
+		_documentHost->showMessage(usedViewportFallback ? tr("%1 using viewport resolution").arg(status) : status, 4000);
 		handleSavedSheet(this, path, svg ? QLatin1String("svg") : QLatin1String("pdf"), dialog.openAfterSaving());
 		return;
 	}
@@ -7417,7 +7417,7 @@ void ModelViewer::printView(bool publish)
 		if (printed)
 		{
 			dialog.rememberPublishedOutput();
-			MainWindow::showStatusMessage(tr("Sent to the printer"), 4000);
+			_documentHost->showMessage(tr("Sent to the printer"), 4000);
 		}
 		else
 			QMessageBox::warning(this, tr("Print"), tr("The sheets could not be printed."));
@@ -7443,7 +7443,7 @@ void ModelViewer::printView(bool publish)
 		QMessageBox::warning(this, tr("Print"), tr("The page could not be printed."));
 		return;
 	}
-	MainWindow::showStatusMessage(usedViewportFallback ? tr("Sent to the printer using viewport resolution")
+	_documentHost->showMessage(usedViewportFallback ? tr("Sent to the printer using viewport resolution")
 		: tr("Sent to the printer"), 4000);
 }
 
@@ -7984,7 +7984,7 @@ bool ModelViewer::exportAs3DPdf(const QString& presetFileName, const QVector<Pdf
 	const Pdf3D::Pdf3DResult result = Pdf3D::exportWithProgress(this, u3dScene, options, fileName);
 	if (result.canceled)
 	{
-		MainWindow::showStatusMessage(tr("3D PDF export canceled"), 3000);
+		_documentHost->showMessage(tr("3D PDF export canceled"), 3000);
 		return false;
 	}
 
@@ -7993,7 +7993,7 @@ bool ModelViewer::exportAs3DPdf(const QString& presetFileName, const QVector<Pdf
 		const QString message = tr("Saved %1").arg(QFileInfo(fileName).fileName());
 		const bool open = optionsDialog.openAfterSaving();
 		if (open && animationNote.isEmpty())
-			MainWindow::showStatusMessage(message, 4000);
+			_documentHost->showMessage(message, 4000);
 		else
 			QMessageBox::information(this, tr("Save as 3D PDF"),
 				animationNote.isEmpty() ? message : message + QStringLiteral("\n\n") + animationNote);
@@ -8049,7 +8049,7 @@ bool ModelViewer::loadFile(const QString& fileName)
 		if (hasContent && !redirectingToNewDocument)
 		{
 			redirectingToNewDocument = true;
-			const bool opened = MainWindow::mainWindow()->openFile(fileName); // nothing is loaded into THIS document
+			const bool opened = _documentHost->openDocument(fileName); // nothing is loaded into THIS document
 			redirectingToNewDocument = false;
 			return opened;
 		}
@@ -8086,7 +8086,7 @@ bool ModelViewer::loadFile(const QString& fileName)
 
 		treeWidgetModel->scrollToTop();
 
-		MainWindow::showStatusMessage(tr("File loaded"), 2000);
+		_documentHost->showMessage(tr("File loaded"), 2000);
 
 		return success;
 	}
@@ -8228,9 +8228,9 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 	rememberFileOnDisk(fileName);   // the file as it is when this document reads it
 	// -- Show progress bar (no cancel button for MVF) ------------------
 	QString displayFileName = QFileInfo(fileName).fileName();
-	MainWindow::showStatusMessage(tr("Reading file: ") + displayFileName);
-	MainWindow::showProgressBar(false);
-	MainWindow::setProgressValue(0);
+	_documentHost->showMessage(tr("Reading file: ") + displayFileName);
+	_documentHost->beginProgress(false);
+	_documentHost->setProgress(0);
 
 	// Ensure the GL context / shader is ready before the worker starts.
 	_viewportWidget->makeCurrent();
@@ -8242,7 +8242,7 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 	}
 	if (!_viewportWidget->getShader())
 	{
-		MainWindow::hideProgressBar();
+		_documentHost->endProgress();
 		return false;
 	}
 
@@ -8339,10 +8339,10 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 
 		mvfProfile.mark(QStringLiteral("phase 1: read the chunks from disk"));
 		// --- Phase 2: JSON parse + vertex/material assembly (CPU) ------
-		QMetaObject::invokeMethod(_viewportWidget, [&displayFileName]() {
-			MainWindow::showStatusMessage(
+		QMetaObject::invokeMethod(_viewportWidget, [this, &displayFileName]() {
+			_documentHost->showMessage(
 				QObject::tr("Preparing meshes: ") + displayFileName);
-			MainWindow::setProgressValue(10);
+			_documentHost->setProgress(10);
 		}, Qt::BlockingQueuedConnection);
 
 		result.document = Mvf::fromJsonBytes(jsonPayload);
@@ -9126,8 +9126,8 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 				if ((i + 1) % 20 == 0 || (i + 1) == totalMeshes)
 				{
 					const int pct = 15 + (i + 1) * 75 / totalMeshes;
-					MainWindow::setProgressValue(pct);
-					MainWindow::showStatusMessage(
+					_documentHost->setProgress(pct);
+					_documentHost->showMessage(
 						tr("Loading mesh %1 / %2").arg(i + 1).arg(totalMeshes));
 				}
 
@@ -9209,7 +9209,7 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 			setDocumentModified(false);
 
 			_viewportWidget->setUpdatesEnabled(true);
-			MainWindow::setProgressValue(100);
+			_documentHost->setProgress(100);
 		}, Qt::BlockingQueuedConnection);
 		mvfProfile.mark(QStringLiteral("phase 3.5: finalize (display list, visibility, selection)"));
 
@@ -9226,14 +9226,14 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 
 	if (result.badMagic)
 	{
-		MainWindow::hideProgressBar();
+		_documentHost->endProgress();
 		QMessageBox::critical(this, tr("Error"),
 			tr("Unrecognized file format: %1").arg(fileName));
 		return false;
 	}
 	if (!result.ok)
 	{
-		MainWindow::hideProgressBar();
+		_documentHost->endProgress();
 		return false;
 	}
 
@@ -9759,7 +9759,7 @@ bool ModelViewer::loadFromFile(const QString& fileName)
 		viewport->fitAllImmediate();
 	});
 
-	MainWindow::hideProgressBar();
+	_documentHost->endProgress();
 	mvfProfile.mark(QStringLiteral("phase 4: scene graph, session restore and UI state"));
 	return true;
 }
@@ -10468,8 +10468,8 @@ void ModelViewer::requestRenderingMode(const QString& mode)
 	if (realistic && hasAnalysisData && changing)
 	{
 		// The status bar holds one clipped line, so it gets the short version and a balloon above it the explanation.
-		MainWindow::showStatusMessage(tr("This rendering mode adds little for Simulation results and 3D plots."), 15000);
-		MainWindow::showStatusBalloon(mode == QLatin1String("RayTraced")
+		_documentHost->showMessage(tr("This rendering mode adds little for Simulation results and 3D plots."), 15000);
+		_documentHost->showBalloon(mode == QLatin1String("RayTraced")
 			? tr("Path tracing is meant for realistic images of models: reflections, shadows and glass. The colours of a Simulation result or a 3D plot "
 			     "are drawn flat in every mode, so it does not change how they read - it only takes longer, and the image has to converge before it "
 			     "is clean.\n\nStandard shading suits results and plots better.")
@@ -10994,11 +10994,11 @@ void ModelViewer::editMeshMaterial()
 
 	// Status feedback
 	if (selectedIds.size() > 1) {
-		MainWindow::showStatusMessage(
+		_documentHost->showMessage(
 			QString(tr("Editing material of %1 (Apply will affect all %2 selected meshes)"))
 			.arg(meshName).arg(selectedIds.size()));
 	} else {
-		MainWindow::showStatusMessage(tr("Editing material of %1").arg(meshName));
+		_documentHost->showMessage(tr("Editing material of %1").arg(meshName));
 	}
 }
 

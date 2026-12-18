@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 
+#include "IDocumentHost.h"
 #include "Workbench/InspectorGroupAccordion.h"
 #include "Workbench/WorkbenchDensity.h"
 #include "Workbench/WorkbenchDocumentTabs.h"
@@ -58,7 +59,7 @@ class SceneStatesPanel;
 class SimulationPanel;
 class Plot3DControlsPanel;
 
-class MainWindow : public QMainWindow
+class MainWindow : public QMainWindow, public IDocumentHost
 {
 	Q_OBJECT
 
@@ -123,6 +124,17 @@ public:
 	}
 
 	bool openFile(const QString& fileName);
+
+	// IDocumentHost: what the open documents ask of the shell
+	SharedPanels sharedPanels() const override;
+	void showInspectorPage(InspectorPage page) override;
+	bool openDocument(const QString& fileName) override { return openFile(fileName); }
+	void requestAttention() override;
+	void showMessage(const QString& message, int timeoutMs = 0) override { showStatusMessage(message, timeoutMs); }
+	void showBalloon(const QString& message, int timeoutMs = 12000) override { showStatusBalloon(message, timeoutMs); }
+	void beginProgress(bool cancellable = true) override { showProgressBar(cancellable); }
+	void setProgress(int percent) override { setProgressValue(percent); }
+	void endProgress() override { hideProgressBar(); }
 
 	static void showStatusMessage(const QString& message, int timeout = 0);
 	// Remembers the warnings an importer reported for `fileName`, tells the user in the status bar and enables

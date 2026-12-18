@@ -2420,7 +2420,7 @@ ModelViewer* MainWindow::createMdiChild()
 	// this causes if that sequence doesn't complete under XWayland. Matches
 	// on_actionNew_triggered()'s identical construction for every
 	// subsequently created document, which already uses nullptr here.
-	ModelViewer* viewer = new ModelViewer(nullptr);
+	ModelViewer* viewer = new ModelViewer(this, nullptr);
 	QString lastOpenedDir = PathUtils::getDataDirectory() + QString("/sample-models");
 	viewer->setLastOpenedDir(lastOpenedDir);
 	viewer->setAttribute(Qt::WA_DeleteOnClose);
@@ -3196,6 +3196,32 @@ void MainWindow::showEnvironmentDockPage()
 	_environmentDock->raise();
 }
 
+
+IDocumentHost::SharedPanels MainWindow::sharedPanels() const
+{
+	SharedPanels panels;
+	panels.materials = _materialPropertiesPanel;
+	panels.transform = _objectTransformPanel;
+	panels.properties = _propertiesTabWidget;
+	panels.environment = _visualizationEnvironmentPanel;
+	return panels;
+}
+
+void MainWindow::showInspectorPage(InspectorPage page)
+{
+	switch (page)
+	{
+	case InspectorPage::Materials: showMaterialsPropertiesPage(); break;
+	case InspectorPage::Transform: showTransformationsPropertiesPage(); break;
+	case InspectorPage::Environment: showEnvironmentDockPage(); break;
+	}
+}
+
+void MainWindow::requestAttention()
+{
+	activateWindow();
+	QApplication::alert(this);
+}
 
 MainWindow::~MainWindow()
 {
@@ -4092,7 +4118,7 @@ void MainWindow::dropEvent(QDropEvent* event)
 
 void MainWindow::on_actionNew_triggered()
 {
-	ModelViewer* viewer = new ModelViewer(nullptr);
+	ModelViewer* viewer = new ModelViewer(this, nullptr);
 	viewer->setAttribute(Qt::WA_DeleteOnClose);
 	viewer->setSessionNumber(++_viewerCount);
 	QMdiSubWindow* subWindow = createDocumentSubWindow(viewer);
