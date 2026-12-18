@@ -1,11 +1,11 @@
 ﻿#pragma once
+#include <QElapsedTimer>
 #include <QWidget>
 class ViewToolbar;
 class ToolsToolbar;
 class FileToolbar;
 class QTabBar;
 class QStackedWidget;
-class QPropertyAnimation;
 class QTimer;
 class QToolButton;
 class QAction;
@@ -20,7 +20,6 @@ public:
     ToolsToolbar* toolsToolbar() const { return _tools; }
     void reposition();
     void refreshVisualizationButtons();
-    void trackPointer(const QPoint& viewportPosition);
     static void setPinnedPreference(bool pinned);
 signals:
     void pinnedChanged(bool pinned);
@@ -30,9 +29,6 @@ protected:
 private:
     void populateVisualization();
     ModelViewer* visualizationDocument() const;
-    void reveal();
-    void tryHide();
-    bool isInteracting() const;
     void applyPinned(bool pinned);
     void updatePinButton();
     // The tabs in order: File, Standard, Tools, Visualization.
@@ -49,9 +45,7 @@ private:
     QAction* _plotAction = nullptr;
     QTabBar* _tabs;
     QStackedWidget* _pages;
-    QPropertyAnimation* _animation;
-    QTimer* _hideTimer;
+    QElapsedTimer _expandedAt;
     QToolButton* _pinButton;
     bool _pinned = false;
-    bool _revealed = true;
 };

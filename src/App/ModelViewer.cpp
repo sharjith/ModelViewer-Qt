@@ -347,6 +347,10 @@ ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent)
 	// Put the GL widget inside the frame
 	QVBoxLayout* flayout = new QVBoxLayout(glFrame);
 	flayout->setContentsMargins(0, 0, 0, 0);
+	flayout->setSpacing(0);
+	// The toolbar is a ribbon docked above the viewport (Classic layout; Workbench hides it).
+	if (auto* ribbon = _viewportWidget->tabbedToolbar())
+		flayout->addWidget(ribbon);
 	flayout->addWidget(_viewportWidget, 1);
 
 	connect(_viewportWidget, &ViewportWidget::singleSelectionDone, this, &ModelViewer::setListRow);

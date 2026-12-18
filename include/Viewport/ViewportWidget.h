@@ -1215,6 +1215,8 @@ public:
 
     ToolsToolbar* getToolsToolbar() const;
 	ViewToolbar* getViewToolbar() const { return _viewToolbar; }
+	// The ribbon is docked above the viewport by the document (it is a child of the document's frame, not of this widget).
+	TabbedViewportToolbar* tabbedToolbar() const { return _tabbedToolbar; }
     void raiseViewportToolbar();
 
 	// Releases every GPU-context-bound resource's GL handles (via

@@ -1,7 +1,8 @@
-
+﻿
 #include "ViewToolbar.h"
 #include "IsoCornerIcons.h"
 #include "FlyOutViewButton.h"
+#include "RibbonGroups.h"
 #include "LanguageManager.h"
 #include <QHBoxLayout>
 #include <QFrame>
@@ -182,7 +183,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     setObjectName(QStringLiteral("standardViewportToolbar"));
     // Scope transparency to the toolbar, so it cannot override tooltip styling.
     setStyleSheet("QWidget#standardViewportToolbar { background: transparent; border: none; }");
-    setFixedHeight(64);
+    setFixedHeight(RibbonGroups::kPageHeight);
 
     QString buttonStyleSheet(
         "QToolButton {"
@@ -261,7 +262,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _scrollLeftBtn = new QToolButton(this);
     _scrollLeftBtn->setStyleSheet(scrollButtonStyleSheet);
     _scrollLeftBtn->setText("<");
-    _scrollLeftBtn->setFixedSize(20, 56);
+    _scrollLeftBtn->setFixedSize(20, RibbonGroups::kPageHeight - 8);
     _scrollLeftBtn->setVisible(false);
     _scrollLeftBtn->installEventFilter(this);
     outerLayout->addWidget(_scrollLeftBtn);
@@ -273,7 +274,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     _scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     _scrollArea->setWidgetResizable(false);
-    _scrollArea->setFixedHeight(60);
+    _scrollArea->setFixedHeight(RibbonGroups::kPageHeight - 4);
     _scrollArea->setStyleSheet("QScrollArea { background: transparent; border: none; }");
     outerLayout->addWidget(_scrollArea, 1);
 
@@ -281,7 +282,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _buttonContainer = new QWidget();
     _buttonContainer->setObjectName(QStringLiteral("viewToolbarButtons"));
     _buttonContainer->setStyleSheet("QWidget#viewToolbarButtons { background: transparent; }");
-    _buttonContainer->setFixedHeight(60);
+    _buttonContainer->setFixedHeight(RibbonGroups::kPageHeight - 4);
     _mainLayout = new QHBoxLayout(_buttonContainer);
     _mainLayout->setContentsMargins(4, 4, 4, 4);
     _mainLayout->setSpacing(6);
@@ -294,7 +295,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _scrollRightBtn = new QToolButton(this);
     _scrollRightBtn->setStyleSheet(scrollButtonStyleSheet);
     _scrollRightBtn->setText(">");
-    _scrollRightBtn->setFixedSize(20, 56);
+    _scrollRightBtn->setFixedSize(20, RibbonGroups::kPageHeight - 8);
     _scrollRightBtn->setVisible(false);
     _scrollRightBtn->installEventFilter(this);
     outerLayout->addWidget(_scrollRightBtn);
@@ -1118,6 +1119,9 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
 
     retranslateUI();
 
+    // The buttons between two dividers become one group with its caption.
+    RibbonGroups::apply(_mainLayout, { tr("Navigate"), tr("Camera"), tr("Views"), tr("Display"), tr("Section"), tr("Scene") });
+
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this]() {
         retranslateUI();
         });
@@ -1126,7 +1130,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
 QSize ViewToolbar::sizeHint() const
 {
     ensurePolished();
-    return QSize(_mainLayout->sizeHint().width() + 8, 64);
+    return QSize(_mainLayout->sizeHint().width() + 8, RibbonGroups::kPageHeight);
 }
 
 void ViewToolbar::stopScrolling()

@@ -1,5 +1,6 @@
-#include "ToolsToolbar.h"
+﻿#include "ToolsToolbar.h"
 #include "FlyOutViewButton.h"
+#include "RibbonGroups.h"
 #include "LanguageManager.h"
 #include <QAction>
 #include <QApplication>
@@ -15,7 +16,7 @@
 
 ToolsToolbar::ToolsToolbar(QWidget* parent) : QWidget(parent)
 {
-    setFixedHeight(64);
+    setFixedHeight(RibbonGroups::kPageHeight);
     setAutoFillBackground(false);
     setStyleSheet(QStringLiteral("QToolButton { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 5px; }"
         "QToolButton:hover { background: rgba(0, 120, 215, 50); border-color: #0078D7; }"
@@ -26,10 +27,10 @@ ToolsToolbar::ToolsToolbar(QWidget* parent) : QWidget(parent)
     row->setSpacing(2);
     _left = new QToolButton(this);
     _left->setArrowType(Qt::LeftArrow);
-    _left->setFixedSize(20, 56);
+    _left->setFixedSize(20, RibbonGroups::kPageHeight - 8);
     _right = new QToolButton(this);
     _right->setArrowType(Qt::RightArrow);
-    _right->setFixedSize(20, 56);
+    _right->setFixedSize(20, RibbonGroups::kPageHeight - 8);
     _scroll = new QScrollArea(this);
     _scroll->setStyleSheet(QStringLiteral("QScrollArea { background: transparent; border: none; }"));
     _scroll->viewport()->setAutoFillBackground(false);
@@ -136,6 +137,8 @@ ToolsToolbar::ToolsToolbar(QWidget* parent) : QWidget(parent)
         _debugSeparator->setVisible(showDebug);
         _debugButton->setVisible(showDebug);
     }
+    // Group the buttons under captions (the Texture Debugger section after the last divider stays as it is).
+    RibbonGroups::apply(commands, { tr("Analyse"), tr("Split and merge"), tr("Organise"), tr("Mesh editing"), tr("Reports") });
     // Resolve style-dependent button metrics before freezing content width.
     _content->ensurePolished();
     _content->setFixedWidth(commands->sizeHint().width());
@@ -150,7 +153,7 @@ ToolsToolbar::ToolsToolbar(QWidget* parent) : QWidget(parent)
     updateScrollButtons();
     setMeshToolAvailability({});
 }
-QSize ToolsToolbar::sizeHint() const { return QSize(_content->width() + 8, 64); }
+QSize ToolsToolbar::sizeHint() const { return QSize(_content->width() + 8, RibbonGroups::kPageHeight); }
 void ToolsToolbar::setTextureDebuggerVisible(bool visible)
 {
     if (!_debugButton || _debugButton->isHidden() == !visible) return;

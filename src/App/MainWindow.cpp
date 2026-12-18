@@ -1388,7 +1388,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget()) {
 			auto* viewport = viewer->getViewportWidget();
-			if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->setVisible(!enabled);
+			if (auto* toolbar = viewport->tabbedToolbar()) toolbar->setVisible(!enabled);
 			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
 				controls->setVisible(enabled);
 				if (enabled) controls->raise();
@@ -2136,7 +2136,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	if (!viewer || !viewer->getViewportWidget()) return;
 	auto* viewport = viewer->getViewportWidget();
 	if (_workbenchEnabled)
-		if (auto* toolbar = viewport->findChild<TabbedViewportToolbar*>()) toolbar->hide();
+		if (auto* toolbar = viewport->tabbedToolbar()) toolbar->hide();
 	auto* controls = new QWidget(viewport);
 	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
 	controls->setAttribute(Qt::WA_StyledBackground);
@@ -3031,7 +3031,7 @@ void MainWindow::activateDocument(ModelViewer* child)
 	updateMenus();
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget())
-			if (auto* toolbar = viewer->getViewportWidget()->findChild<TabbedViewportToolbar*>())
+			if (auto* toolbar = viewer->getViewportWidget()->tabbedToolbar())
 				toolbar->refreshVisualizationButtons();
 
 	// Disconnect from the PREVIOUS child's undo stack before connecting to

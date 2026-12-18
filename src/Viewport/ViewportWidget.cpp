@@ -849,8 +849,8 @@ _floorPlane(nullptr),
 	// adds on top, so the Clipping Planes/Exploded View panels (anchored to
 	// this margin) sat low enough to crowd the now-taller tabbed toolbar.
 	// _tabbedToolbar->height() is the full combined height.
-	int toolbarHeight = _tabbedToolbar->height();
-	_lowerLayout->setContentsMargins(0, 0, 0, toolbarHeight);
+	// The ribbon is docked above the viewport, so it no longer covers the bottom of it.
+	_lowerLayout->setContentsMargins(0, 0, 0, 0);
 
 	_clippingPlanesEditor = new ClippingPlanesEditor(this);
 	_lowerLayout->addWidget(_clippingPlanesEditor);
@@ -19181,10 +19181,6 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 
 	updateViewCubeHover(e->pos(), e->buttons());
 
-
-    // The container owns one hide timer for both pages and their flyouts.
-    if (_tabbedToolbar && e->buttons() == Qt::NoButton)
-        _tabbedToolbar->trackPointer(e->pos());
 
     // Same hover-reveal proximity tracking as the toolbar above, for the
     // nav panel's own pin/auto-hide (ModelViewer::attachNavigationOverlay()).

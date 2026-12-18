@@ -1,7 +1,8 @@
-#include "FileToolbar.h"
+﻿#include "FileToolbar.h"
 #include "MainWindow.h"
 #include "LanguageManager.h"
 #include "FlyOutViewButton.h"
+#include "RibbonGroups.h"
 #include <QAction>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -11,7 +12,7 @@
 
 FileToolbar::FileToolbar(QWidget* parent) : QWidget(parent)
 {
-    setFixedHeight(64);
+    setFixedHeight(RibbonGroups::kPageHeight);
     setAutoFillBackground(false);
     setStyleSheet(QStringLiteral("QToolButton { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 5px; }"
         "QToolButton:hover { background: rgba(0, 120, 215, 50); border-color: #0078D7; }"
@@ -94,6 +95,7 @@ void FileToolbar::populate()
     addActionButton(QStringLiteral("actionUndo"));
     addActionButton(QStringLiteral("actionRedo"));
     row->addStretch();
+    RibbonGroups::apply(row, { tr("File"), tr("Save"), tr("Import and export"), tr("History") });
     emit contentSizeChanged();
 }
 
