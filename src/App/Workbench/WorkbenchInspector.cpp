@@ -182,7 +182,10 @@ void WorkbenchInspector::setWorkbenchEnabled(bool enabled)
 	// Classic has no Inspector button: a panel closed in the Workbench would stay closed with no way back, so it is reopened.
 	if (!enabled) {
 		const QList<int> sizes = _hosts.splitter->sizes();
-		if (_hosts.splitter->width() > 0 && sizes.size() > 1 && sizes[1] == 0) showDocked(_width); // not before the first layout
+		if (_hosts.splitter->width() > 0 && sizes.size() > 1 && sizes[1] == 0) { // not before the first layout
+			if (_documentPresent) showDocked(_width);
+			else _reopenWithDocument = true; // the Start Page has nothing to inspect: open it with the next document instead
+		}
 	}
 	applyDockChrome(enabled);
 	_header->setVisible(enabled);
