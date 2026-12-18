@@ -1,10 +1,12 @@
-﻿#include "MaterialPreviewWidget.h"
+#include "MaterialPreviewWidget.h"
 #include "ViewportWidget.h"
 #include <cmath>
 #include "PathUtils.h"
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QPainter>
+#include <QOpenGLContext>
+#include <QVector4D>
 #include <QFileInfo>
 #include <QDebug>
 #include "Utils.h"
@@ -285,6 +287,48 @@ MaterialPreviewWidget::MaterialPreviewWidget(QWidget* parent)
 
 }
 
+void MaterialPreviewWidget::setViewportWidget(ViewportWidget* viewportWidget)
+{
+	if (_viewportWidget == viewportWidget) return;
+	if (_viewportWidget) disconnect(_viewportWidget, &ViewportWidget::backgroundColorChanged, this, nullptr);
+	_viewportWidget = viewportWidget;
+	// A background change in the main viewer shows here at once.
+	if (_viewportWidget)
+		connect(_viewportWidget, &ViewportWidget::backgroundColorChanged, this, [this]() { update(); });
+	update();
+}
+
+// Same background as the main viewer (top and bottom colour, gradient style), as the Web preview has.
+void MaterialPreviewWidget::drawViewerBackground()
+{
+	if (!_viewportWidget) return;
+	QOpenGLContext* context = QOpenGLContext::currentContext();
+	if (context != _bgContext) { // first use, or the preview moved to another context: the old objects are gone with it
+		_bgShader.reset();
+		_bgVAO = 0;
+		_bgContext = context;
+	}
+	if (!_bgShader) {
+		const QString path = PathUtils::getDataDirectory() + "/";
+		_bgShader = std::make_unique<ShaderProgram>();
+		_bgShader->setObjectName("_bgShader");
+		_bgShader->loadCompileAndLinkShaderFromFile(path + "shaders/background.vert", path + "shaders/background.frag");
+	}
+	if (!_bgVAO) glGenVertexArrays(1, &_bgVAO);
+	const QColor top = _viewportWidget->getBgTopColor();
+	const QColor bottom = _viewportWidget->getBgBotColor();
+	glDisable(GL_DEPTH_TEST);
+	_bgShader->bind();
+	_bgShader->setUniformValue("top_color", QVector4D(top.redF(), top.greenF(), top.blueF(), 1.0f));
+	_bgShader->setUniformValue("bot_color", QVector4D(bottom.redF(), bottom.greenF(), bottom.blueF(), 1.0f));
+	_bgShader->setUniformValue("gradient_style", _viewportWidget->getBgGradientStyle());
+	glBindVertexArray(_bgVAO);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
+	glBindVertexArray(0);
+	_bgShader->release();
+	glEnable(GL_DEPTH_TEST);
+}
+
 MaterialPreviewWidget::~MaterialPreviewWidget()
 {
 	makeCurrent();
@@ -293,6 +337,7 @@ MaterialPreviewWidget::~MaterialPreviewWidget()
 	cleanupEnvironmentMaps();
 
 	// Clean up overlay resources
+	if (_bgVAO && QOpenGLContext::currentContext() == _bgContext) glDeleteVertexArrays(1, &_bgVAO);
 	if (_overlayVAO) glDeleteVertexArrays(1, &_overlayVAO);
 	if (_overlayVBO) glDeleteBuffers(1, &_overlayVBO);
 	if (_textOverlayTexture) glDeleteTextures(1, &_textOverlayTexture);
@@ -444,6 +489,7 @@ void MaterialPreviewWidget::paintGL()
 	}
 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	drawViewerBackground(); // the main viewer's colours replace the fixed grey when there is a viewer
 
 	glEnable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LEQUAL);

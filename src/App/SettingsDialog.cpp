@@ -1,4 +1,5 @@
 #include "LanguageManager.h"
+#include "BackgroundSettings.h"
 #include "Logger.h"
 #include "PathUtils.h"
 #include "SettingsDialog.h"
@@ -400,10 +401,7 @@ void SettingsDialog::applySettings()
     settings.setValue("checkInvertZoom", camera_invertZoom);
 
     // Background tab
-    settings.setValue("Background/StyleIndex", background_styleIndex);
-    settings.setValue("Background/GradientStyle", background_gradientStyleIndex);
-    settings.setValue("Background/TopColor", background_topColor);
-    settings.setValue("Background/BottomColor", background_bottomColor);
+    BackgroundSettings::save(settings, background_styleIndex, background_gradientStyleIndex, background_topColor, background_bottomColor);
 
     // Display tab
     settings.setValue("showBoundingBoxCheckBox", display_showBoundingBox);
@@ -942,18 +940,18 @@ void SettingsDialog::loadSettings()
     ui->comboCameraUpAxis->setCurrentIndex(iVal);
     bVal = settings.value("checkInvertZoom", ui->checkInvertZoom->isChecked()).toBool();
     ui->checkInvertZoom->setChecked(bVal);
-    iVal = settings.value("Background/StyleIndex", ui->comboBoxBackgroundStyle->currentIndex()).toInt();
+    iVal = BackgroundSettings::styleIndex(settings, ui->comboBoxBackgroundStyle->currentIndex()).toInt();
     ui->comboBoxBackgroundStyle->setCurrentIndex(iVal);
-    iVal = settings.value("Background/GradientStyle", ui->comboBoxGradientStyle->currentIndex()).toInt();
+    iVal = BackgroundSettings::gradientStyle(settings, ui->comboBoxGradientStyle->currentIndex()).toInt();
     ui->comboBoxGradientStyle->setCurrentIndex(iVal);
     {
         // Same fallback as setDefaultValues() / ViewportWidget::loadBgColorSettings() - see
         // that comment for why these three must stay in lockstep.
-        QColor topColor = settings.value("Background/TopColor",
+        QColor topColor = BackgroundSettings::topColor(settings,
             QColor::fromRgbF(0.45f, 0.45f, 0.45f, 1.0f)).value<QColor>();
         ui->pushButtonTopColor->setProperty("color", topColor);
         ui->pushButtonTopColor->setStyleSheet(QString("background-color: %1").arg(topColor.name()));
-        QColor bottomColor = settings.value("Background/BottomColor",
+        QColor bottomColor = BackgroundSettings::bottomColor(settings,
             QColor::fromRgbF(0.9f, 0.9f, 0.9f, 1.0f)).value<QColor>();
         ui->pushButtonBottomColor->setProperty("color", bottomColor);
         ui->pushButtonBottomColor->setStyleSheet(QString("background-color: %1").arg(bottomColor.name()));

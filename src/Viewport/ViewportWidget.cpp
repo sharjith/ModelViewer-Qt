@@ -1,4 +1,5 @@
-﻿#include "TextureMipChain.h"
+#include "BackgroundSettings.h"
+#include "TextureMipChain.h"
 
 #include "AssImpMeshBuilder.h"
 #include "ImportDiagnostics.h"
@@ -15303,21 +15304,21 @@ void ViewportWidget::loadBgColorSettings()
 	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 
 	// Retrieve and validate top color
-	QVariant topColorValue = settings.value("Background/TopColor");
+	QVariant topColorValue = BackgroundSettings::topColor(settings);
 	if (topColorValue.isValid() && topColorValue.canConvert<QColor>())
 		_renderCtrl.setBgTopColor(topColorValue.value<QColor>());
 	else
 		_renderCtrl.setBgTopColor(QColor::fromRgbF(0.45f, 0.45f, 0.45f, 1.0f));
 
 	// Retrieve and validate bottom color
-	QVariant bottomColorValue = settings.value("Background/BottomColor");
+	QVariant bottomColorValue = BackgroundSettings::bottomColor(settings);
 	if (bottomColorValue.isValid() && bottomColorValue.canConvert<QColor>())
 		_renderCtrl.setBgBotColor(bottomColorValue.value<QColor>());
 	else
 		_renderCtrl.setBgBotColor(QColor::fromRgbF(0.9f, 0.9f, 0.9f, 1.0f));
 
 	// Retrieve and validate gradient style
-	QVariant gradientStyleValue = settings.value("Background/GradientStyle");
+	QVariant gradientStyleValue = BackgroundSettings::gradientStyle(settings);
 	if (gradientStyleValue.isValid() && gradientStyleValue.canConvert<int>())
 	{
 		int style = gradientStyleValue.toInt();
@@ -15336,7 +15337,7 @@ void ViewportWidget::loadBgColorSettings()
 	}
 
 	// Background style mode: 0=Gradient, 1=Solid
-	QVariant bgStyleValue = settings.value("Background/StyleIndex");
+	QVariant bgStyleValue = BackgroundSettings::styleIndex(settings);
 	_renderCtrl.setBgStyleIndex(
 		bgStyleValue.isValid() && bgStyleValue.canConvert<int>() ? bgStyleValue.toInt() : 0);
 }

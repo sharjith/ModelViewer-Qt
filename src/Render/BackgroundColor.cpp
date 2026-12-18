@@ -1,6 +1,7 @@
 #include "BackgroundColor.h"
 
 #include "BackgroundPreview.h"
+#include "BackgroundSettings.h"
 #include "ui_BackgroundColor.h"
 #include "LanguageManager.h"
 #include "ScreenColorPicker.h"
@@ -39,9 +40,6 @@
 namespace
 {
 constexpr int kRecentMax = 8;
-const char* const kRecentKey = "Background/RecentColors";
-const char* const kUserPresetsKey = "Background/UserPresets";
-const char* const kLivePreviewKey = "Background/LivePreview";
 const char* const kGeometryKey = "BackgroundColor/geometry";
 
 struct BuiltInPreset
@@ -125,7 +123,7 @@ BackgroundColor::~BackgroundColor() = default;
 void BackgroundColor::loadState()
 {
 	QSettings settings = appSettings();
-	_gradient = settings.value("Background/StyleIndex", 0).toInt() != 1; // 0 = Gradient, 1 = Solid
+	_gradient = BackgroundSettings::styleIndex(settings, 0).toInt() != 1; // 0 = Gradient, 1 = Solid
 
 	if (_viewport)
 	{
@@ -146,7 +144,7 @@ void BackgroundColor::loadState()
 	// A solid background hands the viewport the top colour for both ends; the second colour the user chose is kept in the settings.
 	if (!_gradient)
 	{
-		const QVariant stored = settings.value("Background/BottomColor");
+		const QVariant stored = BackgroundSettings::bottomColor(settings);
 		if (stored.isValid() && stored.canConvert<QColor>())
 			_bottomColor = stored.value<QColor>();
 	}
@@ -155,11 +153,8 @@ void BackgroundColor::loadState()
 void BackgroundColor::saveSettings()
 {
 	QSettings settings = appSettings();
-	settings.setValue("Background/TopColor", _topColor);
-	settings.setValue("Background/BottomColor", _bottomColor);
-	settings.setValue("Background/GradientStyle", _gradientStyle);
 	// Style mode (0 = Gradient, 1 = Solid) stays in step with the Settings dialog.
-	settings.setValue("Background/StyleIndex", _gradient ? 0 : 1);
+	BackgroundSettings::save(settings, _gradient ? 0 : 1, _gradientStyle, _topColor, _bottomColor);
 }
 
 void BackgroundColor::applyBgColors()
@@ -316,13 +311,9 @@ void BackgroundColor::buildUi()
 		});
 	connect(_presetList, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) { presetContextMenu(pos); });
 
-	{
-		QSettings settings = appSettings();
-		_livePreviewCheck->setChecked(settings.value(kLivePreviewKey, true).toBool());
-	}
+	_livePreviewCheck->setChecked(BackgroundSettings::livePreview());
 	connect(_livePreviewCheck, &QCheckBox::toggled, this, [this](bool on) {
-		QSettings settings = appSettings();
-		settings.setValue(kLivePreviewKey, on);
+		BackgroundSettings::setLivePreview(on);
 		if (on)
 			liveApply();
 		else
@@ -482,8 +473,7 @@ void BackgroundColor::pickFromScreen(int which)
 
 QStringList BackgroundColor::recentColors() const
 {
-	QSettings settings = appSettings();
-	QStringList list = settings.value(kRecentKey).toStringList();
+	QStringList list = BackgroundSettings::recentColors();
 	list.erase(std::remove_if(list.begin(), list.end(), [](const QString& s) { return !QColor(s).isValid(); }), list.end());
 	while (list.size() > kRecentMax)
 		list.removeLast();
@@ -500,8 +490,7 @@ void BackgroundColor::addRecent(const QColor& color)
 	list.prepend(name);
 	while (list.size() > kRecentMax)
 		list.removeLast();
-	QSettings settings = appSettings();
-	settings.setValue(kRecentKey, list);
+	BackgroundSettings::setRecentColors(list);
 	rebuildRecent();
 }
 
@@ -544,8 +533,7 @@ void BackgroundColor::loadPresets()
 		_presets.push_back(p);
 	}
 	// User presets: "name|RRGGBB|RRGGBB|style|gradient".
-	QSettings settings = appSettings();
-	const QStringList stored = settings.value(kUserPresetsKey).toStringList();
+	const QStringList stored = BackgroundSettings::userPresets();
 	for (const QString& entry : stored)
 	{
 		const QStringList parts = entry.split(QLatin1Char('|'));
@@ -588,12 +576,11 @@ void BackgroundColor::saveCurrentAsPreset()
 	if (!ok || name.isEmpty())
 		return;
 
-	QSettings settings = appSettings();
-	QStringList stored = settings.value(kUserPresetsKey).toStringList();
+	QStringList stored = BackgroundSettings::userPresets();
 	stored.erase(std::remove_if(stored.begin(), stored.end(),
 		[&name](const QString& s) { return s.section(QLatin1Char('|'), 0, 0) == name; }), stored.end());
 	stored.push_back(QStringLiteral("%1|%2|%3|%4|%5").arg(name, hexOf(_topColor), hexOf(_bottomColor)).arg(_gradientStyle).arg(_gradient ? 1 : 0));
-	settings.setValue(kUserPresetsKey, stored);
+	BackgroundSettings::setUserPresets(stored);
 
 	rebuildPresetList();
 	refreshUi();
@@ -613,11 +600,10 @@ void BackgroundColor::presetContextMenu(const QPoint& pos)
 		return;
 
 	const QString name = _presets[row].name;
-	QSettings settings = appSettings();
-	QStringList stored = settings.value(kUserPresetsKey).toStringList();
+	QStringList stored = BackgroundSettings::userPresets();
 	stored.erase(std::remove_if(stored.begin(), stored.end(),
 		[&name](const QString& s) { return s.section(QLatin1Char('|'), 0, 0) == name; }), stored.end());
-	settings.setValue(kUserPresetsKey, stored);
+	BackgroundSettings::setUserPresets(stored);
 	rebuildPresetList();
 	refreshUi();
 }

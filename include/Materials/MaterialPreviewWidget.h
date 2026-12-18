@@ -61,7 +61,7 @@ public:
 	void setEnvironment(EnvMode env) { _currentEnv = env; update(); }
     void setExposureEV(float ev);
 	void setTextureViewMode(TexViewMode mode) { _texViewMode = mode; update(); }
-	void setViewportWidget(ViewportWidget* viewportWidget) { _viewportWidget = viewportWidget; }
+	void setViewportWidget(ViewportWidget* viewportWidget);
     void setPreviewProfile(PreviewProfile profile) { _profile = profile; update(); }
 
 	PreviewShape currentShape() const { return _currentShape; }
@@ -124,6 +124,12 @@ private:
 private:
     class ViewportWidget* _viewportWidget = nullptr;  // For accessing environment settings
     std::unique_ptr<ShaderProgram> _shader;
+
+	// The main viewer's background (colours and gradient style) behind the model, drawn with the viewer's own shader.
+	void drawViewerBackground();
+	std::unique_ptr<ShaderProgram> _bgShader;
+	GLuint _bgVAO = 0;                       // attribute-less full-screen triangle
+	class QOpenGLContext* _bgContext = nullptr;  // the context the two above belong to (a detached preview gets a new one)
     GLuint vao = 0;
     GLuint vbo = 0;
     GLuint ebo = 0;
