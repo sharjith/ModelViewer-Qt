@@ -64,7 +64,7 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     // Paint the translucent backing once, at the shared container level.
     setAutoFillBackground(false);
     setStyleSheet(QStringLiteral(
-        "QToolTip { color: #ffffff; background-color: #0f766e; border: 1px solid white; }"
+        "QToolTip { color: #ffffff; background-color: #2a82da; border: 1px solid white; }"
         "QWidget#tabbedViewportToolbar { background: rgba(255, 255, 255, 100); border: 1px solid rgba(100, 100, 100, 160); border-radius: 5px; }"
         "QStackedWidget#toolbarPages { background: transparent; border: none; }"
         // The groups are one segmented control: a single soft track, the chosen segment raised in it.
@@ -72,17 +72,17 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
         "QTabBar#toolbarTabs { background: transparent; }"
         "QTabBar#toolbarTabs::tab { color: #334155; background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 3px 16px; margin: 0; font-size: 12px; font-weight: 500; }"
         "QTabBar#toolbarTabs::tab:hover { background: rgba(255, 255, 255, 130); }"
-        "QTabBar#toolbarTabs::tab:selected { color: #0f766e; background: #ffffff; border-color: rgba(15, 118, 110, 120); }"
+        "QTabBar#toolbarTabs::tab:selected { color: #2a82da; background: #ffffff; border-color: rgba(42, 130, 218, 120); }"
         "QToolButton#toolbarPin { background: transparent; border: 1px solid transparent; border-radius: 4px; }"
-        "QToolButton#toolbarPin:hover { background: rgba(15, 118, 110, 50); }"
-        "QToolButton#toolbarPin:checked { background: rgba(15, 118, 110, 70); border-color: rgba(15, 118, 110, 150); }"));    auto* layout = new QVBoxLayout(this);
+        "QToolButton#toolbarPin:hover { background: rgba(42, 130, 218, 50); }"
+        "QToolButton#toolbarPin:checked { background: rgba(42, 130, 218, 70); border-color: rgba(42, 130, 218, 150); }"));    auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(3, 2, 3, 2);
     layout->setSpacing(0);
     auto* tabsRow = new QHBoxLayout;
     _tabs = new QTabBar(this);
     _tabs->setObjectName(QStringLiteral("toolbarTabs"));
     _tabs->setAutoFillBackground(false);
-    _tabs->setExpanding(false);
+    _tabs->setExpanding(true);
     _tabs->setDrawBase(false);
     // Named by what the person is doing, not by menu: Project (new, open, save, export, print), View (cameras, display, selection),
     // Model (analyse and edit meshes), Visualize (ray tracing, simulation, plots). The positions are unchanged, so the stored tab still fits.
@@ -98,15 +98,13 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     _pinButton->setFixedSize(26, 26);
     // Balance the pin's width so the tabs remain centred in the toolbar.
     tabsRow->addSpacing(26);
-    tabsRow->addStretch();
     auto* segment = new QFrame(this);
     segment->setObjectName(QStringLiteral("toolbarSegment"));
     auto* segmentLayout = new QHBoxLayout(segment);
     segmentLayout->setContentsMargins(2, 2, 2, 2);
     segmentLayout->setSpacing(0);
     segmentLayout->addWidget(_tabs);
-    tabsRow->addWidget(segment);
-    tabsRow->addStretch();
+    tabsRow->addWidget(segment, 1); // the segmented bar spans the whole toolbar width
     tabsRow->addWidget(_pinButton);
     layout->addLayout(tabsRow);
     _pages = new QStackedWidget(this);

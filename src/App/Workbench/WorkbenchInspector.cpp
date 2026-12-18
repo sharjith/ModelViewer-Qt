@@ -262,7 +262,15 @@ void WorkbenchInspector::setDocumentPresent(bool present)
 {
 	_documentPresent = present;
 	_toggle->setEnabled(present);
-	if (present) return;
+	if (present) {
+		// Switching from the Start Page back to a document: bring the Inspector back if it was open before. Classic has no
+		// Inspector button, so without this it would stay lost.
+		if (_reopenWithDocument && _hosts.splitter->sizes().value(1) == 0) showDocked(_width);
+		_reopenWithDocument = false;
+		return;
+	}
+	const QList<int> before = _hosts.splitter->sizes();
+	_reopenWithDocument = _floating || (before.size() > 1 && before[1] > 0);
 	if (_floating) _expand->setChecked(false); // back into the splitter, then closed below
 	const QList<int> sizes = _hosts.splitter->sizes();
 	if (sizes.size() > 1 && sizes[1] > 0) _width = sizes[1]; // keep the width for the next time it is opened

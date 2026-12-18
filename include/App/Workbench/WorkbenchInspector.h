@@ -88,6 +88,7 @@ private:
 	int _width = 450;
 	bool _widthFitted = false;
 	bool _documentPresent = false;
+	bool _reopenWithDocument = false; // it was open when the last document went away (the Start Page): open it again with the next one
 
 	QToolButton* _toggle = nullptr;
 	QToolBar* _header = nullptr;
