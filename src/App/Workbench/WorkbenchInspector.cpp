@@ -1,5 +1,7 @@
 #include "Workbench/WorkbenchInspector.h"
 
+#include "Workbench/WorkbenchSettings.h"
+
 #include <QApplication>
 #include <QDockWidget>
 #include <QEvent>
@@ -26,9 +28,6 @@ constexpr int kMinimumWidth = 450;  // the Inspector cannot be narrowed below th
 constexpr int kDefaultWidth = 450;  // first-time width; the user's width is remembered afterwards
 constexpr int kCardMargin = 8;
 
-const QString kKeyOverlay = QStringLiteral("UI/workbenchInspectorOverlay");
-const QString kKeyPinned = QStringLiteral("UI/workbenchInspectorPinned");
-const QString kKeyWidth = QStringLiteral("UI/workbenchInspectorWidthPx");
 
 // Application-wide watcher for presses, installed only while an auto-hide card is open.
 class PressWatcher : public QObject
@@ -127,10 +126,10 @@ void WorkbenchInspector::buildHeader()
 	_pin->setObjectName(QStringLiteral("workbenchPinAction"));
 	_pin->setCheckable(true);
 	_pin->setChecked(pinnedPreference());
-	_pin->setVisible(QSettings().value(kKeyOverlay, false).toBool());
+	_pin->setVisible(WorkbenchSettings::inspectorOverlay());
 	_pin->setToolTip(tr("Pin the Inspector: dock it beside the model. Unpinned, it floats over the viewport and hides on a click in the viewport or Esc"));
 	connect(_pin, &QAction::toggled, this, [this](bool pinned) {
-		QSettings().setValue(kKeyPinned, pinned);
+		WorkbenchSettings::setInspectorPinned(pinned);
 		if (!_toggle->isChecked()) return;
 		_expand->setChecked(!pinned);
 		if (pinned) showDocked(_width);
@@ -149,12 +148,12 @@ void WorkbenchInspector::buildHeader()
 
 bool WorkbenchInspector::pinnedPreference()
 {
-	return QSettings().value(kKeyPinned, false).toBool();
+	return WorkbenchSettings::inspectorPinned();
 }
 
 bool WorkbenchInspector::overlayMode() const
 {
-	return _enabled && QSettings().value(kKeyOverlay, false).toBool();
+	return _enabled && WorkbenchSettings::inspectorOverlay();
 }
 
 bool WorkbenchInspector::floatsOnOpen() const
@@ -169,7 +168,7 @@ int WorkbenchInspector::routeIndex() const
 
 void WorkbenchInspector::storeCompactPreference(bool compact)
 {
-	QSettings().setValue(kKeyOverlay, compact);
+	WorkbenchSettings::setInspectorOverlay(compact);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -277,7 +276,7 @@ void WorkbenchInspector::retranslate()
 void WorkbenchInspector::fitWidth()
 {
 	if (!_enabled || _floating || !_hosts.shell->window()->isVisible()) return;
-	int width = QSettings().value(kKeyWidth, 0).toInt();
+	int width = WorkbenchSettings::inspectorWidth();
 	if (width <= 0) width = kDefaultWidth;
 	// Diagnostic for choosing the Inspector's minimum width: what each scroll page really needs (see the log).
 	QStringList pageWidths;
@@ -299,7 +298,7 @@ void WorkbenchInspector::saveWidth(QSettings& settings)
 	if (!_widthFitted) return;
 	const int docked = _floating ? 0 : _hosts.splitter->sizes().value(1);
 	if (docked > 0) _width = docked;
-	settings.setValue(kKeyWidth, _width);
+	WorkbenchSettings::setInspectorWidth(settings, _width);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

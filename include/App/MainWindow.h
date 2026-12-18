@@ -5,6 +5,7 @@
 #include "Workbench/WorkbenchDocumentTabs.h"
 #include "Workbench/WorkbenchInspector.h"
 #include "Workbench/WorkbenchRail.h"
+#include "Workbench/WorkbenchSettings.h"
 #include <QMainWindow>
 #include <QPointer>
 #include <QSettings>

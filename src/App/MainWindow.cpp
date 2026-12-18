@@ -1302,7 +1302,7 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchRailToggle->setIcon(QIcon(QStringLiteral(":/icons/res/layout.svg")));
 	_workbenchRailToggle->setIconSize(QSize(20, 20));
 	_workbenchRailToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-	_workbenchRailToggle->setChecked(!QSettings().value(QStringLiteral("UI/workbenchRailCollapsed"), false).toBool());
+	_workbenchRailToggle->setChecked(!WorkbenchSettings::railCollapsed());
 	// The header chevron drives this state; the button itself is not shown (a second control for the same thing).
 	_workbenchRailToggle->hide();
 	_workbenchHeader->addAction(ui->actionNew); // a new empty document, next to Open
@@ -1327,7 +1327,7 @@ void MainWindow::setupWorkbenchUi()
 	connect(_workbenchRailToggle, &QToolButton::toggled, railCollapse, syncRailCollapse);
 	connect(railCollapse, &QToolButton::clicked, _workbenchRailToggle, &QToolButton::toggle);
 	connect(_workbenchRailToggle, &QToolButton::toggled, this, [this](bool shown) {
-		QSettings().setValue(QStringLiteral("UI/workbenchRailCollapsed"), !shown);
+		WorkbenchSettings::setRailCollapsed(!shown);
 		updateWorkbenchRailVisibility();
 	});
 	{
@@ -1350,16 +1350,16 @@ void MainWindow::setupWorkbenchUi()
 		ui->actionOpenSimulationResult->setIcon(QIcon(QStringLiteral(":/icons/res/simulation.svg")));
 	if (ui->actionSimulationCompare->icon().isNull())
 		ui->actionSimulationCompare->setIcon(QIcon(QStringLiteral(":/icons/res/compare_results.svg")));
-	const int savedWorkspace = QSettings().value(QStringLiteral("UI/workbenchWorkspace"), 1).toInt();
+	const int savedWorkspace = WorkbenchSettings::workspace();
 	_workbenchWorkspaces->setCurrentIndex(qBound(0, savedWorkspace, _workbenchWorkspaces->count() - 1));
 	populateWorkbenchRail(_workbenchWorkspaces->currentIndex());
-	applyWorkbenchLayout(QSettings().value(QStringLiteral("UI/workbenchLayout"), true).toBool());
+	applyWorkbenchLayout(WorkbenchSettings::workbenchLayout());
 }
 
 void MainWindow::applyWorkbenchLayout(bool enabled)
 {
 	_workbenchEnabled = enabled;
-	QSettings().setValue(QStringLiteral("UI/workbenchLayout"), enabled);
+	WorkbenchSettings::setWorkbenchLayout(enabled);
 	if (_workbenchLayoutAction) {
 		const QSignalBlocker blocker(_workbenchLayoutAction);
 		_workbenchLayoutAction->setChecked(enabled);
@@ -1393,7 +1393,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 				if (enabled) controls->raise();
 				if (auto* timer = controls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
 					timer->stop();
-					if (enabled && !QSettings().value(QStringLiteral("UI/workbenchCanvasPinned"), false).toBool()) timer->start();
+					if (enabled && !WorkbenchSettings::canvasPinned()) timer->start();
 				}
 			}
 			if (auto* actions = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
@@ -1673,9 +1673,8 @@ void placeSelectionStrip(const QWidget* viewport, QWidget* bar)
 	const int freeX = std::max(0, viewport->width() - bar->width());
 	const int freeY = std::max(0, viewport->height() - bar->height());
 	int x = freeX / 2, y = 12;
-	const QVariant stored = QSettings().value(QStringLiteral("UI/workbenchSelectionStrip"));
-	if (stored.isValid()) {
-		const QPointF fraction = stored.toPointF();
+	QPointF fraction;
+	if (WorkbenchSettings::selectionStrip(&fraction)) {
 		x = int(std::lround(fraction.x() * freeX));
 		y = int(std::lround(fraction.y() * freeY));
 	}
@@ -1792,7 +1791,7 @@ static void repeatCheckedAction(const QList<QAction*>& actions)
 void MainWindow::populateWorkbenchRail(int workspace)
 {
 	if (!_rail) return;
-	QSettings().setValue(QStringLiteral("UI/workbenchWorkspace"), workspace);
+	WorkbenchSettings::setWorkspace(workspace);
 	_rail->clearTools();
 	const auto icon = [](const char* name) {
 		QString file = QLatin1String(name);
@@ -2072,9 +2071,9 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		_rail->toolLayout()->addWidget(recent);
 		separator();
 		// Then the pinned tools first, then the tools used last (right-click a tool in any workspace to pin it).
-		const QStringList pins = QSettings().value(QStringLiteral("UI/workbenchPinnedTools")).toStringList();
+		const QStringList pins = WorkbenchSettings::pinnedTools();
 		QStringList shown = pins;
-		for (const QString& id : QSettings().value(QStringLiteral("UI/workbenchRecentTools")).toStringList().mid(0, 8))
+		for (const QString& id : WorkbenchSettings::recentTools().mid(0, 8))
 			if (!shown.contains(id)) shown.append(id);
 		int added = 0;
 		for (const QString& id : std::as_const(shown)) {
@@ -2116,19 +2115,17 @@ void MainWindow::populateWorkbenchRail(int workspace)
 
 void MainWindow::recordWorkbenchTool(const QString& id)
 {
-	QSettings settings;
-	QStringList recents = settings.value(QStringLiteral("UI/workbenchRecentTools")).toStringList();
+	QStringList recents = WorkbenchSettings::recentTools();
 	recents.removeAll(id);
 	recents.prepend(id);
-	settings.setValue(QStringLiteral("UI/workbenchRecentTools"), recents.mid(0, 12));
+	WorkbenchSettings::setRecentTools(recents.mid(0, 12));
 }
 
 void MainWindow::toggleWorkbenchPin(const QString& id)
 {
-	QSettings settings;
-	QStringList pins = settings.value(QStringLiteral("UI/workbenchPinnedTools")).toStringList();
+	QStringList pins = WorkbenchSettings::pinnedTools();
 	if (!pins.removeOne(id)) pins.append(id);
-	settings.setValue(QStringLiteral("UI/workbenchPinnedTools"), pins);
+	WorkbenchSettings::setPinnedTools(pins);
 	if (_workbenchWorkspaces && _workbenchWorkspaces->currentIndex() == 4)
 		QTimer::singleShot(0, this, [this]() { populateWorkbenchRail(4); });
 }
@@ -2194,7 +2191,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	auto* pin = new QToolButton(controls);
 	pin->setObjectName(QStringLiteral("workbenchCanvasPin"));
 	pin->setCheckable(true);
-	pin->setChecked(QSettings().value(QStringLiteral("UI/workbenchCanvasPinned"), false).toBool());
+	pin->setChecked(WorkbenchSettings::canvasPinned());
 	pin->setIcon(QIcon(pin->isChecked() ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
 	pin->setToolTip(pin->isChecked() ? tr("Allow bottom toolbar to hide") : tr("Keep bottom toolbar visible"));
 	pin->setIconSize(QSize(32, 32));
@@ -2204,7 +2201,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	hideTimer->setObjectName(QStringLiteral("workbenchCanvasHideTimer"));
 	hideTimer->setSingleShot(true);
 	// How long the bar stays after the pointer leaves it (ms); adjustable with UI/workbenchCanvasHideMs.
-	hideTimer->setInterval(std::clamp(QSettings().value(QStringLiteral("UI/workbenchCanvasHideMs"), 4000).toInt(), 500, 20000));
+	hideTimer->setInterval(WorkbenchSettings::canvasHideMs());
 	connect(hideTimer, &QTimer::timeout, controls, [this, controls, viewport, pin, hideTimer]() {
 		if (!_workbenchEnabled || pin->isChecked()) return;
 		const QPoint pointer = viewport->mapFromGlobal(QCursor::pos());
@@ -2215,7 +2212,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 		controls->hide();
 	});
 	connect(pin, &QToolButton::toggled, this, [this, pin, controls, hideTimer](bool pinned) {
-		QSettings().setValue(QStringLiteral("UI/workbenchCanvasPinned"), pinned);
+		WorkbenchSettings::setCanvasPinned(pinned);
 		for (ModelViewer* document : _viewers) {
 			if (!document || !document->getViewportWidget()) continue;
 			auto* other = document->getViewportWidget()->findChild<QToolButton*>(QStringLiteral("workbenchCanvasPin"));
@@ -2489,11 +2486,11 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 				handle->setProperty("dragOffset", QVariant());
 				const int freeX = std::max(1, viewport->width() - bar->width());
 				const int freeY = std::max(1, viewport->height() - bar->height());
-				QSettings().setValue(QStringLiteral("UI/workbenchSelectionStrip"), QPointF(double(bar->x()) / freeX, double(bar->y()) / freeY));
+				WorkbenchSettings::setSelectionStrip(QPointF(double(bar->x()) / freeX, double(bar->y()) / freeY));
 				return true;
 			}
 			if (event->type() == QEvent::MouseButtonDblClick) {
-				QSettings().remove(QStringLiteral("UI/workbenchSelectionStrip"));
+				WorkbenchSettings::resetSelectionStrip();
 				placeSelectionStrip(viewport, bar);
 				return true;
 			}

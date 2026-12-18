@@ -152,6 +152,10 @@ grep -rhoE "(value|setValue)\(\s*(QStringLiteral\()?\"[A-Za-z0-9_/ .-]+\"" src -
 
 `WorkbenchInspector` (the Inspector's header button, route tabs, docked/card presentation, pin, auto-hide, remembered width and dock chrome) was extracted from `MainWindow` as `include/App/Workbench/WorkbenchInspector.h` and `src/App/Workbench/WorkbenchInspector.cpp`. It never reaches back into the main window; `MainWindow` creates it with a `Hosts` struct and forwards commands. `WorkbenchRail`, `WorkbenchHeader` and `WorkbenchDensity` follow, each after the owner has built and tested the previous one.
 
+## Status of step 2 (typed settings)
+
+Step 2(a) done: `WorkbenchSettings` (`include/App/Workbench/WorkbenchSettings.h`) is the only place that spells the 14 stored Workbench keys (`UI/workbench*`, `UI/compactTree`), with their defaults and types; the key strings are unchanged. `MainWindow`, `WorkbenchInspector`, `WorkbenchDensity`, `WorkbenchRail`, `ModelViewer` and `TabbedViewportToolbar` use it. Step 2(b), the five areas with most call sites, is next.
+
 ## Gates
 
 No code is changed by this audit. Per the working rules, refactors start only after the owner has tested and confirmed the current uncommitted batch, and each step is a separate commit that the owner builds and tests.
