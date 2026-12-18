@@ -48,7 +48,7 @@ void apply(QHBoxLayout* layout, const QStringList& captions)
             caption->setObjectName(QStringLiteral("ribbonCaption"));
             caption->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
             caption->setTextFormat(Qt::PlainText);
-            caption->setStyleSheet(QStringLiteral("QLabel#ribbonCaption { background: transparent; color: #808080; font-size: 10px; padding: 0 0 1px 0; }"));
+            caption->setStyleSheet(QStringLiteral("QLabel#ribbonCaption { background: transparent; color: palette(window-text); font-size: 11px; font-weight: 500; padding: 0 0 1px 0; }"));
             column->addWidget(caption);
             layout->addWidget(wrapper);
         }

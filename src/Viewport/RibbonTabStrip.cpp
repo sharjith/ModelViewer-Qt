@@ -13,9 +13,9 @@ RibbonTabStrip::RibbonTabStrip(QWidget* parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("ribbonTabStrip"));
     setStyleSheet(QStringLiteral(
-        "QFrame#toolbarSegment { background: rgba(128, 128, 128, 40); border: none; border-radius: 13px; }"
+        "QFrame#toolbarSegment { background: rgba(128, 128, 128, 40); border: none; border-radius: 6px; }"
         "QTabBar#toolbarTabs { background: transparent; }"
-        "QTabBar#toolbarTabs::tab { color: palette(window-text); background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 3px 16px; margin: 0; font-size: 12px; font-weight: 500; }"
+        "QTabBar#toolbarTabs::tab { color: palette(window-text); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 16px; margin: 0; font-size: 13px; font-weight: 600; }"
         "QTabBar#toolbarTabs::tab:hover { background: rgba(128, 128, 128, 45); }"
         // The chosen group is blue; while its band is open it is also raised.
         "QTabBar#toolbarTabs::tab:selected { color: #2a82da; background: transparent; }"

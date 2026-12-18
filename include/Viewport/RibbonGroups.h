@@ -10,6 +10,6 @@ namespace RibbonGroups
 {
     // The button icons, and the height the pages reserve: those icons plus the button padding, and the caption row.
     constexpr int kIconSize = 32;
-    constexpr int kPageHeight = 70;
+    constexpr int kPageHeight = 72;
     void apply(QHBoxLayout* layout, const QStringList& captions);
 }
