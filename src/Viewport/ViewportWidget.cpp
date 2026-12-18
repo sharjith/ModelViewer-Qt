@@ -1,4 +1,5 @@
-#include "ViewportSettings.h"
+﻿#include "ViewportSettings.h"
+#include "RayTracingSettings.h"
 #include "BackgroundSettings.h"
 #include "TextureMipChain.h"
 
@@ -21579,48 +21580,34 @@ void ViewportWidget::setRenderingMode(const RenderingMode& renderingMode)
 
 void ViewportWidget::loadRayTracingSettingsFromDisk()
 {
-	QSettings settings;
+	// Stored values (with the old "pathtracing/*" migration) come from RayTracingSettings; anything not stored keeps
+	// the current member value.
+	RayTracingSettings::Values cur;
+	cur.maxSamples = _ptMaxSamples;
+	cur.maxBounces = _ptMaxBounces;
+	cur.denoiserEnabled = _ptDenoiserEnabled;
+	cur.fireflyClamp = _ptFireflyClampThreshold;
+	cur.maxTransmissionBounces = _ptMaxTransmissionBounces;
+	cur.russianRouletteDepth = _ptRussianRouletteStartDepth;
+	cur.maxVolumeScatterBounces = _ptMaxVolumeScatterBounces;
+	cur.maxShadowRayHits = _ptMaxShadowRayHits;
+	cur.envImportanceSampling = _ptEnvImportanceSamplingEnabled;
+	cur.denoiserDevicePreference = static_cast<int>(_ptDenoiserDevicePreference);
+	cur.enginePreference = static_cast<int>(_ptEnginePreference);
 
-	// One-time migration from this app's older "pathtracing/*" QSettings key
-	// prefix (pre-dating the Path Tracing -> Ray Tracing terminology rename)
-	// to "raytracing/*" - without this, every value below would silently
-	// fall back to its hardcoded default the first time a user upgrades,
-	// discarding their previously saved samples/bounces/denoiser/engine
-	// preferences even though the data is still sitting right there under
-	// the old key name. Copies forward once (contains() on the NEW key
-	// guards against re-copying on every subsequent load), then the reads
-	// below proceed exactly as before using only the new keys - saveSettings()
-	// (RtRenderDialog.cpp) already writes exclusively under the new prefix,
-	// so this old data is never touched again after this first migration.
-	static const char* const kMigratedKeys[] = {
-		"maxSamples", "maxBounces", "denoiserEnabled", "fireflyClamp",
-		"maxTransmissionBounces", "russianRouletteDepth", "maxShadowRayHits",
-		"maxVolumeScatterBounces", "envImportanceSampling",
-		"denoiserDevicePreference", "enginePreference"
-	};
-	for (const char* key : kMigratedKeys)
-	{
-		const QString newKey = QString("raytracing/") + key;
-		const QString oldKey = QString("pathtracing/") + key;
-		if (!settings.contains(newKey) && settings.contains(oldKey))
-			settings.setValue(newKey, settings.value(oldKey));
-	}
-
-	_ptMaxSamples = settings.value("raytracing/maxSamples", _ptMaxSamples).toUInt();
-	_ptMaxBounces = settings.value("raytracing/maxBounces", _ptMaxBounces).toInt();
-	_ptDenoiserEnabled = settings.value("raytracing/denoiserEnabled", _ptDenoiserEnabled).toBool();
-	_ptFireflyClampThreshold = settings.value("raytracing/fireflyClamp", _ptFireflyClampThreshold).toFloat();
-	_ptMaxTransmissionBounces = settings.value("raytracing/maxTransmissionBounces", _ptMaxTransmissionBounces).toInt();
-	_ptRussianRouletteStartDepth = settings.value("raytracing/russianRouletteDepth", _ptRussianRouletteStartDepth).toInt();
-	_ptMaxVolumeScatterBounces = settings.value("raytracing/maxVolumeScatterBounces", _ptMaxVolumeScatterBounces).toInt();
-	_ptMaxShadowRayHits = settings.value("raytracing/maxShadowRayHits", _ptMaxShadowRayHits).toInt();
-	_ptEnvImportanceSamplingEnabled = settings.value("raytracing/envImportanceSampling", _ptEnvImportanceSamplingEnabled).toBool();
-	_ptDenoiserDevicePreference = static_cast<DenoiserDevicePreference>(
-		settings.value("raytracing/denoiserDevicePreference", static_cast<int>(_ptDenoiserDevicePreference)).toInt());
-	_ptEnginePreference = static_cast<RtRayTracingEnginePreference>(
-		settings.value("raytracing/enginePreference", static_cast<int>(_ptEnginePreference)).toInt());
+	const RayTracingSettings::Values v = RayTracingSettings::load(cur);
+	_ptMaxSamples = v.maxSamples;
+	_ptMaxBounces = v.maxBounces;
+	_ptDenoiserEnabled = v.denoiserEnabled;
+	_ptFireflyClampThreshold = v.fireflyClamp;
+	_ptMaxTransmissionBounces = v.maxTransmissionBounces;
+	_ptRussianRouletteStartDepth = v.russianRouletteDepth;
+	_ptMaxVolumeScatterBounces = v.maxVolumeScatterBounces;
+	_ptMaxShadowRayHits = v.maxShadowRayHits;
+	_ptEnvImportanceSamplingEnabled = v.envImportanceSampling;
+	_ptDenoiserDevicePreference = static_cast<DenoiserDevicePreference>(v.denoiserDevicePreference);
+	_ptEnginePreference = static_cast<RtRayTracingEnginePreference>(v.enginePreference);
 }
-
 void ViewportWidget::armRayTracedRenderingMode(bool startInteractiveSessionNow)
 {
 	// RtInteractionController::arm() reproduces this method's

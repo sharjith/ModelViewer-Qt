@@ -6,6 +6,7 @@
 #include "ViewportWidget.h"
 #include "VisualizationEnvironmentPanel.h"
 #include "RtImageExport.h"
+#include "RayTracingSettings.h"
 
 #include <QTimer>
 #include <QDir>
@@ -257,18 +258,7 @@ void RtRenderDialog::closeEvent(QCloseEvent* event)
 
 void RtRenderDialog::loadSettings()
 {
-	QSettings settings;
-
-	// One-time migration from the old "pathtracing/geometry" key (pre-dating
-	// the Path Tracing -> Ray Tracing terminology rename) - see
-	// ViewportWidget::loadRayTracingSettingsFromDisk()'s identical migration
-	// for the rest of this dialog's persisted settings. saveSettings() below
-	// already writes exclusively under "raytracing/geometry" from this point
-	// on, so the old key is never touched again after this first migration.
-	if (!settings.contains("raytracing/geometry") && settings.contains("pathtracing/geometry"))
-		settings.setValue("raytracing/geometry", settings.value("pathtracing/geometry"));
-
-	const QByteArray geometry = settings.value("raytracing/geometry", QByteArray()).toByteArray();
+	const QByteArray geometry = RayTracingSettings::dialogGeometry();
 	if (!geometry.isEmpty())
 		restoreGeometry(geometry);
 
@@ -288,26 +278,26 @@ void RtRenderDialog::loadSettings()
 
 void RtRenderDialog::saveSettings()
 {
-	QSettings settings;
-	settings.setValue("raytracing/geometry", saveGeometry());
+	RayTracingSettings::setDialogGeometry(saveGeometry());
 
 	ViewportWidget* viewport = _modelViewer ? _modelViewer->getViewportWidget() : nullptr;
 	if (!viewport)
 		return;
 
-	settings.setValue("raytracing/maxSamples", viewport->rayTracingMaxSamples());
-	settings.setValue("raytracing/maxBounces", viewport->rayTracingMaxBounces());
-	settings.setValue("raytracing/denoiserEnabled", viewport->rayTracingDenoiserEnabled());
-	settings.setValue("raytracing/fireflyClamp", viewport->rayTracingFireflyClampThreshold());
-	settings.setValue("raytracing/maxTransmissionBounces", viewport->rayTracingMaxTransmissionBounces());
-	settings.setValue("raytracing/russianRouletteDepth", viewport->rayTracingRussianRouletteStartDepth());
-	settings.setValue("raytracing/maxShadowRayHits", viewport->rayTracingMaxShadowRayHits());
-	settings.setValue("raytracing/maxVolumeScatterBounces", viewport->rayTracingMaxVolumeScatterBounces());
-	settings.setValue("raytracing/envImportanceSampling", viewport->rayTracingEnvImportanceSamplingEnabled());
-	settings.setValue("raytracing/denoiserDevicePreference", static_cast<int>(viewport->rayTracingDenoiserDevicePreference()));
-	settings.setValue("raytracing/enginePreference", static_cast<int>(viewport->rayTracingEnginePreference()));
+	RayTracingSettings::Values v;
+	v.maxSamples = viewport->rayTracingMaxSamples();
+	v.maxBounces = viewport->rayTracingMaxBounces();
+	v.denoiserEnabled = viewport->rayTracingDenoiserEnabled();
+	v.fireflyClamp = viewport->rayTracingFireflyClampThreshold();
+	v.maxTransmissionBounces = viewport->rayTracingMaxTransmissionBounces();
+	v.russianRouletteDepth = viewport->rayTracingRussianRouletteStartDepth();
+	v.maxShadowRayHits = viewport->rayTracingMaxShadowRayHits();
+	v.maxVolumeScatterBounces = viewport->rayTracingMaxVolumeScatterBounces();
+	v.envImportanceSampling = viewport->rayTracingEnvImportanceSamplingEnabled();
+	v.denoiserDevicePreference = static_cast<int>(viewport->rayTracingDenoiserDevicePreference());
+	v.enginePreference = static_cast<int>(viewport->rayTracingEnginePreference());
+	RayTracingSettings::save(v);
 }
-
 void RtRenderDialog::onMaxSamplesChanged(int value)
 {
 	if (ViewportWidget* viewport = _modelViewer ? _modelViewer->getViewportWidget() : nullptr)
