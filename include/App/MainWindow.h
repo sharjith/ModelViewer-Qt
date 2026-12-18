@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Workbench/InspectorGroupAccordion.h"
+#include "Workbench/WorkbenchInspector.h"
 #include <QMainWindow>
 #include <QPointer>
 #include <QSettings>
@@ -232,11 +234,9 @@ private:
 	void activateDocumentForClose(ModelViewer* viewer);
 	void setupWorkbenchUi();
 	void applyWorkbenchLayout(bool enabled);
-	void setWorkbenchInspectorExpanded(bool expanded);
 	void syncDocumentTabs();
 	void updateSectionRailIcon();
 	void updateMdiClip();
-	void placeWorkbenchInspectorCard();
 	void populateWorkbenchRail(int workspace);
 	void showWorkbenchCommandPalette();
 	// workspace 0..3 (View, Inspect, Edit, Visualize) lists only that workspace's commands; -1 lists everything.
@@ -244,8 +244,6 @@ private:
 	// The Web's "Mesh tools" launcher: one dialog with the mesh, measurement and analysis tools as a grid.
 	void showWorkbenchToolBox();
 	void updateWorkbenchHeader();
-	void showWorkbenchInspectorRoute(int route);
-	void updateWorkbenchDockTabs();
 	void installWorkbenchCanvasControls(ModelViewer* viewer);
 
 	// Wraps a newly constructed ModelViewer in a QMdiSubWindow and adds it
@@ -281,14 +279,13 @@ private:
 	QMainWindow* _rightPanelWindow = nullptr;
 	QSplitter* _rightPanelSplitter = nullptr;
 	QWidget* _workbenchShell = nullptr;
+	// The Inspector panel group (header button, route tabs, docked/card presentation, pin, width): owned by its own class.
+	WorkbenchInspector* _inspector = nullptr;
 	QWidget* _workbenchRail = nullptr;
 	QVBoxLayout* _workbenchRailLayout = nullptr;
 	QToolBar* _workbenchHeader = nullptr;
-	QToolBar* _workbenchInspectorHeader = nullptr;
 	QTabBar* _workbenchWorkspaces = nullptr;
-	QTabBar* _workbenchInspectorRoutes = nullptr;
 	QLabel* _workbenchDocumentName = nullptr;
-	QToolButton* _workbenchInspectorToggle = nullptr;
 	QToolButton* _workbenchRailToggle = nullptr;
 	QAction* _workbenchLayoutAction = nullptr;
 	bool _workbenchEnabled = false;
@@ -305,18 +302,10 @@ private:
 	void updateWorkbenchCompactness();
 	void updateWorkbenchRailVisibility();
 	void updateWorkbenchSelectionTools();
-	bool workbenchInspectorOverlay() const;
-	bool workbenchInspectorFloatsOnOpen() const;
 	void applyWorkbenchRailCompact();
 	void updateWorkbenchPanelStates();
 	void recordWorkbenchTool(const QString& id);
 	void toggleWorkbenchPin(const QString& id);
-	int _workbenchInspectorWidth = 450;
-	bool _workbenchInspectorWidthFitted = false;
-	void fitWorkbenchInspectorWidth();
-	QString workbenchInspectorStyle() const;
-	// Expanded Inspector: _rightPanelWindow is re-parented onto _workbenchShell as a floating card over the canvas.
-	bool _workbenchInspectorFloating = false;
 	// Workbench document tabs: a mirror of the MDI area's own tab bar, shown in the full-width top row. The MDI area is
 	// hosted in _mdiClip and shifted up so its own (still functional) bar is clipped out of sight.
 	QTabBar* _documentTabs = nullptr;
@@ -324,8 +313,6 @@ private:
 	QWidget* _mdiClip = nullptr;
 	bool _syncingDocumentTabs = false;
 	bool _documentTabSyncQueued = false;
-	QAction* _workbenchExpandAction = nullptr;
-	QShortcut* _workbenchCardEscape = nullptr;
 	QDockWidget* _propertiesDock = nullptr;
 	QDockWidget* _environmentDock = nullptr;
 	QDockWidget* _documentDock = nullptr;
