@@ -314,7 +314,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     // Navigation - Rotate, Pan, Zoom grouped in dropdown
     _toolButtonNavigation = new FlyOutViewButton(this);
     _toolButtonNavigation->setIcon(QIcon(":/icons/res/rotateview.png"));
-    _toolButtonNavigation->setIconSize(QSize(40, 40));
+    _toolButtonNavigation->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonNavigation->setToolTip(tr("Navigation"));
     _toolButtonNavigation->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonNavigation->setAutoRaise(true);
@@ -379,7 +379,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _btnFitAll = new QToolButton(this);
     _btnFitAll->setStyleSheet(buttonStyleSheet);
     _btnFitAll->setIcon(QIcon(":/icons/res/fit-all.png"));
-    _btnFitAll->setIconSize(QSize(40, 40));
+    _btnFitAll->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _btnFitAll->setToolTip(tr("Fit All"));
     scopeButtonShortcutToViewport(_btnFitAll, QKeySequence(Qt::Key_F));
     _btnFitAll->setAutoRaise(true);
@@ -390,7 +390,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _btnWindowZoom = new QToolButton(this);
     _btnWindowZoom->setStyleSheet(buttonStyleSheet);
     _btnWindowZoom->setIcon(QIcon(":/icons/res/window-zoom.png"));
-    _btnWindowZoom->setIconSize(QSize(40, 40));
+    _btnWindowZoom->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _btnWindowZoom->setToolTip(tr("Window Zoom"));
     _btnWindowZoom->setCheckable(true);
     scopeButtonShortcutToViewport(_btnWindowZoom, QKeySequence(Qt::ALT | Qt::Key_W));
@@ -403,7 +403,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     // multiple drags (toggle) rather than Window Zoom's one-shot gesture.
     _btnLassoSelect = new FlyOutViewButton(this);
     _btnLassoSelect->setIcon(QIcon(":/icons/res/lasso_select.png"));
-    _btnLassoSelect->setIconSize(QSize(40, 40));
+    _btnLassoSelect->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _btnLassoSelect->setToolTip(tr("Lasso Select"));
     _btnLassoSelect->setCheckable(true);
     _btnLassoSelect->setAutoRaise(true);
@@ -435,7 +435,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     separator();
     _toolButtonCameraModes = new FlyOutViewButton(this);
     _toolButtonCameraModes->setIcon(QIcon(":/icons/res/camera_orbit.png"));
-    _toolButtonCameraModes->setIconSize(QSize(40, 40));
+    _toolButtonCameraModes->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonCameraModes->setToolTip(tr("Camera Modes"));
     _toolButtonCameraModes->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonCameraModes->setAutoRaise(true);
@@ -483,7 +483,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
 
     _toolButtonCameraUpAxis = new FlyOutViewButton(this);
     _toolButtonCameraUpAxis->setIcon(QIcon(":/icons/res/camera_z_up.png"));
-    _toolButtonCameraUpAxis->setIconSize(QSize(40, 40));
+    _toolButtonCameraUpAxis->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonCameraUpAxis->setToolTip(tr("Camera Up Axis"));
     _toolButtonCameraUpAxis->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonCameraUpAxis->setAutoRaise(true);
@@ -513,7 +513,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _btnTurntable = new QToolButton(this);
     _btnTurntable->setStyleSheet(buttonStyleSheet);
     _btnTurntable->setIcon(QIcon(":/icons/res/camera_orbit_anim.png"));
-    _btnTurntable->setIconSize(QSize(40, 40));
+    _btnTurntable->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _btnTurntable->setToolTip(tr("Turntable"));
     _btnTurntable->setCheckable(true);
     _btnTurntable->setAutoRaise(true);
@@ -525,7 +525,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     separator();
     _toolButtonViews = new FlyOutViewButton(this);
     _toolButtonViews->setIcon(QIcon(":/icons/res/top.png"));
-    _toolButtonViews->setIconSize(QSize(40, 40));
+    _toolButtonViews->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonViews->setToolTip(tr("Standard Views"));
     _toolButtonViews->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonViews->setAutoRaise(true);
@@ -607,7 +607,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     // Isometric Views
     _toolButtonViewModes = new FlyOutViewButton(this);
     _toolButtonViewModes->setIcon(QIcon(":/icons/res/isometric.png"));
-    _toolButtonViewModes->setIconSize(QSize(40, 40));
+    _toolButtonViewModes->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonViewModes->setToolTip(tr("Axonometric View"));
     _toolButtonViewModes->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonViewModes->setAutoRaise(true);
@@ -689,7 +689,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     // tooltip always show the CURRENT corner (see setAxonometricState()), and it is highlighted while
     // the view actually is an axonometric one.
     _toolButtonCorner = new FlyOutViewButton(this);
-    _toolButtonCorner->setIconSize(QSize(40, 40));
+    _toolButtonCorner->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonCorner->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonCorner->setAutoRaise(true);
 
@@ -737,7 +737,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _projToggleButton->setCheckable(true);
     _projToggleButton->setChecked(false);
     _projToggleButton->setIcon(QIcon(":/icons/res/Ortho.png"));
-    _projToggleButton->setIconSize(QSize(40, 40));
+    _projToggleButton->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _projToggleButton->setToolTip(tr("Toggle Projection"));
     _projToggleButton->setPopupMode(QToolButton::DelayedPopup);
     _projToggleButton->setAutoRaise(true);
@@ -781,7 +781,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _multiBtn = new QToolButton(this);
     _multiBtn->setStyleSheet(buttonStyleSheet);
     _multiBtn->setIcon(QIcon(":/icons/res/multiview.png"));
-    _multiBtn->setIconSize(QSize(40, 40));
+    _multiBtn->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _multiBtn->setToolTip(tr("Toggle Multi-View"));
     _multiBtn->setCheckable(true);
     _multiBtn->setAutoRaise(true);
@@ -794,7 +794,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     separator();
     _toolButtonDisplayModes = new FlyOutViewButton(this);
     _toolButtonDisplayModes->setIcon(QIcon(":/icons/res/shaded.png"));
-    _toolButtonDisplayModes->setIconSize(QSize(40, 40));
+    _toolButtonDisplayModes->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonDisplayModes->setToolTip(tr("Display Modes"));
     _toolButtonDisplayModes->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonDisplayModes->setAutoRaise(true);
@@ -804,7 +804,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _realisticBtn = new QToolButton(this);
     _realisticBtn->setStyleSheet(buttonStyleSheet);
     _realisticBtn->setIcon(QIcon(":/icons/res/realshaded.png"));
-    _realisticBtn->setIconSize(QSize(40, 40));
+    _realisticBtn->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _realisticBtn->setToolTip(tr("Realistic Rendering (Shift+R)"));
     _realisticBtn->setCheckable(true);
     _realisticBtn->setAutoRaise(true);
@@ -879,7 +879,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     // Rendering Mode
     _toolButtonRenderingMode = new FlyOutViewButton(this);
     _toolButtonRenderingMode->setIcon(QIcon(":/icons/res/ads_mode.png"));
-    _toolButtonRenderingMode->setIconSize(QSize(40, 40));
+    _toolButtonRenderingMode->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonRenderingMode->setToolTip(tr("Rendering Mode"));
     _toolButtonRenderingMode->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonRenderingMode->setAutoRaise(true);
@@ -922,7 +922,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     // Shading Normal Mode (Smooth / Flat)
     _toolButtonShadingNormal = new FlyOutViewButton(this);
     _toolButtonShadingNormal->setIcon(QIcon(":/icons/res/smooth_shaded.png"));
-    _toolButtonShadingNormal->setIconSize(QSize(40, 40));
+    _toolButtonShadingNormal->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonShadingNormal->setToolTip(tr("Shading Normal"));
     _toolButtonShadingNormal->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonShadingNormal->setAutoRaise(true);
@@ -966,7 +966,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _sectionBtn = new FlyOutViewButton(this);
     _sectionBtn->setStyleSheet(flyoutToggleButtonStyleSheet);
     _sectionBtn->setIcon(QIcon(kGenericClippingIcon));
-    _sectionBtn->setIconSize(QSize(40, 40));
+    _sectionBtn->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _sectionBtn->setToolTip(tr("Clipping Planes"));
     _sectionBtn->setCheckable(true);
     _sectionBtn->setPopupMode(QToolButton::DelayedPopup);
@@ -1000,7 +1000,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _explodedBtn = new QToolButton(this);
     _explodedBtn->setStyleSheet(buttonStyleSheet);
     _explodedBtn->setIcon(QIcon(":/icons/res/exploded_view.png"));
-    _explodedBtn->setIconSize(QSize(40, 40));
+    _explodedBtn->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _explodedBtn->setToolTip(tr("Exploded View"));
     _explodedBtn->setCheckable(true);
     _explodedBtn->setAutoRaise(true);
@@ -1012,7 +1012,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _swapBtn = new QToolButton(this);
     _swapBtn->setStyleSheet(buttonStyleSheet);
     _swapBtn->setIcon(QIcon(":/icons/res/swapvisible.png"));
-    _swapBtn->setIconSize(QSize(40, 40));
+    _swapBtn->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _swapBtn->setToolTip(tr("Swap Visible"));
     _swapBtn->setCheckable(true);
     _swapBtn->setAutoRaise(true);
@@ -1025,7 +1025,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _axisBtn = new QToolButton(this);
     _axisBtn->setStyleSheet(buttonStyleSheet);
     _axisBtn->setIcon(QIcon(":/icons/res/showAxis.png"));
-    _axisBtn->setIconSize(QSize(40, 40));
+    _axisBtn->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _axisBtn->setToolTip(tr("Show/Hide Axis"));
     _axisBtn->setCheckable(true);
     _axisBtn->setChecked(true);
@@ -1052,7 +1052,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     _toolButtonDebugOverlays->setCheckable(true);
     _toolButtonDebugOverlays->setChecked(false);
     _toolButtonDebugOverlays->setIcon(QIcon(debugOverlayIconPath(_currentDebugOverlayAction, false)));
-    _toolButtonDebugOverlays->setIconSize(QSize(40, 40));
+    _toolButtonDebugOverlays->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _toolButtonDebugOverlays->setToolTip(tr("Debug Overlays"));
     _toolButtonDebugOverlays->setPopupMode(QToolButton::DelayedPopup);
     _toolButtonDebugOverlays->setAutoRaise(true);

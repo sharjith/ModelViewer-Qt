@@ -1204,8 +1204,8 @@ void MainWindow::setupWorkbenchUi()
 	_docTabs = new WorkbenchDocumentTabs(_mdiArea, singleRow ? static_cast<QWidget*>(_workbenchHeader) : static_cast<QWidget*>(_workbenchTabsRow), this);
 	connect(_docTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
 	_docTabs->bar()->installEventFilter(this); // tab tooltips (file path)
-	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
 	if (singleRow) {
+		// (the menu button is added first, below)
 		// The single-row header holds the Workbench's menu button and tabs, so Classic gets its own pair in the top row: the same menus
 		// behind a menu button, and a second mirror of the document area's tab strip.
 		auto* classicMenuButton = new QToolButton(_workbenchTabsRow);
@@ -1219,13 +1219,19 @@ void MainWindow::setupWorkbenchUi()
 			ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }) classicMenu->addMenu(menu);
 		classicMenuButton->setMenu(classicMenu);
 		_workbenchTabsRow->addWidget(classicMenuButton);
+	}
+	// The top row reads: menu button, the ribbon's groups, then the document tabs.
+	_ribbonTabs = new RibbonTabStrip(_workbenchTabsRow);
+	_workbenchTabsRow->addWidget(_ribbonTabs);
+	connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, &MainWindow::updateViewMenus);
+	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
+	if (singleRow) {
 		_classicDocTabs = new WorkbenchDocumentTabs(_mdiArea, _workbenchTabsRow, this);
 		connect(_classicDocTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
 		_classicDocTabs->bar()->installEventFilter(this);
 		_workbenchTabsRow->addWidget(_classicDocTabs->bar());
 	}
-	_ribbonTabs = new RibbonTabStrip(_workbenchTabsRow);
-	_workbenchTabsRow->addWidget(_ribbonTabs);	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
+	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
 	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
 	{

@@ -8,7 +8,8 @@ class QHBoxLayout;
 // captions given, or with an empty caption, are left as they were (the conditional diagnostic buttons, for example).
 namespace RibbonGroups
 {
-    // Height the pages reserve: the 40 px icon buttons plus their padding, and the caption row.
-    constexpr int kPageHeight = 82;
+    // The button icons, and the height the pages reserve: those icons plus the button padding, and the caption row.
+    constexpr int kIconSize = 32;
+    constexpr int kPageHeight = 70;
     void apply(QHBoxLayout* layout, const QStringList& captions);
 }

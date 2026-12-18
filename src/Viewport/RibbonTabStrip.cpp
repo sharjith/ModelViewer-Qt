@@ -2,10 +2,12 @@
 #include "RibbonState.h"
 #include "LanguageManager.h"
 #include <QFrame>
+#include <QIcon>
 #include <QHBoxLayout>
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QTabBar>
+#include <QToolButton>
 
 RibbonTabStrip::RibbonTabStrip(QWidget* parent) : QWidget(parent)
 {
@@ -35,8 +37,23 @@ RibbonTabStrip::RibbonTabStrip(QWidget* parent) : QWidget(parent)
     retranslate();
     segmentLayout->addWidget(_tabs);
     row->addWidget(segment);
-
-    RibbonState& state = RibbonState::instance();
+    // Keep the band open (pinned) or let it close after use; the View menu item does the same.
+    _pin = new QToolButton(this);
+    _pin->setCheckable(true);
+    _pin->setAutoRaise(true);
+    _pin->setIconSize(QSize(16, 16));
+    _pin->setFixedSize(26, 26);
+    row->addWidget(_pin);
+    connect(_pin, &QToolButton::toggled, this, [](bool pinned) { RibbonState::instance().setPinned(pinned); });
+    connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, &RibbonTabStrip::syncPin);
+    syncPin();
+    auto* divider = new QFrame(this);
+    divider->setFrameShape(QFrame::VLine);
+    divider->setFrameShadow(QFrame::Plain);
+    divider->setStyleSheet(QStringLiteral("color: rgba(128, 128, 128, 120);"));
+    row->addSpacing(4);
+    row->addWidget(divider);
+    row->addSpacing(4);    RibbonState& state = RibbonState::instance();
     _tabs->setCurrentIndex(state.tab());
     syncOpenLook();
     // A click, also on the chosen group: another group opens its band, the open group closes it again.
@@ -56,6 +73,17 @@ RibbonTabStrip::RibbonTabStrip(QWidget* parent) : QWidget(parent)
     });
     connect(&state, &RibbonState::openChanged, this, &RibbonTabStrip::syncOpenLook);
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, &RibbonTabStrip::retranslate);
+}
+
+void RibbonTabStrip::syncPin()
+{
+    const bool pinned = RibbonState::instance().isPinned();
+    const QSignalBlocker blocker(_pin);
+    _pin->setChecked(pinned);
+    _pin->setIcon(QIcon(pinned ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
+    const QString text = pinned ? tr("The ribbon stays open - click to let it close after use") : tr("Keep the ribbon open");
+    _pin->setToolTip(text);
+    _pin->setAccessibleName(text);
 }
 
 void RibbonTabStrip::syncOpenLook()

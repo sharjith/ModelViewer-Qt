@@ -13,5 +13,7 @@ public:
 private:
     void retranslate();
     void syncOpenLook();
+    void syncPin();
     QTabBar* _tabs;
+    class QToolButton* _pin;
 };

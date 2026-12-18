@@ -62,7 +62,7 @@ ToolsToolbar::ToolsToolbar(QWidget* parent) : QWidget(parent)
         QToolButton* button = flyout ? new FlyOutViewButton(_content) : new QToolButton(_content);
         button->setDefaultAction(action);
         button->setAutoRaise(true);
-        button->setIconSize(QSize(40, 40));
+        button->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
         commands->addWidget(button);
         _commandButtons.insert(QLatin1String(command), button);
         return button;

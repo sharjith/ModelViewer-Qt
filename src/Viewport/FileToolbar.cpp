@@ -57,7 +57,7 @@ void FileToolbar::populate()
     {
         _recentButton = new FlyOutViewButton(this);   // the small arrow the grouped command buttons carry
         _recentButton->setIcon(QIcon(QStringLiteral(":/icons/res/recent_files.png")));
-        _recentButton->setIconSize(QSize(40, 40));
+        _recentButton->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
         _recentButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
         _recentButton->setPopupMode(QToolButton::InstantPopup);
         // A menu of its own in the style of the fly-out menus, holding the very same actions as the File menu's Recent submenu (the
@@ -113,7 +113,7 @@ QToolButton* FileToolbar::addActionButton(const QString& actionName)
         return nullptr;
     auto* button = new QToolButton(this);
     button->setDefaultAction(action);   // icon, tooltip, enabled state and click come from the menu's action
-    button->setIconSize(QSize(40, 40));
+    button->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     static_cast<QHBoxLayout*>(layout())->addWidget(button);
     return button;

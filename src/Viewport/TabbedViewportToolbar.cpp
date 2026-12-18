@@ -126,7 +126,7 @@ void TabbedViewportToolbar::populateVisualization()
     _rayAction = new QAction(rayMenuAction ? rayMenuAction->icon() : QIcon(), tr("Ray Tracing"), this);
     _rayAction->setCheckable(true);
     _rayButton->setDefaultAction(_rayAction);
-    _rayButton->setIconSize(QSize(40, 40));
+    _rayButton->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     _rayButton->setAutoRaise(true);
     row->addWidget(_rayButton);
     divider();
@@ -142,7 +142,7 @@ void TabbedViewportToolbar::populateVisualization()
     auto* simulationPrimary = new QAction(simulationFieldIcon(), tr("Simulation"), this);
     simulationPrimary->setEnabled(simulationAction && simulationAction->isEnabled());
     simulationButton->setDefaultAction(simulationPrimary);
-    simulationButton->setIconSize(QSize(40, 40));
+    simulationButton->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     auto* simulationMenu = new QMenu(simulationButton);
     simulationMenu->setStyleSheet(FlyOutViewButton::menuStyleSheet());
     if (simulationAction) simulationMenu->addAction(simulationAction);
@@ -166,7 +166,7 @@ void TabbedViewportToolbar::populateVisualization()
     _plotAction = new QAction(plotMenuAction ? plotMenuAction->icon() : QIcon(), tr("Plot 3D"), this);
     _plotAction->setCheckable(true);
     _plotButton->setDefaultAction(_plotAction);
-    _plotButton->setIconSize(QSize(40, 40));
+    _plotButton->setIconSize(QSize(RibbonGroups::kIconSize, RibbonGroups::kIconSize));
     auto* plotMenu = new QMenu(_plotButton);
     plotMenu->setStyleSheet(FlyOutViewButton::menuStyleSheet());
     if (plotMenuAction) plotMenu->addAction(plotMenuAction);
@@ -268,7 +268,7 @@ void TabbedViewportToolbar::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     QColor panel = palette().color(QPalette::Window);
-    panel.setAlpha(205); // a little of the model shows through
+    panel.setAlpha(238); // nearly opaque: text behind the band must not ghost through
     painter.fillRect(rect(), panel);
     painter.setPen(QColor(128, 128, 128, 120));
     painter.drawLine(0, height() - 1, width(), height() - 1);
