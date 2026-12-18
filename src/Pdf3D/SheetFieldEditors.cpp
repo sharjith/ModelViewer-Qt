@@ -1,4 +1,5 @@
-#include "SheetFieldEditors.h"
+﻿#include "SheetFieldEditors.h"
+#include "Pdf3DSettings.h"
 
 #include "LanguageManager.h"
 #include "SheetTemplate.h"
@@ -120,12 +121,10 @@ void SheetFieldEditors::rebuild(QFormLayout& form, const SheetTemplate& tpl, QWi
 		form.removeRow(editor);
 	_editors.clear();
 	_templateId = tpl.id;
-	const QSettings settings;
 	const QLocale locale = sheetFieldLocale();
 	for (const Pdf3D::SheetField& f : tpl.fields)
 	{
-		const QString key = QStringLiteral("pdf3d/templates/%1/%2").arg(tpl.id, f.id);
-		const QString stored = settings.value(key, f.defaultValue).toString();
+		const QString stored = Pdf3DSettings::templateField(tpl.id, f.id, f.defaultValue);
 		QWidget* editor = nullptr;
 		if (f.type == QLatin1String("multiline"))
 		{
@@ -156,8 +155,9 @@ void SheetFieldEditors::rebuild(QFormLayout& form, const SheetTemplate& tpl, QWi
 			// a spin box in the language's style; what was used last time comes back (empty stays empty), the first time the default does
 			auto* e = new SheetNumberBox(f, locale);
 			double remembered = 0.0;
-			if (Pdf3D::parseSheetNumber(settings.contains(key) ? stored : f.defaultValue, QLocale::c(), &remembered)
-				|| (settings.contains(key) && Pdf3D::parseSheetNumber(stored, locale, &remembered)))
+			const bool wasStored = Pdf3DSettings::hasTemplateField(tpl.id, f.id);
+			if (Pdf3D::parseSheetNumber(wasStored ? stored : f.defaultValue, QLocale::c(), &remembered)
+				|| (wasStored && Pdf3D::parseSheetNumber(stored, locale, &remembered)))
 				e->setValue(std::clamp(remembered, f.minimum, f.maximum));
 			const QString unit = f.unit.isEmpty() ? QString()
 				: QCoreApplication::translate("Pdf3DExportDialog", ", unit %1").arg(f.unit);
@@ -195,13 +195,12 @@ QMap<QString, QString> SheetFieldEditors::values() const
 
 void SheetFieldEditors::save() const
 {
-	QSettings settings;
 	const QLocale locale = sheetFieldLocale();
 	for (auto it = _editors.constBegin(); it != _editors.constEnd(); ++it)
 	{
 		// Start from the template's date default (usually today) for each job.
 		if (!qobject_cast<const QDateEdit*>(it.value()))
-			settings.setValue(QStringLiteral("pdf3d/templates/%1/%2").arg(_templateId, it.key()), editorValue(it.value(), locale, false));
+			Pdf3DSettings::setTemplateField(_templateId, it.key(), editorValue(it.value(), locale, false));
 	}
 }
 

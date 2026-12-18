@@ -1,4 +1,4 @@
-#include "Pdf3DExportDialog.h"
+﻿#include "Pdf3DExportDialog.h"
 #include "ui_Pdf3DExportDialog.h"
 
 #include "Pdf3DExporter.h"
@@ -26,6 +26,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
+#include "Pdf3DSettings.h"
 #include <QSignalBlocker>
 #include <QTreeWidgetItem>
 #include <QTreeWidgetItemIterator>
@@ -99,16 +100,15 @@ Pdf3DExportDialog::Pdf3DExportDialog(const QString& defaultTitle, const QVector<
 	ui->verticalLayout->insertWidget(0, _reviewNotice, 0, Qt::AlignLeft);
 	connect(_reviewNotice, &QPushButton::clicked, this, [this, review] { ui->tabWidget->setCurrentWidget(review); });
 
-	QSettings settings;
-	restoreGeometry(settings.value(QStringLiteral("pdf3d/dialogGeometry2")).toByteArray());
+	restoreGeometry(Pdf3DSettings::dialogGeometry());
 	ui->titleEdit->setText(defaultTitle);
 	// Drawing number and revision belong to one drawing, so they start empty for each model (setDeclaredDrawingNumber() fills the number when the
 	// model declares one); author, company and scale are the user's and are remembered.
-	ui->authorEdit->setText(settings.value(QStringLiteral("pdf3d/author")).toString());
-	ui->companyEdit->setText(settings.value(QStringLiteral("pdf3d/company")).toString());
-	ui->scaleEdit->setText(settings.value(QStringLiteral("pdf3d/scale")).toString());
-	ui->partsListCheck->setChecked(settings.value(QStringLiteral("pdf3d/partsList"), true).toBool());
-	ui->viewButtonsCheck->setChecked(settings.value(QStringLiteral("pdf3d/viewButtons"), true).toBool());
+	ui->authorEdit->setText(Pdf3DSettings::author());
+	ui->companyEdit->setText(Pdf3DSettings::company());
+	ui->scaleEdit->setText(Pdf3DSettings::scale());
+	ui->partsListCheck->setChecked(Pdf3DSettings::partsList());
+	ui->viewButtonsCheck->setChecked(Pdf3DSettings::viewButtons());
 	ui->titleEdit->selectAll();
 
 	// the sheet template: built-in and user templates in a combo; the fields below follow the chosen one
@@ -146,12 +146,12 @@ Pdf3DExportDialog::Pdf3DExportDialog(const QString& defaultTitle, const QVector<
 	for (QLineEdit* edit : { ui->titleEdit, ui->drawingNumberEdit, ui->revisionEdit, ui->authorEdit, ui->companyEdit, ui->scaleEdit })
 		connect(edit, &QLineEdit::textChanged, this, [this]() { updatePreview(); });
 	connect(ui->notesEdit, &QPlainTextEdit::textChanged, this, [this]() { updatePreview(); });
-	reloadTemplates(settings.value(QStringLiteral("pdf3d/template")).toString());
+	reloadTemplates(Pdf3DSettings::templateId());
 
 	// Views the user unticked earlier (and views they switched the measurements off for) stay unticked: remembered by group and name,
 	// across documents. Everything else starts ticked.
-	const QStringList uncheckedViews = settings.value(QStringLiteral("pdf3d/viewsUnchecked")).toStringList();
-	const QStringList noOverlayViews = settings.value(QStringLiteral("pdf3d/viewsWithoutMeasurements")).toStringList();
+	const QStringList uncheckedViews = Pdf3DSettings::viewsUnchecked();
+	const QStringList noOverlayViews = Pdf3DSettings::viewsWithoutMeasurements();
 
 	// the views, grouped in the order the groups first appear
 	QTreeWidgetItem* group = nullptr;
@@ -238,8 +238,8 @@ Pdf3DExportDialog::Pdf3DExportDialog(const QString& defaultTitle, const QVector<
 		item->setData(kViewIndexRole, i);
 	}
 	ui->animationList->setCurrentRow(0);
-	ui->playbackCombo->setCurrentIndex(qBound(0, settings.value(QStringLiteral("pdf3d/animationPlayback"), 0).toInt(), 2));
-	ui->autoStartCheck->setChecked(settings.value(QStringLiteral("pdf3d/animationAutoStart"), true).toBool());
+	ui->playbackCombo->setCurrentIndex(qBound(0, Pdf3DSettings::animationPlayback(), 2));
+	ui->autoStartCheck->setChecked(Pdf3DSettings::animationAutoStart());
 	// the tab stays available even without clips, saying why there is nothing to pick
 	if (animations.isEmpty())
 		ui->animationIntroLabel->setText(tr("This model has no animation that moves parts. Make one in the Animations panel, or with Create Animation in the Exploded View panel, and it will be listed here."));
@@ -677,38 +677,34 @@ void Pdf3DExportDialog::done(int result)
 			return;
 		_outputPath = path;
 	}
-	QSettings settings;
-	settings.setValue(QStringLiteral("pdf3d/dialogGeometry2"), saveGeometry());
+	Pdf3DSettings::setDialogGeometry(saveGeometry());
 	if (result == QDialog::Accepted)
 	{
-		settings.remove(QStringLiteral("pdf3d/drawingNumber"));   // older versions remembered these two
-		settings.remove(QStringLiteral("pdf3d/revision"));
-		settings.setValue(QStringLiteral("pdf3d/author"), ui->authorEdit->text().trimmed());
-		settings.setValue(QStringLiteral("pdf3d/company"), ui->companyEdit->text().trimmed());
-		settings.setValue(QStringLiteral("pdf3d/scale"), ui->scaleEdit->text().trimmed());
-		settings.setValue(QStringLiteral("pdf3d/partsList"), ui->partsListCheck->isChecked());
-		settings.setValue(QStringLiteral("pdf3d/viewButtons"), ui->viewButtonsCheck->isChecked());
-		settings.setValue(QStringLiteral("pdf3d/template"), currentTemplateId());
+		Pdf3DSettings::Choices choices;
+		choices.author = ui->authorEdit->text().trimmed();
+		choices.company = ui->companyEdit->text().trimmed();
+		choices.scale = ui->scaleEdit->text().trimmed();
+		choices.partsList = ui->partsListCheck->isChecked();
+		choices.viewButtons = ui->viewButtonsCheck->isChecked();
+		choices.templateId = currentTemplateId();
 		_customFields.save();
 		// the view selection: forget what this list showed, then remember what is unticked in it (views of other documents stay)
-		QStringList unchecked = settings.value(QStringLiteral("pdf3d/viewsUnchecked")).toStringList();
-		QStringList noOverlays = settings.value(QStringLiteral("pdf3d/viewsWithoutMeasurements")).toStringList();
+		choices.viewsUnchecked = Pdf3DSettings::viewsUnchecked();
+		choices.viewsWithoutMeasurements = Pdf3DSettings::viewsWithoutMeasurements();
 		for (QTreeWidgetItemIterator it(ui->viewsTree); *it; ++it)
 		{
 			if (!(*it)->data(0, kViewIndexRole).isValid())
 				continue;
 			const QString key = (*it)->data(0, kViewKeyRole).toString();
-			unchecked.removeAll(key);
-			noOverlays.removeAll(key);
+			choices.viewsUnchecked.removeAll(key);
+			choices.viewsWithoutMeasurements.removeAll(key);
 			if ((*it)->checkState(0) != Qt::Checked)
-				unchecked.append(key);
+				choices.viewsUnchecked.append(key);
 			if ((*it)->checkState(2) != Qt::Checked)
-				noOverlays.append(key);
+				choices.viewsWithoutMeasurements.append(key);
 		}
-		settings.setValue(QStringLiteral("pdf3d/viewsUnchecked"), unchecked);
-		settings.setValue(QStringLiteral("pdf3d/viewsWithoutMeasurements"), noOverlays);
-		settings.setValue(QStringLiteral("pdf3d/animationPlayback"), ui->playbackCombo->currentIndex());
-		settings.setValue(QStringLiteral("pdf3d/animationAutoStart"), ui->autoStartCheck->isChecked());
-	}
-	QDialog::done(result);
+		choices.animationPlayback = ui->playbackCombo->currentIndex();
+		choices.animationAutoStart = ui->autoStartCheck->isChecked();
+		Pdf3DSettings::saveChoices(choices);
+	}	QDialog::done(result);
 }

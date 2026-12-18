@@ -1,4 +1,5 @@
-#include "SheetTemplateEditor.h"
+﻿#include "SheetTemplateEditor.h"
+#include "Pdf3DSettings.h"
 
 #include "SheetPreviewWidget.h"
 #include "ui_SheetTemplateEditor.h"
@@ -73,12 +74,8 @@ SheetTemplateEditor::SheetTemplateEditor(const SheetTemplate& tpl, const QMap<QS
 {
     buildUi();
 
-    QSettings settings;
-    restoreGeometry(settings.value(QStringLiteral("pdf3d/templateEditorGeometry2")).toByteArray());
-    connect(this, &QDialog::finished, this, [this]() {
-        QSettings s;
-        s.setValue(QStringLiteral("pdf3d/templateEditorGeometry2"), saveGeometry());
-    });
+    restoreGeometry(Pdf3DSettings::templateEditorGeometry());
+    connect(this, &QDialog::finished, this, [this]() { Pdf3DSettings::setTemplateEditorGeometry(saveGeometry()); });
 
     loadPage();
     loadLogo();
