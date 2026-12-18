@@ -1,5 +1,6 @@
 ﻿#include "ImportSettings.h"
 #include "GeneralSettings.h"
+#include "ExportSettings.h"
 #include "ViewportSettings.h"
 #include "Workbench/WorkbenchDensity.h"
 #include "FloatingPanelDialog.h"
@@ -6457,8 +6458,7 @@ void ModelViewer::exportModelDialog()
 
 	// --- Filename dialog ----------------------------------------------------------
 	// The dialog opens with the format used last (3D PDF for File > Save as 3D PDF), else glTF binary, else the first format.
-	QSettings exportFilterSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	QString selectedFilter = exportFilterSettings.value(QStringLiteral("Export/lastFilter")).toString();
+	QString selectedFilter = ExportSettings::lastFilter();
 	if (!filters.contains(selectedFilter))
 	{
 		selectedFilter = filters.value(0);
@@ -6497,7 +6497,6 @@ void ModelViewer::exportModelDialog()
 		{ QStringLiteral("ft"), tr("Feet"), 0.3048 } };
 
 	// The system's save dialog on Windows (Qt's own elsewhere) with the unit and up-axis choices in it.
-	QSettings exportOptionSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 	ExportFileDialog::Request dialogRequest;
 	dialogRequest.title = tr("Export Model");
 	dialogRequest.directory = _lastOpenedDir;
@@ -6507,10 +6506,10 @@ void ModelViewer::exportModelDialog()
 	dialogRequest.formatIndex = std::max(0, static_cast<int>(filters.indexOf(selectedFilter)));
 	for (const UnitChoice& choice : unitChoices)
 		dialogRequest.units.append({ choice.key, choice.label });
-	dialogRequest.unitKey = exportOptionSettings.value(QStringLiteral("Export/unitChoice"), QStringLiteral("scene")).toString();
+	dialogRequest.unitKey = ExportSettings::unitChoice();
 	dialogRequest.upAxes = { { QStringLiteral("default"), tr("Format default") },
 		{ QStringLiteral("scene"), tr("As in the scene") }, { QStringLiteral("y"), tr("Y up") }, { QStringLiteral("z"), tr("Z up") } };
-	dialogRequest.upKey = exportOptionSettings.value(QStringLiteral("Export/upAxisChoice"), QStringLiteral("default")).toString();
+	dialogRequest.upKey = ExportSettings::upAxisChoice();
 	dialogRequest.stateFor = [&](int formatIndex) {
 		ExportFileDialog::State state;
 		const QString id = (formatIndex >= 0 && formatIndex < dialogRequest.formats.size()) ? dialogRequest.formats[formatIndex].id : QString();
@@ -6536,8 +6535,8 @@ void ModelViewer::exportModelDialog()
 	selectedFilter = dialogRequest.formats.value(dialogResult.formatIndex).label;
 	const QString exportUnitKey = dialogResult.unitKey;
 	const QString exportUpKey = dialogResult.upKey;
-	exportOptionSettings.setValue(QStringLiteral("Export/unitChoice"), exportUnitKey);
-	exportOptionSettings.setValue(QStringLiteral("Export/upAxisChoice"), exportUpKey);
+	ExportSettings::setUnitChoice(exportUnitKey);
+	ExportSettings::setUpAxisChoice(exportUpKey);
 
 	if (fileName.isEmpty())
 		return;
@@ -6565,7 +6564,7 @@ void ModelViewer::exportModelDialog()
 		}
 	}
 
-	exportFilterSettings.setValue(QStringLiteral("Export/lastFilter"), selectedFilter);
+	ExportSettings::setLastFilter(selectedFilter);
 	const QString extToAppend = filterToExtension.value(selectedFilter);
 	if (!extToAppend.isEmpty() && !fileName.endsWith("." + extToAppend, Qt::CaseInsensitive))
 		fileName += "." + extToAppend;
@@ -6673,8 +6672,7 @@ void ModelViewer::exportModelDialog()
 	if (!selectedSourceFile.isEmpty())
 		allowedSourceFiles << selectedSourceFile;
 
-	QSettings exportModeSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-	const bool exportSelectedOnly = !exportModeSettings.value("radioButtonExportScene", true).toBool();
+	const bool exportSelectedOnly = ExportSettings::exportSelectedOnly();
 
 	QSet<QUuid> selectedMeshUuidSet;
 	if (exportSelectedOnly)
@@ -7047,16 +7045,14 @@ double printMillimetersPerWorldUnit(SceneMesh* mesh, SceneGraph* graph, const QJ
 	return lengthUnitToMillimeters(resolved.unit) / scale;
 }
 
-const auto kOpenSavedSheetKey = QStringLiteral("Export/openSavedSheet");
-
 bool openSavedSheetByDefault()
 {
-	return QSettings().value(kOpenSavedSheetKey, false).toBool();
+	return ExportSettings::openSavedSheet();
 }
 
 void handleSavedSheet(QWidget* parent, const QString& path, QLatin1String extension, bool open)
 {
-	QSettings().setValue(kOpenSavedSheetKey, open);
+	ExportSettings::setOpenSavedSheet(open);
 	if (!open)
 		return;
 
@@ -7341,7 +7337,7 @@ void ModelViewer::printView(bool publish)
 			dialog.rememberPublishedOutput();
 			MainWindow::showStatusMessage(tr("Saved SVG sheets to %1").arg(QDir::toNativeSeparators(folder)), 6000);
 			const bool open = dialog.openAfterSaving();
-			QSettings().setValue(kOpenSavedSheetKey, open);
+			ExportSettings::setOpenSavedSheet(open);
 			if (open && !QDesktopServices::openUrl(QUrl::fromLocalFile(folder)))
 				QMessageBox::warning(this, caption, tr("The sheets were saved to %1, but the folder could not be opened.").arg(folder));
 			return;

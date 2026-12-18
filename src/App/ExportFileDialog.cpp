@@ -1,4 +1,5 @@
-#include "ExportFileDialog.h"
+﻿#include "ExportFileDialog.h"
+#include "ExportSettings.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -41,7 +42,6 @@ int indexOfKey(const QList<Choice>& choices, const QString& key)
 // ---- Qt's own dialog: the fallback, and the dialog on other platforms ------------------------------------------------------------------
 Result runQtDialog(QWidget* parent, const Request& request)
 {
-    QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
     QFileDialog dialog(parent, request.title, request.directory);
     dialog.setAcceptMode(QFileDialog::AcceptSave);
     dialog.setFileMode(QFileDialog::AnyFile);
@@ -54,7 +54,7 @@ Result runQtDialog(QWidget* parent, const Request& request)
     if (request.formatIndex >= 0 && request.formatIndex < filters.size())
         dialog.selectNameFilter(filters[request.formatIndex]);
     dialog.selectFile(request.fileName);
-    dialog.restoreGeometry(settings.value(QStringLiteral("Export/fileDialogGeometry")).toByteArray());
+    dialog.restoreGeometry(ExportSettings::fileDialogGeometry());
 
     QWidget* optionsRow = new QWidget(&dialog);
     QGridLayout* layout = new QGridLayout(optionsRow);
@@ -91,7 +91,7 @@ Result runQtDialog(QWidget* parent, const Request& request)
         grid->addWidget(optionsRow, grid->rowCount(), 0, 1, std::max(1, grid->columnCount()));
 
     const int code = dialog.exec();
-    settings.setValue(QStringLiteral("Export/fileDialogGeometry"), dialog.saveGeometry());
+    ExportSettings::setFileDialogGeometry(dialog.saveGeometry());
     Result result;
     if (code != QDialog::Accepted || dialog.selectedFiles().isEmpty())
         return result;
