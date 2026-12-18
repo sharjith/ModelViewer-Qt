@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <QWidget>
 class ViewToolbar;
 class ToolsToolbar;
@@ -36,6 +36,7 @@ private:
     void applyPinned(bool pinned);
     void updatePinButton();
     // The tabs in order: File, Standard, Tools, Visualization.
+    void retranslateTabs();
     static constexpr int kFileTab = 0, kStandardTab = 1, kToolsTab = 2, kVisualizationTab = 3;
     QWidget* _viewport;
     FileToolbar* _file;

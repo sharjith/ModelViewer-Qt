@@ -14,6 +14,7 @@
 #include <QApplication>
 #include <QCursor>
 #include <QEvent>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QPainter>
@@ -63,17 +64,18 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     // Paint the translucent backing once, at the shared container level.
     setAutoFillBackground(false);
     setStyleSheet(QStringLiteral(
-        "QToolTip { color: #ffffff; background-color: #2a82da; border: 1px solid white; }"
+        "QToolTip { color: #ffffff; background-color: #0f766e; border: 1px solid white; }"
         "QWidget#tabbedViewportToolbar { background: rgba(255, 255, 255, 100); border: 1px solid rgba(100, 100, 100, 160); border-radius: 5px; }"
         "QStackedWidget#toolbarPages { background: transparent; border: none; }"
+        // The groups are one segmented control: a single soft track, the chosen segment raised in it.
+        "QFrame#toolbarSegment { background: rgba(30, 41, 59, 28); border: none; border-radius: 13px; }"
         "QTabBar#toolbarTabs { background: transparent; }"
-        "QTabBar#toolbarTabs::tab { color: #1f4e79; background: rgba(215, 235, 250, 220); border: 1px solid rgba(42, 130, 218, 140); border-radius: 4px; padding: 3px 22px; font-size: 12px; }"
-        "QTabBar#toolbarTabs::tab:hover { background: #c2e1f7; }"
-        "QTabBar#toolbarTabs::tab:selected { color: #ffffff; background: #2a82da; border-color: #ffffff; }"
+        "QTabBar#toolbarTabs::tab { color: #334155; background: transparent; border: 1px solid transparent; border-radius: 11px; padding: 3px 16px; margin: 0; font-size: 12px; font-weight: 500; }"
+        "QTabBar#toolbarTabs::tab:hover { background: rgba(255, 255, 255, 130); }"
+        "QTabBar#toolbarTabs::tab:selected { color: #0f766e; background: #ffffff; border-color: rgba(15, 118, 110, 120); }"
         "QToolButton#toolbarPin { background: transparent; border: 1px solid transparent; border-radius: 4px; }"
-        "QToolButton#toolbarPin:hover { background: rgba(0, 120, 215, 50); }"
-        "QToolButton#toolbarPin:checked { background: rgba(0, 120, 215, 70); border-color: rgba(0, 120, 215, 150); }"));
-    auto* layout = new QVBoxLayout(this);
+        "QToolButton#toolbarPin:hover { background: rgba(15, 118, 110, 50); }"
+        "QToolButton#toolbarPin:checked { background: rgba(15, 118, 110, 70); border-color: rgba(15, 118, 110, 150); }"));    auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(3, 2, 3, 2);
     layout->setSpacing(0);
     auto* tabsRow = new QHBoxLayout;
@@ -82,10 +84,11 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     _tabs->setAutoFillBackground(false);
     _tabs->setExpanding(false);
     _tabs->setDrawBase(false);
-    _tabs->addTab(tr("File"));
-    _tabs->addTab(tr("Standard"));
-    _tabs->addTab(tr("Tools"));
-    _tabs->addTab(tr("Visualization"));
+    // Named by what the person is doing, not by menu: Project (new, open, save, export, print), View (cameras, display, selection),
+    // Model (analyse and edit meshes), Visualize (ray tracing, simulation, plots). The positions are unchanged, so the stored tab still fits.
+    for (int i = 0; i < 4; ++i)
+        _tabs->addTab(QString());
+    retranslateTabs();
     _pinButton = new QToolButton(this);
     _pinButton->setObjectName(QStringLiteral("toolbarPin"));
     _pinButton->setCheckable(true);
@@ -96,7 +99,13 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     // Balance the pin's width so the tabs remain centred in the toolbar.
     tabsRow->addSpacing(26);
     tabsRow->addStretch();
-    tabsRow->addWidget(_tabs);
+    auto* segment = new QFrame(this);
+    segment->setObjectName(QStringLiteral("toolbarSegment"));
+    auto* segmentLayout = new QHBoxLayout(segment);
+    segmentLayout->setContentsMargins(2, 2, 2, 2);
+    segmentLayout->setSpacing(0);
+    segmentLayout->addWidget(_tabs);
+    tabsRow->addWidget(segment);
     tabsRow->addStretch();
     tabsRow->addWidget(_pinButton);
     layout->addLayout(tabsRow);
@@ -137,10 +146,7 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     connect(_tools, &ToolsToolbar::commandRequested, this, &TabbedViewportToolbar::commandRequested);
     connect(_tools, &ToolsToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this]() {
-        _tabs->setTabText(kFileTab, tr("File"));
-        _tabs->setTabText(kStandardTab, tr("Standard"));
-        _tabs->setTabText(kToolsTab, tr("Tools"));
-        _tabs->setTabText(kVisualizationTab, tr("Visualization"));
+        retranslateTabs();
         updatePinButton();
         reposition();
     });
@@ -354,6 +360,18 @@ void TabbedViewportToolbar::applyPinned(bool pinned)
     if (pinned) reveal();
     else _hideTimer->start();
     if (changed) emit pinnedChanged(pinned);
+}
+
+void TabbedViewportToolbar::retranslateTabs()
+{
+    _tabs->setTabText(kFileTab, tr("Project"));
+    _tabs->setTabText(kStandardTab, tr("View"));
+    _tabs->setTabText(kToolsTab, tr("Model"));
+    _tabs->setTabText(kVisualizationTab, tr("Visualize"));
+    _tabs->setTabToolTip(kFileTab, tr("New, open, save, import, export and print"));
+    _tabs->setTabToolTip(kStandardTab, tr("Cameras, views, display modes and selection"));
+    _tabs->setTabToolTip(kToolsTab, tr("Analyse and edit meshes"));
+    _tabs->setTabToolTip(kVisualizationTab, tr("Ray tracing, simulation and plots"));
 }
 
 void TabbedViewportToolbar::setPinnedPreference(bool pinned)
