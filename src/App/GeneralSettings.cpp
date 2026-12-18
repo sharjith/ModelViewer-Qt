@@ -15,4 +15,7 @@ namespace GeneralSettings
 
 	bool navigationPanelPinned() { return QSettings().value(QStringLiteral("NavigationPanelPinned"), true).toBool(); }
 	void setNavigationPanelPinned(bool pinned) { QSettings().setValue(QStringLiteral("NavigationPanelPinned"), pinned); }
+
+	bool documentsInTitleBar() { return QSettings().value(QStringLiteral("UI/documentsInTitleBar"), false).toBool(); }
+	void setDocumentsInTitleBar(bool inTitleBar) { QSettings().setValue(QStringLiteral("UI/documentsInTitleBar"), inTitleBar); }
 }

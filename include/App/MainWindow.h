@@ -329,6 +329,8 @@ private:
 	WorkbenchDocumentTabs* _docTabs = nullptr;
 	QToolBar* _workbenchTabsRow = nullptr;
 	class TopBar* _topBar = nullptr; // Classic's top row: menu button, ribbon groups, document tabs
+	class WindowChrome* _chrome = nullptr; // lets the top row act as the title bar (Windows, optional)
+	void applyTitleBarMode();
 	QWidget* _mdiClip = nullptr;
 	QDockWidget* _propertiesDock = nullptr;
 	QDockWidget* _environmentDock = nullptr;

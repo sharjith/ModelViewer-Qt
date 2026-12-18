@@ -50,6 +50,7 @@
 #include "ViewportWidget.h"
 #include "RibbonState.h"
 #include "TopBar.h"
+#include "WindowChrome.h"
 #include "ToolsToolbar.h"
 #include <QtOpenGL>
 #include <QProgressBar>
@@ -1156,6 +1157,10 @@ void MainWindow::setupWorkbenchUi()
 	addToolBar(Qt::TopToolBarArea, _topBar);
 	addToolBarBreak(Qt::TopToolBarArea);
 	connect(_topBar, &TopBar::documentTabsChanged, this, &MainWindow::updateMdiClip);
+	connect(_topBar, &TopBar::documentsInTitleBarRequested, this, [this](bool inTitleBar) {
+		GeneralSettings::setDocumentsInTitleBar(inTitleBar);
+		applyTitleBarMode();
+	});
 	_topBar->documentTabs()->bar()->installEventFilter(this); // tab tooltips (file path)
 	connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, &MainWindow::updateViewMenus);
 
@@ -1387,6 +1392,7 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled && !_workbenchTabsRow->property("unused").toBool());
 	if (enabled) RibbonState::instance().setOpen(false);
 	updateMdiClip();
+	applyTitleBarMode();
 	updateWorkbenchRailVisibility();
 	updateWorkbenchCompactness();
 	if (_inspector) _inspector->setWorkbenchEnabled(enabled); // dock chrome, header, tabs, card style, width
@@ -3966,10 +3972,25 @@ void MainWindow::on_actionAbout_triggered(bool /*checked*/)
 	dlg.exec();
 }
 
+// Document tabs in the title bar (Classic, Windows, setting): the window's client area reaches over the title bar and the top row's empty part is
+// its drag area. The Workbench has its own header, so it always has the normal title bar.
+void MainWindow::applyTitleBarMode()
+{
+	if (!_topBar || !_chrome) return;
+	const bool inTitleBar = WindowChrome::isSupported() && GeneralSettings::documentsInTitleBar() && !_workbenchEnabled;
+	_chrome->setEnabled(inTitleBar);
+	_topBar->setDocumentsInTitleBar(inTitleBar);
+}
+
 void MainWindow::showEvent(QShowEvent* event)
 {
 	QWidget::showEvent(event);
-	// After the first layout pass, so the splitter and the panels have their real sizes.
+	if (!_chrome) {
+		_chrome = new WindowChrome(this, [this](const QPoint& windowPosition) {
+			return _topBar && _topBar->isVisible() && _topBar->isDragArea(_topBar->mapFrom(this, windowPosition));
+		});
+		applyTitleBarMode();
+	}	// After the first layout pass, so the splitter and the panels have their real sizes.
 	if (_inspector) _inspector->setDocumentPresent(_activeDocument != nullptr); // restored window state must not reopen it
 	if (_inspector && !_inspector->widthFitted())
 		QTimer::singleShot(0, this, [this]() { _inspector->fitWidth(); });

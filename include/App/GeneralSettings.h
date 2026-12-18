@@ -19,4 +19,8 @@ namespace GeneralSettings
 
 	bool navigationPanelPinned();               // shared by all documents, default pinned
 	void setNavigationPanelPinned(bool pinned);
+
+	// Classic layout, Windows: the document tabs sit in the title bar, Chrome style (off by default).
+	bool documentsInTitleBar();
+	void setDocumentsInTitleBar(bool inTitleBar);
 }
