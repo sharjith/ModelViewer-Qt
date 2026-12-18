@@ -90,6 +90,7 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     RibbonState& state = RibbonState::instance();
     connect(&state, &RibbonState::tabChanged, this, &TabbedViewportToolbar::applyTab);
     connect(&state, &RibbonState::openChanged, this, &TabbedViewportToolbar::applyOpen);
+    connect(&state, &RibbonState::pinnedChanged, this, [this]() { update(); });
     connect(_file, &FileToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
     connect(_tools, &ToolsToolbar::commandRequested, this, &TabbedViewportToolbar::commandRequested);
     connect(_tools, &ToolsToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
@@ -276,7 +277,9 @@ void TabbedViewportToolbar::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     QColor panel = palette().color(QPalette::Window);
-    panel.setAlpha(90); // translucent, like the floating toolbar it replaces
+    // Floating over the model it is nearly clear; pinned open it sits above the viewport, where there is nothing to see through to (and a clear
+    // panel would leave remnants of what was drawn there before), so it is solid.
+    panel.setAlpha(RibbonState::instance().isPinned() ? 255 : 28);
     painter.fillRect(rect(), panel);
     painter.setPen(QColor(128, 128, 128, 120));
     painter.drawLine(0, height() - 1, width(), height() - 1);
