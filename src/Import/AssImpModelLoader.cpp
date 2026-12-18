@@ -1,4 +1,5 @@
-﻿#include "AssImpModelLoader.h"
+#include "ImportSettings.h"
+#include "AssImpModelLoader.h"
 #include "Jt/JtLengthUnit.h"
 
 #include "BRepToAssimpConverter.h"
@@ -975,10 +976,9 @@ AssImpModelLoader::AssImpModelLoader() : QObject(),
 	connect(_progHandler, SIGNAL(fileReadProcessed(float)), this, SLOT(processFileReadProgress(float)));
 
 	{
-		const QSettings importSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		_autoOrient = importSettings.value("assimpAutoOrientCheckBox", true).toBool();
+		_autoOrient = ImportSettings::assimpAutoOrient();
 		// Settings > Import/Export > Auto Scale Models (default on): a loader is created per import, so a change applies to the next one.
-		_autoScale = importSettings.value("assimpAutoScaleCheckBox", true).toBool();
+		_autoScale = ImportSettings::assimpAutoScale();
 	}
 }
 
@@ -1495,9 +1495,9 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			ThreeDXml::Options options;
 			// MODELVIEWER_3DXML_STRICT=1 restores all-or-nothing: an unreadable representation fails the import.
 			// The Settings dialog (Import Export tab, 3DXML Importer group) sets the defaults; the environment variables override them.
-			options.strict = QSettings().value(QStringLiteral("threeDxmlStrict"), false).toBool()
+			options.strict = ImportSettings::threeDxmlStrict()
 				|| qEnvironmentVariableIntValue("MODELVIEWER_3DXML_STRICT") != 0;
-			{ const int threads = QSettings().value(QStringLiteral("threeDxmlThreads"), 0).toInt(); if (threads >= 0) options.threads = unsigned(threads); }
+			{ const int threads = ImportSettings::threeDxmlThreads(); if (threads >= 0) options.threads = unsigned(threads); }
 			{ bool ok = false; const int threads = qEnvironmentVariableIntValue("MODELVIEWER_3DXML_THREADS", &ok); if (ok && threads >= 0) options.threads = unsigned(threads); }
 			options.cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
 			options.progress = [this, &fi, building = false](const QString& stage, int done, int total) mutable {
@@ -1540,7 +1540,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 		// to the camera through the scene metadata, and metersPerUnit becomes the file's declared unit.
 		try {
 			UsdImport::Options options;
-			{ const int cap = QSettings().value(QStringLiteral("usdMaxVariantMeshes"), 4000).toInt(); if (cap > 0) options.maxVariantMeshes = size_t(cap); }
+			{ const int cap = ImportSettings::usdMaxVariantMeshes(); if (cap > 0) options.maxVariantMeshes = size_t(cap); }
 			options.cancelled = [this] { return _loadingCancelled || MainWindow::isFileLoadCancelRequested(); };
 			options.progress = [this](int permille) { emit fileReadProcessed(permille / 1000.0f); };
 			MainWindow::showStatusMessage(QObject::tr("Reading the USD file: %1").arg(fi.fileName()));
@@ -1612,7 +1612,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			// By default a body that cannot be built is skipped and shown in the tree with the reason; the strict
 			// setting (or MODELVIEWER_INVENTOR_STRICT=1) restores all-or-nothing. If no body can be built the
 			// first error is thrown either way.
-			const bool strict = QSettings().value(QStringLiteral("inventorStrict"), false).toBool()
+			const bool strict = ImportSettings::inventorStrict()
 				|| qEnvironmentVariableIntValue("MODELVIEWER_INVENTOR_STRICT") != 0;
 			// The progress bar covers the whole read: the saved bodies take the first 70 % (of a large part's time), the
 			// pre-tessellation of the shapes the next 20 %, and the conversion into the scene the rest.
@@ -1857,7 +1857,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			};
 			// The same strict setting as for parts: a component that cannot be loaded fails the import instead of being shown
 			// as an error item in the tree.
-			options.strict = QSettings().value(QStringLiteral("inventorStrict"), false).toBool()
+			options.strict = ImportSettings::inventorStrict()
 				|| qEnvironmentVariableIntValue("MODELVIEWER_INVENTOR_STRICT") != 0;
 			options.converter = &brep();
 			Inventor::AssemblySceneResult built = Inventor::buildAssemblyScene(fi.absoluteFilePath(), options);
@@ -2015,12 +2015,11 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 		bool isGltfFile = qPathCheck.endsWith(".gltf", Qt::CaseInsensitive) ||
 		                  qPathCheck.endsWith(".glb",  Qt::CaseInsensitive);
 
-		QSettings importSettings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		const bool wantGenNormals       = importSettings.value("assimpGenNormalsCheckBox", true).toBool();
-		const bool wantSmoothNormals    = importSettings.value("assimpSmoothNormalsCheckBox", true).toBool();
-		const bool wantCalcTangents     = importSettings.value("assimpCalcTangentsCheckBox", true).toBool();
-		const bool wantOptimizeMesh     = importSettings.value("assimpOptimizeMeshCheckBox", true).toBool();
-		const bool wantRemoveDuplicates = importSettings.value("assimpRemoveDuplicatesCheckBox", true).toBool();
+		const bool wantGenNormals       = ImportSettings::assimpGenNormals();
+		const bool wantSmoothNormals    = ImportSettings::assimpSmoothNormals();
+		const bool wantCalcTangents     = ImportSettings::assimpCalcTangents();
+		const bool wantOptimizeMesh     = ImportSettings::assimpOptimizeMesh();
+		const bool wantRemoveDuplicates = ImportSettings::assimpRemoveDuplicates();
 
 		unsigned int importFlags = aiProcess_ImproveCacheLocality |
 			aiProcess_Triangulate |
@@ -2202,8 +2201,7 @@ void AssImpModelLoader::loadModel(string path, const bool& progressiveLoading)
 			return;
 		}
 
-		QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());				
-		bool remember = settings.value("RememberUVMethod", false).toBool();
+		bool remember = ImportSettings::rememberUVMethod();
 		if (_sceneStats.totalTriangles > 100000 &&
 			(_selectedUVMethod == UVMethod::AngleBasedSmartUV || _selectedUVMethod == UVMethod::SmartProject) &&
 			remember)

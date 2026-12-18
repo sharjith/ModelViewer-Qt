@@ -1,5 +1,6 @@
 #include "LanguageManager.h"
 #include "BackgroundSettings.h"
+#include "ImportSettings.h"
 #include "Logger.h"
 #include "PathUtils.h"
 #include "SettingsDialog.h"
@@ -461,12 +462,12 @@ void SettingsDialog::applySettings()
     // UV Generation Tab
     // angleThreshold/preserveAspectRatio/enableRelaxation/enablePacking are the exact
     // keys UVGenerationDialog itself reads/writes — this tab edits its defaults directly.
-    settings.setValue("UVMethod", uv_methodIndex);
+    ImportSettings::setUvMethod(uv_methodIndex);
     settings.setValue("angleThreshold", static_cast<float>(uv_angleThreshold));
     settings.setValue("preserveAspectRatio", uv_preserveUVs);
     settings.setValue("enablePacking", uv_autoPackUVs);
     settings.setValue("enableRelaxation", uv_relaxUVs);
-    settings.setValue("RememberUVMethod", uv_rememberUV);
+    ImportSettings::setRememberUVMethod(uv_rememberUV);
 
     // Import/Export Tab - OpenCascade
     settings.setValue("linearDeflectionSpinBox", import_linearDeflection);
@@ -475,13 +476,13 @@ void SettingsDialog::applySettings()
     settings.setValue("keepColorGroupsSeparateCheckBox", import_keepColorGroupsSeparate);
 
     // Import/Export Tab - Assimp
-    settings.setValue("assimpGenNormalsCheckBox", import_assimpGenNormals);
-    settings.setValue("assimpSmoothNormalsCheckBox", import_assimpSmoothNormals);
-    settings.setValue("assimpCalcTangentsCheckBox", import_assimpCalcTangents);
-    settings.setValue("assimpOptimizeMeshCheckBox", import_assimpOptimizeMesh);
-    settings.setValue("assimpRemoveDuplicatesCheckBox", import_assimpRemoveDuplicates);
-    settings.setValue("assimpAutoOrientCheckBox", import_assimpAutoOrientModel);
-    settings.setValue("assimpAutoScaleCheckBox", import_assimpAutoScaleModel);
+    ImportSettings::setAssimpGenNormals(import_assimpGenNormals);
+    ImportSettings::setAssimpSmoothNormals(import_assimpSmoothNormals);
+    ImportSettings::setAssimpCalcTangents(import_assimpCalcTangents);
+    ImportSettings::setAssimpOptimizeMesh(import_assimpOptimizeMesh);
+    ImportSettings::setAssimpRemoveDuplicates(import_assimpRemoveDuplicates);
+    ImportSettings::setAssimpAutoOrient(import_assimpAutoOrientModel);
+    ImportSettings::setAssimpAutoScale(import_assimpAutoScaleModel);
 
 	// Import/Export Tab - Export
 	settings.setValue("radioButtonExportScene", export_exportScene);
@@ -513,11 +514,11 @@ void SettingsDialog::applySettings()
     settings.setValue("jtLodMaterialVariants", ui->jtLodMaterialVariantsCheckBox->isChecked());
     settings.setValue("jtExactBRep", ui->jtExactBRepCheckBox->isChecked());
     settings.setValue("jtStrict", ui->jtStrictCheckBox->isChecked());
-    settings.setValue("threeDxmlStrict", ui->threeDxmlStrictCheckBox->isChecked());
-    settings.setValue("threeDxmlThreads", ui->threeDxmlThreadsSpinBox->value());
+    ImportSettings::setThreeDxmlStrict(ui->threeDxmlStrictCheckBox->isChecked());
+    ImportSettings::setThreeDxmlThreads(ui->threeDxmlThreadsSpinBox->value());
     settings.setValue("threeDxmlParallelMin", ui->threeDxmlParallelMinSpinBox->value());
-    settings.setValue("inventorStrict", ui->inventorStrictCheckBox->isChecked());
-    settings.setValue("usdMaxVariantMeshes", ui->usdMaxVariantMeshesSpinBox->value());
+    ImportSettings::setInventorStrict(ui->inventorStrictCheckBox->isChecked());
+    ImportSettings::setUsdMaxVariantMeshes(ui->usdMaxVariantMeshesSpinBox->value());
     settings.setValue("xtSchemaDir", xtSchemaFolderList().join(QLatin1Char(';')));
 
     if (general_showTutorialLauncher)
@@ -1061,7 +1062,7 @@ void SettingsDialog::loadSettings()
         const int idx = ui->comboBoxDefaultMaterial->findData(sval);
         ui->comboBoxDefaultMaterial->setCurrentIndex(idx >= 0 ? idx : 0);
     }
-    iVal = settings.value("UVMethod", ui->comboUVMethod->currentIndex()).toInt();
+    iVal = ImportSettings::uvMethod(ui->comboUVMethod->currentIndex());
     ui->comboUVMethod->setCurrentIndex(iVal);
     double dVal = settings.value("angleThreshold", ui->spinAngleThreshold->value()).toDouble();
     ui->spinAngleThreshold->setValue(dVal);
@@ -1071,7 +1072,7 @@ void SettingsDialog::loadSettings()
     ui->checkAutoPackUVs->setChecked(bVal);
     bVal = settings.value("enableRelaxation", ui->checkRelaxUVs->isChecked()).toBool();
     ui->checkRelaxUVs->setChecked(bVal);
-    bVal = settings.value("RememberUVMethod", ui->checkRememberUV->isChecked()).toBool();
+    bVal = ImportSettings::rememberUVMethod(ui->checkRememberUV->isChecked());
     ui->checkRememberUV->setChecked(bVal);
     dVal = settings.value("linearDeflectionSpinBox", ui->linearDeflectionSpinBox->value()).toDouble();
     ui->linearDeflectionSpinBox->setValue(dVal);
@@ -1081,19 +1082,19 @@ void SettingsDialog::loadSettings()
     ui->healUntessellatedFacesCheckBox->setChecked(bVal);
     bVal = settings.value("keepColorGroupsSeparateCheckBox", ui->keepColorGroupsSeparateCheckBox->isChecked()).toBool();
     ui->keepColorGroupsSeparateCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpGenNormalsCheckBox", ui->assimpGenNormalsCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpGenNormals(ui->assimpGenNormalsCheckBox->isChecked());
     ui->assimpGenNormalsCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpSmoothNormalsCheckBox", ui->assimpSmoothNormalsCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpSmoothNormals(ui->assimpSmoothNormalsCheckBox->isChecked());
     ui->assimpSmoothNormalsCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpCalcTangentsCheckBox", ui->assimpCalcTangentsCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpCalcTangents(ui->assimpCalcTangentsCheckBox->isChecked());
     ui->assimpCalcTangentsCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpOptimizeMeshCheckBox", ui->assimpOptimizeMeshCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpOptimizeMesh(ui->assimpOptimizeMeshCheckBox->isChecked());
     ui->assimpOptimizeMeshCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpRemoveDuplicatesCheckBox", ui->assimpRemoveDuplicatesCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpRemoveDuplicates(ui->assimpRemoveDuplicatesCheckBox->isChecked());
     ui->assimpRemoveDuplicatesCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpAutoOrientCheckBox", ui->assimpAutoOrientCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpAutoOrient(ui->assimpAutoOrientCheckBox->isChecked());
     ui->assimpAutoOrientCheckBox->setChecked(bVal);
-    bVal = settings.value("assimpAutoScaleCheckBox", ui->assimpAutoScaleCheckBox->isChecked()).toBool();
+    bVal = ImportSettings::assimpAutoScale(ui->assimpAutoScaleCheckBox->isChecked());
     ui->assimpAutoScaleCheckBox->setChecked(bVal);
 	bVal = settings.value("radioButtonExportScene", ui->radioButtonExportScene->isChecked()).toBool();
 	ui->radioButtonExportScene->setChecked(bVal);
@@ -1126,11 +1127,11 @@ void SettingsDialog::loadSettings()
     ui->jtLodMaterialVariantsCheckBox->setChecked(settings.value("jtLodMaterialVariants", false).toBool());
     ui->jtExactBRepCheckBox->setChecked(settings.value("jtExactBRep", false).toBool());
     ui->jtStrictCheckBox->setChecked(settings.value("jtStrict", false).toBool());
-    ui->threeDxmlStrictCheckBox->setChecked(settings.value("threeDxmlStrict", false).toBool());
-    ui->threeDxmlThreadsSpinBox->setValue(settings.value("threeDxmlThreads", 0).toInt());
+    ui->threeDxmlStrictCheckBox->setChecked(ImportSettings::threeDxmlStrict());
+    ui->threeDxmlThreadsSpinBox->setValue(ImportSettings::threeDxmlThreads());
     ui->threeDxmlParallelMinSpinBox->setValue(settings.value("threeDxmlParallelMin", 8).toInt());
-    ui->inventorStrictCheckBox->setChecked(settings.value("inventorStrict", false).toBool());
-    ui->usdMaxVariantMeshesSpinBox->setValue(settings.value("usdMaxVariantMeshes", 4000).toInt());
+    ui->inventorStrictCheckBox->setChecked(ImportSettings::inventorStrict());
+    ui->usdMaxVariantMeshesSpinBox->setValue(ImportSettings::usdMaxVariantMeshes());
     ui->xtSchemaDirList->clear();
     for (const QString& folder : settings.value("xtSchemaDir").toString().split(QLatin1Char(';'), Qt::SkipEmptyParts))
         if (!folder.trimmed().isEmpty())
@@ -1613,8 +1614,8 @@ void SettingsDialog::on_checkRememberUV_stateChanged()
 void SettingsDialog::on_buttonResetUVPrompt_clicked()
 {
     QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-    settings.remove("UVMethod");
-    settings.remove("RememberUVMethod");
+    ImportSettings::clearUvMethod();
+    ImportSettings::clearRememberUVMethod();
 
     qDebug() << "UV Prompt settings have been reset.";
     QMessageBox::information(this, tr("Settings Reset"), tr("UV Prompt settings have been cleared."));

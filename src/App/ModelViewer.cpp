@@ -1,3 +1,4 @@
+#include "ImportSettings.h"
 #include "Workbench/WorkbenchDensity.h"
 #include "FloatingPanelDialog.h"
 #include "ImportDiagnostics.h"
@@ -2449,10 +2450,10 @@ void ModelViewer::dropEvent(QDropEvent* event)
 			{
 				UVMethod method;
 				QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-				bool remember = settings.value("RememberUVMethod", false).toBool();
+				bool remember = ImportSettings::rememberUVMethod();
 				if (remember)
 				{
-					int value = settings.value("UVMethod", static_cast<int>(UVMethod::None)).toInt();
+					int value = ImportSettings::uvMethod(static_cast<int>(UVMethod::None));
 					method = static_cast<UVMethod>(value);
 				}
 				else
@@ -8070,10 +8071,10 @@ bool ModelViewer::loadFile(const QString& fileName)
 	{
 		UVMethod method;
 		QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		bool remember = settings.value("RememberUVMethod", false).toBool();
+		bool remember = ImportSettings::rememberUVMethod();
 		if (remember)
 		{
-			int value = settings.value("UVMethod", static_cast<int>(UVMethod::None)).toInt();
+			int value = ImportSettings::uvMethod(static_cast<int>(UVMethod::None));
 			method = static_cast<UVMethod>(value);
 		}
 		else
@@ -10726,9 +10727,8 @@ UVDialogResult ModelViewer::askUserForUVMethod(QWidget* parent)
 
 	if (dialog.rememberChoiceChecked())
 	{
-		QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
-		settings.setValue("RememberUVMethod", true);
-		settings.setValue("UVMethod", static_cast<int>(result.method));
+		ImportSettings::setRememberUVMethod(true);
+		ImportSettings::setUvMethod(static_cast<int>(result.method));
 	}
 
 	return result;
