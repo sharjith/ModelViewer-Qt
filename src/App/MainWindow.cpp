@@ -1157,7 +1157,7 @@ void MainWindow::setupWorkbenchUi()
 		"QToolBar#workbenchTabsRow QToolButton:hover { background: palette(midlight); }"));
 	// Single-row header (restart to apply): the menu button and the document tabs move into the header row, so the
 	// separate tab row - about 36 px - is not used at all.
-	const bool singleRow = QSettings().value(QStringLiteral("UI/workbenchSingleRow"), false).toBool();
+	const bool singleRow = WorkbenchDensity::singleRowHeader();
 	_workbenchTabsRow->setProperty("unused", singleRow);
 	if (singleRow) _workbenchTabsRow->hide();
 	else {
@@ -1188,29 +1188,16 @@ void MainWindow::setupWorkbenchUi()
 	// One interface-density switch instead of separate options: Compact = icons-only rail, Inspector as a card over the
 	// viewport, document tabs in the header row (after a restart) and tighter Model Tree rows.
 	applicationMenu->addSeparator();
-	auto* densityMenu = applicationMenu->addMenu(tr("Interface density"));
-	auto* densityGroup = new QActionGroup(densityMenu);
-	auto* comfortable = densityMenu->addAction(tr("Comfortable"));
-	auto* compactMode = densityMenu->addAction(tr("Compact (more room for the model)"));
-	for (QAction* mode : { comfortable, compactMode }) {
-		mode->setCheckable(true);
-		densityGroup->addAction(mode);
-	}
-	(QSettings().value(QStringLiteral("UI/workbenchCompactRail"), false).toBool() ? compactMode : comfortable)->setChecked(true);
-	connect(compactMode, &QAction::toggled, this, [this](bool compact) {
-		QSettings settings;
-		const bool headerChanges = settings.value(QStringLiteral("UI/workbenchSingleRow"), false).toBool() != compact;
-		settings.setValue(QStringLiteral("UI/workbenchCompactRail"), compact);
-		WorkbenchInspector::storeCompactPreference(compact);
-		settings.setValue(QStringLiteral("UI/workbenchSingleRow"), compact);
-		settings.setValue(QStringLiteral("UI/compactTree"), compact);
+	_density = new WorkbenchDensity(this);
+	connect(_density, &WorkbenchDensity::changed, this, [this](bool compact, bool headerNeedsRestart) {
 		applyWorkbenchRailCompact();
 		for (ModelViewer* viewer : _viewers)
 			if (viewer) viewer->applyTreeDensity(compact);
 		if (_inspector) _inspector->applyDensity(compact);
-		if (headerChanges)
+		if (headerNeedsRestart)
 			statusBar()->showMessage(tr("The single-row header applies after restarting the viewer"), 8000);
 	});
+	_density->buildMenu(applicationMenu);
 	menuButton->setMenu(applicationMenu);
 	(singleRow ? _workbenchHeader : _workbenchTabsRow)->addWidget(menuButton);
 	_docTabs = new WorkbenchDocumentTabs(_mdiArea, singleRow ? static_cast<QWidget*>(_workbenchHeader) : static_cast<QWidget*>(_workbenchTabsRow), this);

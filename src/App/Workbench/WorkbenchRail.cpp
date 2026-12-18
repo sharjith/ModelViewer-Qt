@@ -1,5 +1,7 @@
 #include "Workbench/WorkbenchRail.h"
 
+#include "Workbench/WorkbenchDensity.h"
+
 #include <QBoxLayout>
 #include <QFrame>
 #include <QIcon>
@@ -56,7 +58,7 @@ void WorkbenchRail::clearTools()
 
 bool WorkbenchRail::compactPreference()
 {
-	return QSettings().value(QStringLiteral("UI/workbenchCompactRail"), false).toBool();
+	return WorkbenchDensity::compact();
 }
 
 // Icons-only rail: 46 px wide instead of 70, names stay in the tooltips.

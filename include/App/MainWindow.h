@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Workbench/InspectorGroupAccordion.h"
+#include "Workbench/WorkbenchDensity.h"
 #include "Workbench/WorkbenchDocumentTabs.h"
 #include "Workbench/WorkbenchInspector.h"
 #include "Workbench/WorkbenchRail.h"
@@ -284,6 +285,8 @@ private:
 	WorkbenchInspector* _inspector = nullptr;
 	// The left tool rail (widget, density, button state marks); MainWindow only fills it with tools.
 	WorkbenchRail* _rail = nullptr;
+	// The Comfortable / Compact choice and its stored settings.
+	WorkbenchDensity* _density = nullptr;
 	QToolBar* _workbenchHeader = nullptr;
 	QTabBar* _workbenchWorkspaces = nullptr;
 	QLabel* _workbenchDocumentName = nullptr;
