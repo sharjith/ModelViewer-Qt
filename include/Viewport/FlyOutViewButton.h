@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <QToolButton>
 #include <QPainter>
@@ -20,34 +20,37 @@ public:
 	static QString menuStyleSheet()
 	{
 		return QStringLiteral(
+        // Theme colours (palette), so the fly-outs follow a light or dark theme; the blue is the ribbon's accent.
         "QMenu {"
-        "    background-color: rgba(255, 255, 255, 100);"
-        "    border: 1px solid gray;"
+        "    background-color: palette(window);"
+        "    border: 1px solid palette(mid);"
         "    border-radius: 4px;"
         "    padding: 2px;"
         "    icon-size: 36px;"
         "}"
         "QMenu::item {"
-        "    background: transparent;"
-        "    background-color: #f0f0f0;"
-        "    border: 1px solid #c0c0c0;"
+        "    background-color: palette(button);"
+        "    border: 1px solid palette(mid);"
         "    border-radius: 4px;"
         "    padding: 5px 8px;"
         "    margin: 3px;"
         "    min-width: 120px;"
         "    min-height: 30px;"
         "    font-weight: normal;"
-        "    color: black;"
+        "    color: palette(window-text);"
         "}"
         "QMenu::item:selected {"
-        "    background-color: #e0e0ff;"
-        "    border: 1px solid #a0a0ff;"
-        "    color: black;"
+        "    background-color: rgba(42, 130, 218, 80);"
+        "    border: 1px solid #2a82da;"
+        "    color: palette(window-text);"
         "}"
         "QMenu::item:pressed {"
-        "    background-color: #d0d0ff;"
-        "    border: 1px solid #8080ff;"
-        "    color: black;"
+        "    background-color: rgba(42, 130, 218, 130);"
+        "    border: 1px solid #2a82da;"
+        "    color: palette(window-text);"
+        "}"
+        "QMenu::item:disabled {"
+        "    color: palette(mid);"
         "}"
         "QMenu::icon {"
         "    padding-left: 10px;"
@@ -55,10 +58,9 @@ public:
         "}"
         "QMenu::separator {"
         "    height: 1px;"
-        "    background-color: #c0c0c0;"
+        "    background-color: palette(mid);"
         "    margin: 4px 8px;"
         "}"
-
 		);
 	}
 

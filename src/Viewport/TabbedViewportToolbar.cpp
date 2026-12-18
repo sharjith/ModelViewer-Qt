@@ -268,7 +268,7 @@ void TabbedViewportToolbar::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     QColor panel = palette().color(QPalette::Window);
-    panel.setAlpha(238); // nearly opaque: text behind the band must not ghost through
+    panel.setAlpha(150); // translucent, like the floating toolbar it replaces
     painter.fillRect(rect(), panel);
     painter.setPen(QColor(128, 128, 128, 120));
     painter.drawLine(0, height() - 1, width(), height() - 1);

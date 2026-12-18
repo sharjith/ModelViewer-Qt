@@ -49,7 +49,7 @@
 #include "TextShrink.h"
 #include "ViewportWidget.h"
 #include "RibbonState.h"
-#include "RibbonTabStrip.h"
+#include "TopBar.h"
 #include "ToolsToolbar.h"
 #include <QtOpenGL>
 #include <QProgressBar>
@@ -1150,6 +1150,15 @@ void MainWindow::setupWorkbenchUi()
 	ui->menuView->addAction(_workbenchLayoutAction);
 	connect(_workbenchLayoutAction, &QAction::toggled, this, &MainWindow::applyWorkbenchLayout);
 
+	// Classic's top row: menu button, ribbon groups and document tabs, in one class of its own (the Workbench has its own header below).
+	_topBar = new TopBar(_mdiArea, { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
+		ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }, this);
+	addToolBar(Qt::TopToolBarArea, _topBar);
+	addToolBarBreak(Qt::TopToolBarArea);
+	connect(_topBar, &TopBar::documentTabsChanged, this, &MainWindow::updateMdiClip);
+	_topBar->documentTabs()->bar()->installEventFilter(this); // tab tooltips (file path)
+	connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, &MainWindow::updateViewMenus);
+
 	_workbenchTabsRow = new QToolBar(tr("Documents"), this);
 	_workbenchTabsRow->setObjectName(QStringLiteral("workbenchTabsRow"));
 	_workbenchTabsRow->setMovable(false);
@@ -1162,9 +1171,11 @@ void MainWindow::setupWorkbenchUi()
 	// separate tab row - about 36 px - is not used at all.
 	const bool singleRow = WorkbenchDensity::singleRowHeader();
 	_workbenchTabsRow->setProperty("unused", singleRow);
-	// Classic keeps this row too (menu button, document tabs and the ribbon's groups). In the single-row header it holds only the ribbon's groups.
-	addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
-	addToolBarBreak(Qt::TopToolBarArea);
+	if (singleRow) _workbenchTabsRow->hide();
+	else {
+		addToolBar(Qt::TopToolBarArea, _workbenchTabsRow);
+		addToolBarBreak(Qt::TopToolBarArea);
+	}
 	_workbenchHeader = new QToolBar(tr("Workbench"), this);
 	_workbenchHeader->setObjectName(QStringLiteral("workbenchHeader"));
 	_workbenchHeader->setMovable(false);
@@ -1204,33 +1215,7 @@ void MainWindow::setupWorkbenchUi()
 	_docTabs = new WorkbenchDocumentTabs(_mdiArea, singleRow ? static_cast<QWidget*>(_workbenchHeader) : static_cast<QWidget*>(_workbenchTabsRow), this);
 	connect(_docTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
 	_docTabs->bar()->installEventFilter(this); // tab tooltips (file path)
-	if (singleRow) {
-		// (the menu button is added first, below)
-		// The single-row header holds the Workbench's menu button and tabs, so Classic gets its own pair in the top row: the same menus
-		// behind a menu button, and a second mirror of the document area's tab strip.
-		auto* classicMenuButton = new QToolButton(_workbenchTabsRow);
-		classicMenuButton->setText(QString(QChar(0x2630)));
-		classicMenuButton->setFont(QFont(classicMenuButton->font().family(), 14));
-		classicMenuButton->setAccessibleName(tr("Application menu"));
-		classicMenuButton->setToolTip(tr("Application menu"));
-		classicMenuButton->setPopupMode(QToolButton::InstantPopup);
-		auto* classicMenu = new QMenu(classicMenuButton);
-		for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
-			ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp }) classicMenu->addMenu(menu);
-		classicMenuButton->setMenu(classicMenu);
-		_workbenchTabsRow->addWidget(classicMenuButton);
-	}
-	// The top row reads: menu button, the ribbon's groups, then the document tabs.
-	_ribbonTabs = new RibbonTabStrip(_workbenchTabsRow);
-	_workbenchTabsRow->addWidget(_ribbonTabs);
-	connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, &MainWindow::updateViewMenus);
 	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
-	if (singleRow) {
-		_classicDocTabs = new WorkbenchDocumentTabs(_mdiArea, _workbenchTabsRow, this);
-		connect(_classicDocTabs, &WorkbenchDocumentTabs::synced, this, &MainWindow::updateMdiClip);
-		_classicDocTabs->bar()->installEventFilter(this);
-		_workbenchTabsRow->addWidget(_classicDocTabs->bar());
-	}
 	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
 	auto* homeButton = new QLabel(_workbenchHeader);
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
@@ -1396,10 +1381,10 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	statusBar()->setMaximumHeight(enabled ? 20 : QWIDGETSIZE_MAX);
 	statusBar()->setSizeGripEnabled(!enabled);
 	statusBar()->setStyleSheet(enabled ? QStringLiteral("QStatusBar { min-height: 0; } QStatusBar QLabel { padding: 0 6px; font-size: 11px; }") : QString());
-	// The top row: Workbench shows it unless the single-row header is in use; Classic always (document tabs and the ribbon's groups, or only the groups).
-	const bool singleRow = _workbenchTabsRow && _workbenchTabsRow->property("unused").toBool();
-	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(!enabled || !singleRow);
-	if (_ribbonTabs) _ribbonTabs->setVisible(!enabled);
+	// Classic has its top row (TopBar); the Workbench its header, and the document-tab row above it unless the single-row header is in use.
+	if (_topBar) _topBar->setVisible(!enabled);
+	if (enabled) RibbonState::instance().setOpen(false); // the Workbench has no ribbon band
+	if (_workbenchTabsRow) _workbenchTabsRow->setVisible(enabled && !_workbenchTabsRow->property("unused").toBool());
 	if (enabled) RibbonState::instance().setOpen(false);
 	updateMdiClip();
 	updateWorkbenchRailVisibility();
@@ -1492,9 +1477,10 @@ void MainWindow::updateWorkbenchHeader()
 {
 	if (!_workbenchDocumentName) return;
 	if (_docTabs) _docTabs->sync();
-	if (_classicDocTabs) _classicDocTabs->sync();
-	if (_ribbonTabs) _ribbonTabs->setEnabled(_activeDocument != nullptr); // nothing for the ribbon to act on over the Start Page
-	if (!_activeDocument) RibbonState::instance().setOpen(false);
+	if (_topBar) {
+		_topBar->syncDocuments();
+		_topBar->setDocumentPresent(_activeDocument != nullptr); // nothing for the ribbon to act on over the Start Page
+	}
 	updateSectionRailIcon();
 	const QString name = _activeDocument ? _activeDocument->windowTitle() : tr("Home");
 	// The tools act on a document; with only the Start Page open the rail is
