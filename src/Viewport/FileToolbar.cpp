@@ -43,13 +43,13 @@ void FileToolbar::populate()
     if (_populated)
         return;
     MainWindow* window = MainWindow::mainWindow();
-    if (!window || !window->findChild<QAction*>(QStringLiteral("actionOpen")))
+    if (!window || !window->command(MainWindow::Command::Open))
         return;
     _populated = true;
     auto* row = static_cast<QHBoxLayout*>(layout());
 
-    addActionButton(QStringLiteral("actionNew"));
-    addActionButton(QStringLiteral("actionOpen"));
+    addActionButton(MainWindow::Command::New);
+    addActionButton(MainWindow::Command::Open);
 
     // Recent files: the File menu's own submenu, opened from a button.
     QMenu* recentMenu = window->recentFilesMenu();
@@ -83,17 +83,17 @@ void FileToolbar::populate()
     }
 
     addSeparator();
-    addActionButton(QStringLiteral("actionSave"));
-    addActionButton(QStringLiteral("actionSave_As"));
+    addActionButton(MainWindow::Command::Save);
+    addActionButton(MainWindow::Command::SaveAs);
     addSeparator();
-    addActionButton(QStringLiteral("actionImport"));
-    addActionButton(QStringLiteral("actionExport"));
-    addActionButton(QStringLiteral("actionExport3DPdf"));
-    addActionButton(QStringLiteral("actionPrint"));
-    addActionButton(QStringLiteral("actionPublishSheets"));
+    addActionButton(MainWindow::Command::Import);
+    addActionButton(MainWindow::Command::Export);
+    addActionButton(MainWindow::Command::Export3DPdf);
+    addActionButton(MainWindow::Command::Print);
+    addActionButton(MainWindow::Command::PublishSheets);
     addSeparator();
-    addActionButton(QStringLiteral("actionUndo"));
-    addActionButton(QStringLiteral("actionRedo"));
+    addActionButton(MainWindow::Command::Undo);
+    addActionButton(MainWindow::Command::Redo);
     row->addStretch();
     RibbonGroups::apply(row, [this]() { return QStringList { tr("File"), tr("Save"), tr("Import and export"), tr("History") }; });
     emit contentSizeChanged();
@@ -105,10 +105,10 @@ void FileToolbar::showEvent(QShowEvent* event)
     QWidget::showEvent(event);
 }
 
-QToolButton* FileToolbar::addActionButton(const QString& actionName)
+QToolButton* FileToolbar::addActionButton(MainWindow::Command command)
 {
     MainWindow* window = MainWindow::mainWindow();
-    QAction* action = window ? window->findChild<QAction*>(actionName) : nullptr;
+    QAction* action = window ? window->command(command) : nullptr;
     if (!action)
         return nullptr;
     auto* button = new QToolButton(this);

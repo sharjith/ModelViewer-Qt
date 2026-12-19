@@ -1142,6 +1142,29 @@ MainWindow::MainWindow(QWidget* parent)
 
 }
 
+QAction* MainWindow::command(Command which) const
+{
+	if (!ui) return nullptr;
+	switch (which) {
+	case Command::New: return ui->actionNew;
+	case Command::Open: return ui->actionOpen;
+	case Command::Save: return ui->actionSave;
+	case Command::SaveAs: return ui->actionSave_As;
+	case Command::Import: return ui->actionImport;
+	case Command::Export: return ui->actionExport;
+	case Command::Export3DPdf: return ui->actionExport3DPdf;
+	case Command::Print: return ui->actionPrint;
+	case Command::PublishSheets: return ui->actionPublishSheets;
+	case Command::Undo: return ui->actionUndo;
+	case Command::Redo: return ui->actionRedo;
+	case Command::RayTracing: return ui->actionRayTracing;
+	case Command::OpenSimulationResult: return ui->actionOpenSimulationResult;
+	case Command::SimulationCompare: return ui->actionSimulationCompare;
+	case Command::Add3DPlot: return ui->actionAdd3DPlot;
+	}
+	return nullptr;
+}
+
 QMenu* MainWindow::recentFilesMenu() const
 {
 	return recentFileSubMenuAct ? recentFileSubMenuAct->menu() : nullptr;
@@ -1900,9 +1923,6 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		connect(tool, &QToolButton::clicked, this, std::move(run));
 		_rail->toolLayout()->addWidget(tool);
 	};
-	const auto fromName = [this, &button](const char* name, const QString& label, const QIcon& fallback = QIcon()) {
-		button(findChild<QAction*>(QLatin1String(name)), label, fallback);
-	};
 	// Runs a ModelViewer command on whichever document is active when the entry is chosen.
 	const auto onViewer = [this](void (ModelViewer::*command)()) {
 		return [this, command]() { if (auto* child = activeMdiChild()) (child->*command)(); };
@@ -2016,8 +2036,8 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			for (QAction* action : ui->menuViewDisplayMode->actions()) connect(action, &QAction::toggled, displayTool, follow);
 			follow();
 		}
-		fromName("actionViewMulti", tr("Multi-view"));
-		fromName("actionViewTurntable", tr("Turntable"));
+		button(ui->actionViewMulti, tr("Multi-view"));
+		button(ui->actionViewTurntable, tr("Turntable"));
 	} else if (workspace == 1) {
 		// Mirrors the Web's Inspect group: Select, Measure, Section, Exploded view, Analysis.
 		QToolButton* selectTool = group(tr("Select"), icon("lasso_select"), [this](QMenu* menu) {
@@ -2032,7 +2052,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		selectTool->setCheckable(true);
 		selectTool->setChecked(ui->actionViewLasso->isChecked());
 		connect(ui->actionViewLasso, &QAction::toggled, selectTool, &QToolButton::setChecked);
-		fromName("actionMeasure", tr("Measure"));
+		button(ui->actionMeasure, tr("Measure"));
 		// Section: the clipping panel toggle plus the presets of the classic flyout; the icon follows the active planes.
 		if (QToolButton* sectionTool = group(tr("Section"), icon("clip_none"), [this](QMenu* menu) {
 			// The Web's "Section presets": only the presets; a click on the button shows or hides the panel.
@@ -2057,7 +2077,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			});
 		}, [this]() { ui->actionViewClipping->trigger(); }))
 			sectionTool->setProperty("sectionTool", true);
-		fromName("actionViewExploded", tr("Exploded view"));
+		button(ui->actionViewExploded, tr("Exploded view"));
 		group(tr("Analysis"), icon("surface_analysis"), [this, &icon, &onViewer](QMenu* menu) {
 			const auto analysis = [this](const char* command) {
 				return [this, command]() { if (auto* child = activeMdiChild()) child->executeToolCommand(QLatin1String(command)); };
@@ -2077,8 +2097,8 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			menu->addAction(icon("merge_selected"), tr("Merge Selected"), this, onViewer(&ModelViewer::mergeSelectedMeshes));
 			menu->addAction(icon("merge_by_adjacency"), tr("Merge by Adjacency"), this, onViewer(&ModelViewer::mergeSelectedMeshesByAdjacency));
 		}, {}, onViewer(&ModelViewer::mergeSelectedMeshes));
-		fromName("actionGenerateUVs", tr("UVs"));
-		fromName("actionAnnotate", tr("Annotate"));
+		button(ui->actionGenerateUVs, tr("UVs"));
+		button(ui->actionAnnotate, tr("Annotate"));
 	} else if (workspace == 3) {
 		custom(tr("Lighting"), icon("environment"), [this]() { showEnvironmentDockPage(); });
 		// Web Rendering group: exactly the three modes; a click repeats the mode in use and the icon follows it.
@@ -2092,7 +2112,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			for (QAction* action : ui->menuViewRenderingMode->actions()) connect(action, &QAction::toggled, renderingTool, follow);
 			follow();
 		}
-		fromName("actionRayTracing", tr("Ray Trace"));
+		button(ui->actionRayTracing, tr("Ray Trace"));
 		// Same items, order and labels as the Web's Simulation and Plot 3D choices.
 		group(tr("Simulation"), icon("simulation.svg"), [this](QMenu* menu) {
 			menu->addAction(ui->actionOpenSimulationResult);
@@ -2109,7 +2129,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 	} else {
 		// Static entries on top, below the Model Tree: Start Page, Open and Recent files (not recently used commands).
 		custom(tr("Start Page"), icon("logo"), [this]() { ui->actionStartPage->trigger(); });
-		fromName("actionOpen", tr("Open"));
+		button(ui->actionOpen, tr("Open"));
 		auto* recent = new QToolButton(_rail->widget());
 		recent->setObjectName(QStringLiteral("workbenchTool"));
 		recent->setFixedSize(66, 68);

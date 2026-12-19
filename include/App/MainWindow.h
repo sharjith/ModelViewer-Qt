@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "IDocumentHost.h"
 #include "Workbench/InspectorGroupAccordion.h"
@@ -66,6 +66,10 @@ class MainWindow : public QMainWindow, public IDocumentHost
 
 public:
 	static MainWindow* mainWindow();
+	// The main window's commands the viewport ribbon pages bind their buttons to; command() is null until the window has made its actions.
+	enum class Command { New, Open, Save, SaveAs, Import, Export, Export3DPdf, Print, PublishSheets, Undo, Redo,
+		RayTracing, OpenSimulationResult, SimulationCompare, Add3DPlot };
+	QAction* command(Command which) const;
 	QMenu* recentFilesMenu() const;   // the File menu's Recent submenu (the File tab of the viewport toolbar opens it too)
 	~MainWindow();
 

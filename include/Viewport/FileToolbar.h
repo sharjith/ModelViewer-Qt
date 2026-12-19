@@ -1,5 +1,6 @@
 #pragma once
 #include <QWidget>
+#include "MainWindow.h"
 
 class QToolButton;
 class QMenu;
@@ -24,7 +25,7 @@ protected:
 private:
     void populate();
     bool _populated = false;
-    QToolButton* addActionButton(const QString& actionName);
+    QToolButton* addActionButton(MainWindow::Command command);
     void addSeparator();
     QToolButton* _recentButton = nullptr;
     QMenu* _recentMenu = nullptr;

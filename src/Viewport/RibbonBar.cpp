@@ -118,10 +118,10 @@ void RibbonBar::populateVisualization()
         row->addWidget(line);
     };
 
-    auto* rayMenuAction = window ? window->findChild<QAction*>(QStringLiteral("actionRayTracing")) : nullptr;
-    auto* simulationAction = window ? window->findChild<QAction*>(QStringLiteral("actionOpenSimulationResult")) : nullptr;
-    auto* compareAction = window ? window->findChild<QAction*>(QStringLiteral("actionSimulationCompare")) : nullptr;
-    auto* plotMenuAction = window ? window->findChild<QAction*>(QStringLiteral("actionAdd3DPlot")) : nullptr;
+    auto* rayMenuAction = window ? window->command(MainWindow::Command::RayTracing) : nullptr;
+    auto* simulationAction = window ? window->command(MainWindow::Command::OpenSimulationResult) : nullptr;
+    auto* compareAction = window ? window->command(MainWindow::Command::SimulationCompare) : nullptr;
+    auto* plotMenuAction = window ? window->command(MainWindow::Command::Add3DPlot) : nullptr;
 
     _rayButton = new QToolButton(_visualization);
     _rayAction = new QAction(rayMenuAction ? rayMenuAction->icon() : QIcon(), tr("Ray Tracing"), this);

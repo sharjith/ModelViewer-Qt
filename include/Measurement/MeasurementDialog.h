@@ -25,7 +25,7 @@ class QMdiSubWindow;
 // (arc-radius now, Face/Edge/Edge-radius later - see MeasurementData.h) never
 // needs another menu action. Mirrors RtRenderDialog's non-modal, per-document
 // pattern: parented to the target ModelViewer (not MainWindow) so it closes
-// with its document, WA_DeleteOnClose, reused/raised via findChild() rather
+// with its document, WA_DeleteOnClose, reused/raised via ModelViewer::toolWindow<>() rather
 // than stacking a new instance per click (see MainWindow.cpp's
 // actionMeasure handler).
 //
