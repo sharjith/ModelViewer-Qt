@@ -191,7 +191,7 @@
 <context>
     <name>AnnotationController</name>
     <message>
-        <location filename="../src/Measurement/AnnotationController.cpp" line="127"/>
+        <location filename="../src/Measurement/AnnotationController.cpp" line="128"/>
         <source>New Note</source>
         <translation type="unfinished"></translation>
     </message>
@@ -288,18 +288,18 @@ Face camera: it always faces the screen.</source>
 <context>
     <name>AssImpModelLoader</name>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="2037"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="2216"/>
         <source>Performance Warning!</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="2038"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="2217"/>
         <source>The model contains more than 100000 triangles and the current method of UV generation is &quot;Smart UV&quot; which is time consuming.
 Do you want to continue generating the UV?</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="2044"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="2223"/>
         <source>Change Settings</source>
         <translation></translation>
     </message>
@@ -365,13 +365,13 @@ around the preview.</source>
     </message>
     <message>
         <location filename="../ui/Render/BackgroundColor.ui" line="146"/>
-        <location filename="../src/Render/BackgroundColor.cpp" line="398"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="389"/>
         <source>This gradient crosses mid-grey: wireframe lines get a light or dark outline here so they stay readable.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ui/Render/BackgroundColor.ui" line="160"/>
-        <location filename="../src/Render/BackgroundColor.cpp" line="393"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="384"/>
         <source>First color</source>
         <translation type="unfinished"></translation>
     </message>
@@ -402,7 +402,7 @@ Click to take it, Esc to cancel.</source>
     </message>
     <message>
         <location filename="../ui/Render/BackgroundColor.ui" line="245"/>
-        <location filename="../src/Render/BackgroundColor.cpp" line="394"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="385"/>
         <source>Second color</source>
         <translation type="unfinished"></translation>
     </message>
@@ -445,7 +445,7 @@ Close takes them back; Apply and OK keep them.</source>
     </message>
     <message>
         <location filename="../ui/Render/BackgroundColor.ui" line="480"/>
-        <location filename="../src/Render/BackgroundColor.cpp" line="58"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="56"/>
         <source>Default</source>
         <translation></translation>
     </message>
@@ -465,89 +465,89 @@ Close takes them back; Apply and OK keep them.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="59"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="57"/>
         <source>Studio</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="60"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="58"/>
         <source>Classic CAD</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="61"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="59"/>
         <source>Sky</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="62"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="60"/>
         <source>Warm</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="63"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="61"/>
         <source>Dark</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="64"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="62"/>
         <source>Blueprint</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="65"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="63"/>
         <source>Mid grey</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="66"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="64"/>
         <source>Paper</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="67"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="65"/>
         <source>Black</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="343"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="334"/>
         <source>Click a circle to choose that color.
 Drag the first circle to change the direction.
 The lines show how wireframes look on this background.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="393"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="384"/>
         <source>Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="429"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="420"/>
         <source>Choose Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="576"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="564"/>
         <source>%1 (your preset)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="585"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="573"/>
         <source>Save Preset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="585"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="573"/>
         <source>Preset name:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="585"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="573"/>
         <source>My background</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Render/BackgroundColor.cpp" line="611"/>
+        <location filename="../src/Render/BackgroundColor.cpp" line="598"/>
         <source>Delete preset</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1055,7 +1055,7 @@ to use as the cap texture</source>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="26"/>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="38"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="901"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="902"/>
         <source>Exploded View</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1066,6 +1066,8 @@ to use as the cap texture</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="67"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2144"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2150"/>
         <source>Create Animation</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1101,8 +1103,8 @@ to use as the cap texture</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="214"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1545"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3209"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1546"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3238"/>
         <source>Select assembly or meshes...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1118,9 +1120,9 @@ to use as the cap texture</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="290"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1580"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1602"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3210"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1581"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1603"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3239"/>
         <source>Select anchor mesh (optional)...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1191,7 +1193,7 @@ to use as the cap texture</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="777"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3513"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3542"/>
         <source>Manual placement will reuse the transform gizmo to stage exploded poses without changing the real model transform.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1207,7 +1209,7 @@ to use as the cap texture</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="828"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4222"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4279"/>
         <source>Start Placement</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1292,7 +1294,7 @@ each as one block</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="624"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="442"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="443"/>
         <source>All</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1574,7 +1576,7 @@ the current exploded state</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="1410"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3443"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3472"/>
         <source>Unsaved</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1615,7 +1617,7 @@ the current exploded state</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="1541"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4484"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4541"/>
         <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1631,7 +1633,7 @@ the current exploded state</source>
     </message>
     <message>
         <location filename="../ui/Scene/ExplodedViewPanel.ui" line="1576"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4055"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4112"/>
         <source>Play</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1667,211 +1669,247 @@ offsets together, not just the active mode&apos;s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="714"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2134"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="715"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2163"/>
         <source>Step %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="896"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2812"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="897"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2841"/>
         <source>Exploded View %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="902"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="903"/>
         <source>%1 Copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="912"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="915"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="913"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="916"/>
         <source>%1 Copy %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1039"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1040"/>
         <source>Exploded View 1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1137"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1138"/>
         <source>Edit Selection...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1141"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1167"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1142"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1168"/>
         <source>Clear Selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1193"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1194"/>
         <source>Clear Anchor</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1537"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1538"/>
         <source>Add meshes, then click again to confirm...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1574"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1575"/>
         <source>Click mesh or node in scene...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1816"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1817"/>
         <source>Anchor must be within the assembly</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1825"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1827"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1826"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1828"/>
         <source>Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1853"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1854"/>
         <source>Unknown</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1893"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1894"/>
         <source>Review and refine the meshes in the current assembly.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1894"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="1895"/>
         <source>Assembly Members</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2029"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2040"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2059"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2030"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2041"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2060"/>
         <source>%1 meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2297"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2141"/>
+        <source>There are no captured steps yet. Capture at least one explosion step first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2142"/>
+        <source>No animation could be created from the captured steps (their targets are no longer in the scene).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2143"/>
+        <source>No animation was created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2148"/>
+        <source>Created %n animation clip(s): %1. Use the animation controls to play it.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2151"/>
+        <source>Created %n animation clip(s):</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2152"/>
+        <source>The first one is active. Use the animation controls to play it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2326"/>
         <source>no captured mesh motions are available in the candidate subtree</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2304"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2333"/>
         <source>the candidate transform basis could not be inverted</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2323"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2352"/>
         <source>captured meshes in the candidate subtree do not resolve to one rigid node transform</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2387"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2416"/>
         <source>Group %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2836"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="2865"/>
         <source>Parallel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3076"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3105"/>
         <source>Sequential</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3175"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3204"/>
         <source>Reset Exploded View</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3176"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3205"/>
         <source>This will clear the current exploded-view selection, settings, manual placement, and captured steps for the active preset. Continue?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3319"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3348"/>
         <source>Rename Preset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3321"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3350"/>
         <source>Delete Preset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3337"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3366"/>
         <source>Rename Exploded View Preset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3338"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3367"/>
         <source>Preset name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3362"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3391"/>
         <source>Delete Exploded View Preset</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3363"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3392"/>
         <source>Delete preset &quot;%1&quot; and its captured steps?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3435"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3464"/>
         <source>Uncaptured</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3436"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3465"/>
         <source>There are staged auto or manual placements that
 have not been captured into a step yet.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3444"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3473"/>
         <source>The exploded-view presets or captures have changed and
 need to be saved with the document.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3509"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3538"/>
         <source>Manual placement is active. Translate or rotate the selected meshes to refine the staged exploded pose.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3511"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="3540"/>
         <source>Manual placement is staged. You can resume placement for another selection or capture the current exploded pose.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4055"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4112"/>
         <source>Pause</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4195"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4252"/>
         <source>Adjust scene or tree selection, then click again to confirm</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4196"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4253"/>
         <source>Pick meshes from scene or tree</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4223"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4280"/>
         <source>Select one or more meshes in the tree or viewport before starting manual placement.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4292"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4349"/>
         <source>%n capture(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1879,8 +1917,8 @@ need to be saved with the document.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4293"/>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4294"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4350"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4351"/>
         <source>%n mesh(es)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1888,22 +1926,22 @@ need to be saved with the document.</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4437"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4494"/>
         <source>Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4437"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4494"/>
         <source>Step</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4474"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4531"/>
         <source>Group Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4483"/>
+        <location filename="../src/Scene/ExplodedViewPanel.cpp" line="4540"/>
         <source>Ungroup</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1911,17 +1949,37 @@ need to be saved with the document.</source>
 <context>
     <name>FileToolbar</name>
     <message>
-        <location filename="../src/Viewport/FileToolbar.cpp" line="29"/>
         <location filename="../src/Viewport/FileToolbar.cpp" line="30"/>
-        <location filename="../src/Viewport/FileToolbar.cpp" line="79"/>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="31"/>
         <location filename="../src/Viewport/FileToolbar.cpp" line="80"/>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="81"/>
         <source>Recent Files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/FileToolbar.cpp" line="33"/>
-        <location filename="../src/Viewport/FileToolbar.cpp" line="67"/>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="34"/>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="68"/>
         <source>No recent files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="98"/>
+        <source>File</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="98"/>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="98"/>
+        <source>Import and export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/FileToolbar.cpp" line="98"/>
+        <source>History</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1933,7 +1991,7 @@ need to be saved with the document.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="78"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="79"/>
         <source>Meshes to check for holes:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2003,82 +2061,82 @@ need to be saved with the document.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="156"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="157"/>
         <source>%1 - Hole #%2 (%3 edges)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="245"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="246"/>
         <source>Check at least one detected hole first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="249"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="250"/>
         <source>Filling holes...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="259"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="261"/>
         <source>Replace Fill Holes Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="348"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="350"/>
         <source>%1 of %2 mesh(es) had holes filled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="350"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="352"/>
         <source>%1 hole(s) filled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="352"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="354"/>
         <source>%1 non-manifold vertex(es) fixed along the way</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="354"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="356"/>
         <source>%1 mesh(es) had self-intersections removed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="356"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="358"/>
         <source>%1 mesh(es) still have unresolved self-intersections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="357"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="359"/>
         <source> (%1).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="357"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="359"/>
         <source>, </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="359"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="361"/>
         <source> %1 skipped (stale selection).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="361"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="363"/>
         <source> %1 could not be repaired.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="365"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="367"/>
         <source>Nothing filled - the checked hole(s) no longer matched their mesh(es).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="369"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="371"/>
         <source>No mesh could be filled (%1 failed).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="75"/>
+        <location filename="../src/MeshTools/FillHolesDialog.cpp" line="76"/>
         <source>No holes detected - pick the meshes to check above.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2204,116 +2262,121 @@ need to be saved with the document.</source>
 <context>
     <name>FilterByColorDialog</name>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="78"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="80"/>
         <source>Filter by Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="86"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="88"/>
         <source>Add one or more target colors to preview every mesh in the scene that matches any of them, within a tolerance, then Show Only or Hide the result:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="93"/>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="448"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="95"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="466"/>
         <source>Target Colors</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="98"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="100"/>
         <source>Sort by matches</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="99"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="101"/>
         <source>Sort by mesh match count (most matches first) instead of the order added</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="114"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="118"/>
         <source>+ Add Color...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="120"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="124"/>
         <source>Pick colors from meshes in the viewport.
 Click one or more meshes to add their exact color.
 Click this button again (or press Esc) when done.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="132"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="136"/>
         <source>Auto-Detect Colors in Scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="133"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="137"/>
         <source>Add every distinct color found in the scene.
 Then remove the ones you don&apos;t want with each row&apos;s × button.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="139"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="143"/>
         <source>Match Tolerance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="159"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="163"/>
         <source>Show Only</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="160"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="164"/>
         <source>Hide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="283"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="291"/>
         <source>Add Target Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="418"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="435"/>
         <source>%1 (%2 mesh(es))</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="425"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="442"/>
         <source>Remove this color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="449"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="467"/>
         <source>Target Colors (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="485"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="498"/>
         <source>Add a color to start filtering.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="487"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="498"/>
+        <source>Select one or more colors to start filtering.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="500"/>
         <source>%1 mesh(es) match.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="488"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="501"/>
         <source>No meshes match any listed color within the current tolerance.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="570"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="680"/>
         <source>Copy Hex Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="571"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="681"/>
         <source>Remove Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="111"/>
+        <location filename="../src/MeshTools/FilterByColorDialog.cpp" line="115"/>
         <source>No target colors yet - add one below or auto-detect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2321,78 +2384,78 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
 <context>
     <name>FilterByMaterialDialog</name>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="157"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="158"/>
         <source>Filter by Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="165"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="166"/>
         <source>Select a material to preview every mesh in the scene that uses it, then Show Only or Hide the result:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="171"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="172"/>
         <source>Materials in Scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="176"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="177"/>
         <source>Search materials...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="180"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="181"/>
         <source>Sort by usage</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="181"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="182"/>
         <source>Sort by mesh count (most used first) instead of alphabetically</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="209"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="210"/>
         <source>Show Only</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="210"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="211"/>
         <source>Hide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="418"/>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="761"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="424"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="798"/>
         <source>Unnamed Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="421"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="427"/>
         <source>%1 (1 mesh)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="422"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="428"/>
         <source>%1 (%2 meshes)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="522"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="528"/>
         <source>Materials in Scene (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="523"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="529"/>
         <source>Materials in Scene (%1 of %2)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="735"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="772"/>
         <source>Edit Material...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="744"/>
+        <location filename="../src/MeshTools/FilterByMaterialDialog.cpp" line="781"/>
         <source>Replace With</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2430,6 +2493,14 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
 </context>
 <context>
+    <name>InspectorGroupAccordion</name>
+    <message>
+        <location filename="../src/App/Workbench/InspectorGroupAccordion.cpp" line="18"/>
+        <source>Fold this group so the other one takes the whole height</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>InventorImport</name>
     <message>
         <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="128"/>
@@ -2437,22 +2508,22 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="143"/>
+        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="145"/>
         <source>Converting %1 bodies to the scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="149"/>
+        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="151"/>
         <source>Arranging the model tree</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="199"/>
+        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="201"/>
         <source>Reading part %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="222"/>
+        <location filename="../src/Import/Inventor/AssemblyScene.cpp" line="224"/>
         <source>Tessellating part %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2594,6 +2665,8 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="80"/>
+        <location filename="../src/App/MainWindow.cpp" line="1271"/>
+        <location filename="../src/App/MainWindow.cpp" line="2363"/>
         <source>Edit</source>
         <translation></translation>
     </message>
@@ -2614,11 +2687,13 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="112"/>
+        <location filename="../src/App/MainWindow.cpp" line="1978"/>
         <source>Camera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="120"/>
+        <location filename="../src/App/MainWindow.cpp" line="1988"/>
         <source>Projection</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2654,13 +2729,14 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="191"/>
+        <location filename="../src/App/MainWindow.cpp" line="1291"/>
         <source>Tools</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="215"/>
-        <location filename="../src/App/MainWindow.cpp" line="279"/>
-        <location filename="../src/App/MainWindow.cpp" line="1113"/>
+        <location filename="../src/App/MainWindow.cpp" line="327"/>
+        <location filename="../src/App/MainWindow.cpp" line="2403"/>
         <source>Simulation Results</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2721,6 +2797,7 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="295"/>
+        <location filename="../src/App/MainWindow.cpp" line="2020"/>
         <source>Turntable</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3037,6 +3114,7 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="624"/>
+        <location filename="../src/App/MainWindow.cpp" line="2112"/>
         <source>Open</source>
         <translation></translation>
     </message>
@@ -3405,7 +3483,7 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="1035"/>
-        <location filename="../src/App/MainWindow.cpp" line="1344"/>
+        <location filename="../src/App/MainWindow.cpp" line="2720"/>
         <source>Compare Results...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3446,8 +3524,13 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="1088"/>
-        <location filename="../src/App/MainWindow.cpp" line="2319"/>
-        <location filename="../src/App/MainWindow.cpp" line="3157"/>
+        <location filename="../src/App/MainWindow.cpp" line="1252"/>
+        <location filename="../src/App/MainWindow.cpp" line="1253"/>
+        <location filename="../src/App/MainWindow.cpp" line="2111"/>
+        <location filename="../src/App/MainWindow.cpp" line="2378"/>
+        <location filename="../src/App/MainWindow.cpp" line="2379"/>
+        <location filename="../src/App/MainWindow.cpp" line="3784"/>
+        <location filename="../src/App/MainWindow.cpp" line="4648"/>
         <source>Start Page</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3527,197 +3610,620 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="243"/>
-        <location filename="../src/App/MainWindow.cpp" line="1105"/>
+        <location filename="../src/App/MainWindow.cpp" line="291"/>
+        <location filename="../src/App/MainWindow.cpp" line="2395"/>
         <source>Variants</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="246"/>
-        <location filename="../src/App/MainWindow.cpp" line="1106"/>
+        <location filename="../src/App/MainWindow.cpp" line="294"/>
+        <location filename="../src/App/MainWindow.cpp" line="2396"/>
         <source>Animations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="249"/>
-        <location filename="../src/App/MainWindow.cpp" line="1107"/>
+        <location filename="../src/App/MainWindow.cpp" line="297"/>
+        <location filename="../src/App/MainWindow.cpp" line="2397"/>
         <source>Cameras</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="270"/>
-        <location filename="../src/App/MainWindow.cpp" line="1111"/>
+        <location filename="../src/App/MainWindow.cpp" line="318"/>
+        <location filename="../src/App/MainWindow.cpp" line="2401"/>
         <source>Selections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="273"/>
-        <location filename="../src/App/MainWindow.cpp" line="1112"/>
+        <location filename="../src/App/MainWindow.cpp" line="321"/>
+        <location filename="../src/App/MainWindow.cpp" line="2402"/>
         <source>States</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="358"/>
-        <location filename="../src/App/MainWindow.cpp" line="359"/>
-        <location filename="../src/App/MainWindow.cpp" line="1131"/>
-        <location filename="../src/App/MainWindow.cpp" line="1132"/>
+        <location filename="../src/App/MainWindow.cpp" line="410"/>
+        <location filename="../src/App/MainWindow.cpp" line="2422"/>
         <source>Auto Fit View On Hide/Show</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="360"/>
-        <location filename="../src/App/MainWindow.cpp" line="1136"/>
+        <location filename="../src/App/MainWindow.cpp" line="411"/>
+        <location filename="../src/App/MainWindow.cpp" line="2426"/>
         <source>Selection Highlighting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="361"/>
-        <location filename="../src/App/MainWindow.cpp" line="1137"/>
+        <location filename="../src/App/MainWindow.cpp" line="412"/>
+        <location filename="../src/App/MainWindow.cpp" line="2427"/>
         <source>Selection Highlighting in Viewer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="411"/>
-        <location filename="../src/App/MainWindow.cpp" line="1098"/>
+        <location filename="../src/App/MainWindow.cpp" line="468"/>
+        <location filename="../src/App/MainWindow.cpp" line="2388"/>
         <source>Document</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="437"/>
-        <location filename="../src/App/MainWindow.cpp" line="1126"/>
+        <location filename="../src/App/MainWindow.cpp" line="494"/>
+        <location filename="../src/App/MainWindow.cpp" line="2072"/>
+        <location filename="../src/App/MainWindow.cpp" line="2416"/>
         <source>Materials</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="443"/>
-        <location filename="../src/App/MainWindow.cpp" line="1127"/>
+        <location filename="../src/App/MainWindow.cpp" line="500"/>
+        <location filename="../src/App/MainWindow.cpp" line="2417"/>
         <source>Transformations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="447"/>
-        <location filename="../src/App/MainWindow.cpp" line="1100"/>
+        <location filename="../src/App/MainWindow.cpp" line="504"/>
+        <location filename="../src/App/MainWindow.cpp" line="2390"/>
         <source>Properties</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="460"/>
-        <location filename="../src/App/MainWindow.cpp" line="1102"/>
+        <location filename="../src/App/MainWindow.cpp" line="517"/>
+        <location filename="../src/App/MainWindow.cpp" line="2392"/>
         <source>Environment</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ui/App/MainWindow.ui" line="88"/>
+        <location filename="../src/App/MainWindow.cpp" line="1271"/>
+        <location filename="../src/App/MainWindow.cpp" line="2363"/>
         <source>View</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="106"/>
+        <location filename="../src/App/MainWindow.cpp" line="139"/>
         <source>Last Import Warnings...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="108"/>
+        <location filename="../src/App/MainWindow.cpp" line="141"/>
         <source>Show the warnings the importer reported for the most recently loaded file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="142"/>
+        <location filename="../src/App/MainWindow.cpp" line="175"/>
         <source>Applying theme...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="166"/>
+        <location filename="../src/App/MainWindow.cpp" line="199"/>
         <source>Creating panels and docks...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="337"/>
-        <location filename="../src/App/MainWindow.cpp" line="1114"/>
+        <location filename="../src/App/MainWindow.cpp" line="385"/>
+        <location filename="../src/App/MainWindow.cpp" line="2404"/>
         <source>3D Plot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="693"/>
-        <location filename="../src/App/MainWindow.cpp" line="1142"/>
+        <location filename="../src/App/MainWindow.cpp" line="409"/>
+        <location filename="../src/App/MainWindow.cpp" line="2421"/>
+        <source>Auto Fit View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="752"/>
+        <location filename="../src/App/MainWindow.cpp" line="2432"/>
         <source>Recent...</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="704"/>
-        <location filename="../src/App/MainWindow.cpp" line="1144"/>
+        <location filename="../src/App/MainWindow.cpp" line="763"/>
+        <location filename="../src/App/MainWindow.cpp" line="2434"/>
         <source>Clear Recent Files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="713"/>
-        <location filename="../src/App/MainWindow.cpp" line="1152"/>
+        <location filename="../src/App/MainWindow.cpp" line="772"/>
+        <location filename="../src/App/MainWindow.cpp" line="2442"/>
         <source>Close the active window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="718"/>
-        <location filename="../src/App/MainWindow.cpp" line="1154"/>
+        <location filename="../src/App/MainWindow.cpp" line="777"/>
+        <location filename="../src/App/MainWindow.cpp" line="2444"/>
         <source>Close the active document</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="723"/>
-        <location filename="../src/App/MainWindow.cpp" line="1156"/>
+        <location filename="../src/App/MainWindow.cpp" line="782"/>
+        <location filename="../src/App/MainWindow.cpp" line="2446"/>
         <source>Close all the windows</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="728"/>
-        <location filename="../src/App/MainWindow.cpp" line="1158"/>
+        <location filename="../src/App/MainWindow.cpp" line="787"/>
+        <location filename="../src/App/MainWindow.cpp" line="2448"/>
         <source>Move the focus to the next window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="733"/>
-        <location filename="../src/App/MainWindow.cpp" line="1160"/>
+        <location filename="../src/App/MainWindow.cpp" line="792"/>
+        <location filename="../src/App/MainWindow.cpp" line="2450"/>
         <source>Move the focus to the previous window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="926"/>
+        <location filename="../src/App/MainWindow.cpp" line="986"/>
         <source>Save Selection Set</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="927"/>
+        <location filename="../src/App/MainWindow.cpp" line="987"/>
         <source>Name for this selection:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="941"/>
+        <location filename="../src/App/MainWindow.cpp" line="1001"/>
         <source>Save Scene State</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="942"/>
+        <location filename="../src/App/MainWindow.cpp" line="1002"/>
         <source>Name for this state:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="1060"/>
+        <location filename="../src/App/MainWindow.cpp" line="1120"/>
         <source>Restoring window layout...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="1065"/>
-        <location filename="../src/App/MainWindow.cpp" line="1096"/>
-        <location filename="../src/App/MainWindow.cpp" line="1148"/>
+        <location filename="../src/App/MainWindow.cpp" line="1126"/>
+        <location filename="../src/App/MainWindow.cpp" line="2386"/>
+        <location filename="../src/App/MainWindow.cpp" line="2438"/>
         <source>Cancel Loading</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="1344"/>
+        <location filename="../src/App/MainWindow.cpp" line="1152"/>
+        <location filename="../src/App/MainWindow.cpp" line="2359"/>
+        <source>Workbench Layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1158"/>
+        <location filename="../src/App/MainWindow.cpp" line="2360"/>
+        <source>Documents in the Title Bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1178"/>
+        <source>Documents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1195"/>
+        <source>Workbench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1211"/>
+        <location filename="../src/App/MainWindow.cpp" line="1212"/>
+        <location filename="../src/App/MainWindow.cpp" line="2374"/>
+        <location filename="../src/App/MainWindow.cpp" line="2375"/>
+        <source>Application menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1227"/>
+        <source>The single-row header applies after restarting the viewer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1257"/>
+        <location filename="../src/App/MainWindow.cpp" line="1506"/>
+        <source>Home</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1271"/>
+        <location filename="../src/App/MainWindow.cpp" line="2363"/>
+        <source>Inspect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1271"/>
+        <location filename="../src/App/MainWindow.cpp" line="2363"/>
+        <source>Visualize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1271"/>
+        <location filename="../src/App/MainWindow.cpp" line="2363"/>
+        <source>Recent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1282"/>
+        <source>Workspace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1309"/>
+        <source>All tools...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1324"/>
+        <location filename="../src/App/MainWindow.cpp" line="1328"/>
+        <location filename="../src/App/MainWindow.cpp" line="2370"/>
+        <location filename="../src/App/MainWindow.cpp" line="2371"/>
+        <source>Search commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1332"/>
+        <location filename="../src/App/MainWindow.cpp" line="2368"/>
+        <source>Sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1355"/>
+        <source>Collapse tool rail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1355"/>
+        <source>Show tool rail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1478"/>
+        <location filename="../src/App/MainWindow.cpp" line="1899"/>
+        <location filename="../src/App/MainWindow.cpp" line="1965"/>
+        <source>Model Tree</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1479"/>
+        <location filename="../src/App/MainWindow.cpp" line="2035"/>
+        <source>Measure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1480"/>
+        <location filename="../src/App/MainWindow.cpp" line="2081"/>
+        <source>Annotate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1481"/>
+        <location filename="../src/App/MainWindow.cpp" line="2061"/>
+        <source>Analysis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1482"/>
+        <location filename="../src/App/MainWindow.cpp" line="2095"/>
+        <source>Ray Trace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1483"/>
+        <location filename="../src/App/MainWindow.cpp" line="2104"/>
+        <source>Plot 3D</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1484"/>
+        <location filename="../src/App/MainWindow.cpp" line="2037"/>
+        <source>Section</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1494"/>
+        <location filename="../src/App/MainWindow.cpp" line="2071"/>
+        <source>Transform</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1494"/>
+        <location filename="../src/App/MainWindow.cpp" line="2080"/>
+        <source>UVs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1533"/>
+        <source>Mesh, measurement and analysis tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1565"/>
+        <location filename="../src/App/MainWindow.cpp" line="2077"/>
+        <source>Merge Selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1566"/>
+        <location filename="../src/App/MainWindow.cpp" line="2078"/>
+        <source>Merge by Adjacency</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1567"/>
+        <source>Mesh Union</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1568"/>
+        <source>Group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1569"/>
+        <source>Duplicate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1570"/>
+        <source>Split by Connectivity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1574"/>
+        <location filename="../src/App/MainWindow.cpp" line="2065"/>
+        <source>Surface Analysis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1575"/>
+        <source>Curvature / Zebra</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1576"/>
+        <source>Wall Thickness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1577"/>
+        <location filename="../src/App/MainWindow.cpp" line="2068"/>
+        <source>Deviation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1585"/>
+        <source>All view tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1585"/>
+        <source>All inspect tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1585"/>
+        <source>All edit tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1585"/>
+        <source>All visualize tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1614"/>
+        <location filename="../src/App/MainWindow.cpp" line="1899"/>
+        <location filename="../src/App/MainWindow.cpp" line="2153"/>
+        <source>All Tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1618"/>
+        <source>Search all commands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1865"/>
+        <source>
+Right-click to pin it to the Recent tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1926"/>
+        <source>%1 choices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1931"/>
+        <location filename="../src/App/MainWindow.cpp" line="1939"/>
+        <source>%1: click for the current action; hold for choices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="1972"/>
+        <source>Views</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2009"/>
+        <source>Display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2019"/>
+        <source>Multi-view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2023"/>
+        <source>Select</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2060"/>
+        <source>Exploded view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2066"/>
+        <source>Curvature / Zebra Stripe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2067"/>
+        <source>Wall Thickness / Draft Angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2074"/>
+        <source>Mesh tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2075"/>
+        <source>Merge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2083"/>
+        <source>Lighting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2085"/>
+        <source>Rendering</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2097"/>
+        <source>Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2099"/>
+        <source>Simulation Results Controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2106"/>
+        <source>3D Plot Controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2118"/>
+        <source>Recent files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2140"/>
+        <source> (pinned) - right-click to unpin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2140"/>
+        <source> - right-click to pin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2144"/>
+        <source>Tools you use appear here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2218"/>
+        <source>Switch to Perspective</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2218"/>
+        <source>Switch to Orthographic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2230"/>
+        <source>Selection tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2237"/>
+        <location filename="../src/App/MainWindow.cpp" line="2332"/>
+        <source>Clear selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2247"/>
+        <location filename="../src/App/MainWindow.cpp" line="2275"/>
+        <location filename="../src/App/MainWindow.cpp" line="2284"/>
+        <source>Allow bottom toolbar to hide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2247"/>
+        <location filename="../src/App/MainWindow.cpp" line="2275"/>
+        <location filename="../src/App/MainWindow.cpp" line="2284"/>
+        <source>Keep bottom toolbar visible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2306"/>
+        <source>Drag to move this toolbar; double-click to put it back at the top</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2318"/>
+        <source>Hide selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2319"/>
+        <source>Isolate selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2320"/>
+        <source>Transform selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2321"/>
+        <source>Material for selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2324"/>
+        <source>More selection actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2339"/>
+        <source>%1 selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="2720"/>
         <source>Exit Compare</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/App/MainWindow.cpp" line="2007"/>
+        <location filename="../src/App/MainWindow.cpp" line="3466"/>
         <source>%1: %n import warning(s) - see Help &gt; Last Import Warnings</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -3725,17 +4231,17 @@ Then remove the ones you don&apos;t want with each row&apos;s × button.</source
         </translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2013"/>
+        <location filename="../src/App/MainWindow.cpp" line="3472"/>
         <source>Import Warnings - %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2387"/>
+        <location filename="../src/App/MainWindow.cpp" line="3852"/>
         <source>Guide Not Found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2388"/>
+        <location filename="../src/App/MainWindow.cpp" line="3853"/>
         <source>The PDF guide was not found at:
 %1
 
@@ -3743,42 +4249,42 @@ Please ensure the documentation files are installed correctly.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2402"/>
+        <location filename="../src/App/MainWindow.cpp" line="3865"/>
         <source>Tutorial Display Method</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2403"/>
+        <location filename="../src/App/MainWindow.cpp" line="3866"/>
         <source>How would you like to view the tutorial?</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2404"/>
+        <location filename="../src/App/MainWindow.cpp" line="3867"/>
         <source>Choose between an integrated dialog or opening in your web browser.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2407"/>
+        <location filename="../src/App/MainWindow.cpp" line="3870"/>
         <source>Dialog Window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2408"/>
+        <location filename="../src/App/MainWindow.cpp" line="3871"/>
         <source>Web Browser</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2411"/>
+        <location filename="../src/App/MainWindow.cpp" line="3874"/>
         <source>Remember my choice</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2467"/>
+        <location filename="../src/App/MainWindow.cpp" line="3930"/>
         <source>Tutorial Not Found</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2468"/>
+        <location filename="../src/App/MainWindow.cpp" line="3931"/>
         <source>Tutorial file not found at:
 %1
 
@@ -3786,12 +4292,12 @@ Please ensure the tutorial files are installed correctly.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2502"/>
+        <location filename="../src/App/MainWindow.cpp" line="3965"/>
         <source>Logs Folder Not Found</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2503"/>
+        <location filename="../src/App/MainWindow.cpp" line="3966"/>
         <source>The logs folder could not be found at:
 %1
 
@@ -3799,120 +4305,120 @@ Please ensure the application has permission to create and access the logs direc
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2691"/>
+        <location filename="../src/App/MainWindow.cpp" line="4174"/>
         <source>Error</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2691"/>
+        <location filename="../src/App/MainWindow.cpp" line="4174"/>
         <source>
 Unsupported file format: </source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2735"/>
+        <location filename="../src/App/MainWindow.cpp" line="4218"/>
         <source>Open Model File</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2745"/>
+        <location filename="../src/App/MainWindow.cpp" line="4228"/>
         <source>Simulation Results (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3116"/>
+        <location filename="../src/App/MainWindow.cpp" line="4607"/>
         <source>&amp;Undo %1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3118"/>
-        <location filename="../src/App/MainWindow.cpp" line="3130"/>
+        <location filename="../src/App/MainWindow.cpp" line="4609"/>
+        <location filename="../src/App/MainWindow.cpp" line="4621"/>
         <source>&amp;Undo</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3121"/>
+        <location filename="../src/App/MainWindow.cpp" line="4612"/>
         <source>&amp;Redo %1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3123"/>
-        <location filename="../src/App/MainWindow.cpp" line="3131"/>
+        <location filename="../src/App/MainWindow.cpp" line="4614"/>
+        <location filename="../src/App/MainWindow.cpp" line="4622"/>
         <source>&amp;Redo</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3337"/>
+        <location filename="../src/App/MainWindow.cpp" line="4828"/>
         <source>Confirm Exit</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3338"/>
+        <location filename="../src/App/MainWindow.cpp" line="4829"/>
         <source>Are you sure you want to exit the application?</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3398"/>
+        <location filename="../src/App/MainWindow.cpp" line="4889"/>
         <source>&amp;%1 %2</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3400"/>
+        <location filename="../src/App/MainWindow.cpp" line="4891"/>
         <source>%1 -&gt; Shift-click to import into active document</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3401"/>
+        <location filename="../src/App/MainWindow.cpp" line="4892"/>
         <source>Click to open • Shift-click to import into active window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3455"/>
+        <location filename="../src/App/MainWindow.cpp" line="4946"/>
         <source>File Not Found</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3456"/>
+        <location filename="../src/App/MainWindow.cpp" line="4947"/>
         <source>The file &apos;%1&apos; no longer exists. Would you like to remove it from the recent files?</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3231"/>
+        <location filename="../src/App/MainWindow.cpp" line="4722"/>
         <source>A computation is still running in &quot;%1&quot;. It is being cancelled: close again when it has finished.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3277"/>
+        <location filename="../src/App/MainWindow.cpp" line="4768"/>
         <source>Saving %1 of %2: %3</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3290"/>
+        <location filename="../src/App/MainWindow.cpp" line="4781"/>
         <source>Save changes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3291"/>
+        <location filename="../src/App/MainWindow.cpp" line="4782"/>
         <source>Could not save &quot;%1&quot;.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3292"/>
+        <location filename="../src/App/MainWindow.cpp" line="4783"/>
         <source>If you skip it, the other documents are still saved, but the application stays open.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3293"/>
+        <location filename="../src/App/MainWindow.cpp" line="4784"/>
         <source>Retry</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3294"/>
+        <location filename="../src/App/MainWindow.cpp" line="4785"/>
         <source>Skip this document</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="3309"/>
+        <location filename="../src/App/MainWindow.cpp" line="4800"/>
         <source>Some documents were not saved, so they stay open.</source>
         <translation></translation>
     </message>
@@ -4351,7 +4857,7 @@ Unsupported file format: </source>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="271"/>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="2735"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1544"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1867"/>
         <source>Roughness</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4364,7 +4870,7 @@ Unsupported file format: </source>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="281"/>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="872"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1545"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1868"/>
         <source>Ambient Occlusion</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4377,7 +4883,7 @@ Unsupported file format: </source>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="291"/>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="1725"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1546"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1869"/>
         <source>Opacity</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4477,6 +4983,7 @@ Unsupported file format: </source>
     </message>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="406"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="664"/>
         <source>Eyedropper</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4499,6 +5006,7 @@ Unsupported file format: </source>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="449"/>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="469"/>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="509"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="653"/>
         <source>Save</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4514,6 +5022,7 @@ Unsupported file format: </source>
     </message>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="489"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="653"/>
         <source>Apply</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4549,7 +5058,7 @@ Unsupported file format: </source>
     </message>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="585"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4422"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4745"/>
         <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4970,6 +5479,7 @@ mode)</source>
     </message>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="1570"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="565"/>
         <source>Textures</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5154,7 +5664,7 @@ for this texture</source>
     </message>
     <message>
         <location filename="../ui/Materials/MaterialPropertiesPanel.ui" line="2185"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1543"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1866"/>
         <source>Metallic</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5439,508 +5949,608 @@ Trans. Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="324"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="386"/>
         <source>Texture Cache Cleared</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="325"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="387"/>
         <source>The texture cache has been cleared.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="482"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="565"/>
+        <source>Library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="565"/>
+        <source>Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="565"/>
+        <source>Physical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="630"/>
+        <source>Show or hide the preview options (sample model, lighting rig, view components)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="658"/>
+        <source>More actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="664"/>
+        <source>New material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="665"/>
+        <source>Save as</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="665"/>
+        <source>Reset from library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="667"/>
+        <source>Clear maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="667"/>
+        <source>Clear texture cache</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="669"/>
+        <source>Delete material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="695"/>
+        <source>Basic appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="696"/>
+        <source>Surface options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="697"/>
+        <source>Emission and occlusion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="698"/>
+        <source>Coat and sheen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="699"/>
+        <source>Specular and anisotropy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="700"/>
+        <source>Thin film</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="701"/>
+        <source>Transmission and refraction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="746"/>
+        <source>Search material properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="788"/>
         <source>Unsaved Materials</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="483"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="789"/>
         <source>You have %1 unsaved material(s) in the library. Would you like to save them before closing?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="498"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="804"/>
         <source>Manual Save Required</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="499"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="805"/>
         <source>Please save each unsaved material individually by selecting it and clicking &apos;Save&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="714"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1016"/>
         <source>Select Albedo Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="855"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1157"/>
         <source>Select Emissive Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="873"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1175"/>
         <source>Select Sheen Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="898"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1200"/>
         <source>Select Diffuse Transmission Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="914"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1216"/>
         <source>Select Specular Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="930"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1232"/>
         <source>Select Attenuation Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1067"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1369"/>
         <source>Channel Packing...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1072"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1374"/>
         <source>Replace...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1075"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1377"/>
         <source>Clear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1497"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1466"/>
+        <source>Embedded image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1820"/>
         <source>UV-</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1503"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1826"/>
         <source>UV%1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1547"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1870"/>
         <source>Texture</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1586"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1909"/>
         <source>No Texture</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1587"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="1910"/>
         <source>Please load a texture first before editing its transform and sampler parameters.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2089"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2412"/>
         <source>Select Texture</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2090"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2413"/>
         <source>Image Files (*.png *.jpg *.jpeg *.bmp *.tga);;All Files (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2098"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4430"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2421"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4753"/>
         <source>Clear All Textures</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2099"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2422"/>
         <source>Are you sure you want to clear all textures?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2319"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3190"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4039"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2642"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3513"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4362"/>
         <source>No Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2319"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3190"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2642"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3513"/>
         <source>No material is currently bound to save.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2348"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2892"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2913"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3221"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2671"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3215"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3236"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3544"/>
         <source>Material Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2349"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2672"/>
         <source>Enter name for material:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2371"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4111"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2694"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4434"/>
         <source>Choose Category</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2372"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2695"/>
         <source>Select a category to save into:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2394"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2944"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3287"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2717"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3267"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3610"/>
         <source>Folder Creation Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2395"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2945"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3288"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2718"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3268"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3611"/>
         <source>Could not create material folder: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2449"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3043"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3385"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2772"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3366"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3708"/>
         <source>Save Material Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2568"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2746"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3179"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3496"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2891"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3069"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3502"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3819"/>
         <source>Material Saved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2569"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2892"/>
         <source>New user material &apos;%1&apos; has been created in category &apos;%2&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2746"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3069"/>
         <source>User material &apos;%1&apos; has been updated.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2754"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2930"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3077"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3253"/>
         <source>Save Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2754"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3077"/>
         <source>Failed to save material: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2860"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3267"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3183"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3590"/>
         <source>Choose Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2861"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3268"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3184"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3591"/>
         <source>Select a group to save into:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2882"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3205"/>
         <source>Save As New User Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2883"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3206"/>
         <source>You are saving changes to a factory material. A new user material will be created instead of modifying the factory material.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2893"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2914"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3216"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3237"/>
         <source>Display name for material:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="2930"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3253"/>
         <source>Invalid material name/key/group.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3180"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3503"/>
         <source>Material &apos;%1&apos; successfully saved to your library under category &apos;%2&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3222"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3545"/>
         <source>Enter name for new material:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3497"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3820"/>
         <source>New user material &apos;%1&apos; has been created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3567"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3755"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4046"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3890"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4078"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4369"/>
         <source>No Library</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3567"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3755"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4046"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3890"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4078"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4369"/>
         <source>Material library not available.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3574"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3762"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3897"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4085"/>
         <source>No Selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3574"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3897"/>
         <source>Please select a material to delete.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3584"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3769"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3907"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4092"/>
         <source>Invalid Selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3584"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3769"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3907"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4092"/>
         <source>Could not determine material key.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3594"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3917"/>
         <source>Cannot Delete Factory Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3595"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3918"/>
         <source>Factory materials cannot be deleted. Only user-created or unsaved materials can be removed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3602"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3925"/>
         <source>Delete Material?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3603"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3926"/>
         <source>Are you sure you want to remove &apos;%1&apos; from your library?
 
 This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3616"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3798"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3939"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4121"/>
         <source>Invalid Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3616"/>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3798"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3939"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4121"/>
         <source>Could not determine material group.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3691"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4014"/>
         <source>Delete Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3692"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4015"/>
         <source>Failed to delete material from library:
 %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3709"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4032"/>
         <source>Folder Deletion Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3710"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4033"/>
         <source>Could not delete material folder. The material was removed from the library, but texture files remain at:
 %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3745"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4068"/>
         <source>Material Deleted</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3746"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4069"/>
         <source>Material &apos;%1&apos; has been removed from your library.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3762"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4085"/>
         <source>Please select a material to rename.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3780"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4103"/>
         <source>Cannot Rename</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3781"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4104"/>
         <source>Only user-created and unsaved materials can be renamed. Factory materials cannot be renamed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3806"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4129"/>
         <source>Rename Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3807"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4130"/>
         <source>Enter new name for material:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3842"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4165"/>
         <source>Duplicate Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3843"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4166"/>
         <source>A material with name &apos;%1&apos; already exists in this group.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3879"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4202"/>
         <source>File Not Found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3880"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4203"/>
         <source>User materials file does not exist: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3889"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4212"/>
         <source>Read Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3890"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4213"/>
         <source>Failed to open user materials file for reading: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3902"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4225"/>
         <source>Parse Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3903"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4226"/>
         <source>Failed to parse user materials JSON: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3965"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4288"/>
         <source>Rename Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3966"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4289"/>
         <source>Material with key &apos;%1&apos; not found in group &apos;%2&apos;. Check the debug log for details.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3976"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4299"/>
         <source>Write Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="3977"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4300"/>
         <source>Failed to open user materials file for writing: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4029"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4352"/>
         <source>Material Renamed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4030"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4353"/>
         <source>Material has been renamed to &apos;%1&apos;.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4039"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4362"/>
         <source>No material is currently loaded to create from.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4067"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4390"/>
         <source>New Material Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4068"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4391"/>
         <source>Enter a name for the new material:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4112"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4435"/>
         <source>Select a category for this material:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4230"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4553"/>
         <source>Material Created</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4231"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4554"/>
         <source>New material &apos;%1&apos; created in category &apos;%2&apos;.
 
 Modify it and then click &apos;Save&apos; to persist it to your library.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4398"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4721"/>
         <source>Copy Name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4402"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4725"/>
         <source>Copy Key</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4415"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4738"/>
         <source>Rename</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4547"/>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="4870"/>
         <source>No matches</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5948,70 +6558,86 @@ Modify it and then click &apos;Save&apos; to persist it to your library.</source
 <context>
     <name>MaterialVariantsPanel</name>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="64"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="144"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="56"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="233"/>
+        <source>Filter variants...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="71"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="227"/>
         <source>Add Variant...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="65"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="145"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="72"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="228"/>
         <source>Capture the current file&apos;s live material state as a new variant</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="66"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="146"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="314"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="73"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="229"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="406"/>
         <source>Set as Default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="67"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="147"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="74"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="230"/>
         <source>Make the active variant&apos;s material the file&apos;s fallback/default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="69"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="149"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="76"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="232"/>
         <source>Delete the active variant</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="131"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="153"/>
+        <source>As Authored</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="154"/>
+        <source>Back to the variant this set has when the file is opened</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="174"/>
         <source>Default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="313"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="405"/>
         <source>Capture Current as Variant...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="316"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="408"/>
         <source>Delete All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="369"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="461"/>
         <source>Capture Variant</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="370"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="462"/>
         <source>Variant name:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="371"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="463"/>
         <source>Variant %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="68"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="148"/>
-        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="316"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="75"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="231"/>
+        <location filename="../src/Materials/MaterialVariantsPanel.cpp" line="408"/>
         <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6019,262 +6645,262 @@ Modify it and then click &apos;Save&apos; to persist it to your library.</source
 <context>
     <name>MeasurementController</name>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="301"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="303"/>
         <source>Recorded angle: %1 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="303"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="305"/>
         <source>Point: (%1, %2, %3)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="320"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="322"/>
         <source>Recorded diameter: %1%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="322"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="324"/>
         <source>Recorded radius: R%1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="323"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="325"/>
         <source>Recorded distance: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="325"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="327"/>
         <source>Distance: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="337"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="339"/>
         <source>3-Point Arc Radius: (degenerate - points are collinear)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="338"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="340"/>
         <source>3-Point Arc Radius: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="350"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="352"/>
         <source>Center + 2-Point Arc Radius: (degenerate - points are collinear)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="351"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="353"/>
         <source>Center + 2-Point Arc Radius: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="360"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="362"/>
         <source>Edge Radius: (edge no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="361"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="363"/>
         <source>Edge Radius: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="369"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="371"/>
         <source>Face to Face: (face no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="372"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="374"/>
         <source>Face to Face: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="373"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="375"/>
         <source>Face to Face: %1°</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="382"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="384"/>
         <source>Point to Face: (face no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="383"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="385"/>
         <source>Point to Face: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="392"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="394"/>
         <source>Edge Length: (edge no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="393"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="395"/>
         <source>Edge Length: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="402"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="404"/>
         <source>Edge to Vertex: (edge no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="404"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="406"/>
         <source>Edge to Vertex: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="415"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="417"/>
         <source>Edge to Edge: (edge no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="419"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="421"/>
         <source>Edge to Edge: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="420"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="422"/>
         <source>Edge to Edge: %1°</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="429"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="431"/>
         <source>Edge to Face: (edge no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="432"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="434"/>
         <source>Edge to Face: (face no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="436"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="438"/>
         <source>Edge to Face: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="437"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="439"/>
         <source>Edge to Face: %1°</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="449"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="451"/>
         <source>Pitch Circle: (degenerate - points are collinear or coincident)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="472"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="474"/>
         <source>Pitch Circle: %1, %2 holes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="475"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="477"/>
         <source>@ %1° spacing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="485"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="487"/>
         <source>gaps: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="488"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="490"/>
         <source>gaps %1°-%2° (not uniform)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="498"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="500"/>
         <source>Concentricity: (circle no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="501"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="503"/>
         <source>Concentricity: %1 offset, %2° axis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="511"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="513"/>
         <source>3-Point Angle: (degenerate - a ray point coincides with the vertex)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="513"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="515"/>
         <source>3-Point Angle: %1°</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="532"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="534"/>
         <source>Chain Length: (no edges available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="534"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="536"/>
         <source>Chain Length: %1, %2 of %3 edges available</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="535"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="537"/>
         <source>Chain Length: %1, %2 edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="545"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="547"/>
         <source>Face Area: (face no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="546"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="548"/>
         <source>Face Area: %1, %2 triangles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="553"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="555"/>
         <source>Minimum Distance: (face no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="554"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="556"/>
         <source>Minimum Distance: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="564"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="566"/>
         <source>Diameter: (face no longer available)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="566"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="568"/>
         <source>Diameter (at picked point): ⌀ %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="567"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="569"/>
         <source>Diameter: ⌀ %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="574"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="576"/>
         <source>Geodesic Distance: (no path found on this surface)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="575"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="577"/>
         <source>Geodesic Distance: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="3009"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="3011"/>
         <source>Geodesic Distance requires both points on the same mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="3020"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="3022"/>
         <source>Edge doesn&apos;t connect to the chain - pick one sharing an endpoint with it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Measurement/MeasurementController.cpp" line="3037"/>
+        <location filename="../src/Measurement/MeasurementController.cpp" line="3039"/>
         <source>Not a cylindrical or conical face - pick again</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6781,7 +7407,7 @@ to add from the scene/tree</source>
     </message>
     <message>
         <location filename="../ui/App/ModelViewer.ui" line="132"/>
-        <location filename="../src/App/ModelViewer.cpp" line="1314"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1353"/>
         <source>Keep navigation panel visible</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6791,567 +7417,577 @@ to add from the scene/tree</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2088"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2260"/>
         <source>objects</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2088"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2260"/>
         <source>object</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2089"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2261"/>
         <source>Selected %1 %2</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2092"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2264"/>
         <source>No selection</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2291"/>
-        <location filename="../src/App/ModelViewer.cpp" line="2327"/>
-        <location filename="../src/App/ModelViewer.cpp" line="2731"/>
-        <location filename="../src/App/ModelViewer.cpp" line="6431"/>
-        <location filename="../src/App/ModelViewer.cpp" line="6629"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7734"/>
-        <location filename="../src/App/ModelViewer.cpp" line="8830"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2463"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2498"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2902"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6788"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7056"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8158"/>
+        <location filename="../src/App/ModelViewer.cpp" line="9287"/>
         <source>Error</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2291"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2463"/>
         <source>
 Unsupported file format: </source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2327"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2498"/>
         <source>Failed to load model: </source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2456"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2627"/>
         <source>Unsaved Changes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2758"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2929"/>
         <source>%1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2534"/>
-        <location filename="../src/App/ModelViewer.cpp" line="2762"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2705"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2933"/>
         <source>%1*</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1429"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1578"/>
         <source>Delete Variant</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1438"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1587"/>
         <source>Delete Animation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1447"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1596"/>
         <source>Delete Camera</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="811"/>
+        <location filename="../src/App/ModelViewer.cpp" line="830"/>
         <source>Transform Selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="294"/>
+        <location filename="../src/App/ModelViewer.cpp" line="300"/>
         <source>Nothing to undo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="304"/>
+        <location filename="../src/App/ModelViewer.cpp" line="310"/>
         <source>Nothing to redo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1030"/>
-        <location filename="../src/App/ModelViewer.cpp" line="1200"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1056"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1234"/>
         <source>Auto-hides after a few seconds when unpinned</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1031"/>
-        <location filename="../src/App/ModelViewer.cpp" line="1249"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1057"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1286"/>
         <source>Hover to show the navigation panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1313"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1352"/>
         <source>Allow navigation panel to hide automatically</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1943"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1724"/>
+        <source>Finish the current operation before opening another tool.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="1732"/>
+        <source>Close the current operation before opening another tool.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="2115"/>
         <source>Saved %1 of %2 material(s). %3 failed to save.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1947"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2119"/>
         <source>Save Materials - Partial Success</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1956"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2128"/>
         <source>Successfully saved %1 material(s) to library.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1957"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2129"/>
         <source>Materials Saved</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2425"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2596"/>
         <source>You have %1 unsaved material(s). Do you want to save them?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2429"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2600"/>
         <source>Unsaved Materials</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2442"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2613"/>
         <source>Save Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2443"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2614"/>
         <source>Failed to save some materials. Close anyway?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2527"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2698"/>
         <source>Session %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2654"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2825"/>
         <source>%1 was deleted from disk. Save writes it again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2658"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2829"/>
         <source>%1 was changed on disk by another program. Saving will ask before overwriting it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2688"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2859"/>
         <source>Nothing to save</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2696"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2867"/>
         <source>File changed on disk</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2697"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2868"/>
         <source>%1 was changed on disk since it was opened or last saved, by another program or another ModelViewer.
 
 Saving overwrites those changes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2699"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2870"/>
         <source>Overwrite</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2700"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2871"/>
         <source>Save As...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2701"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2872"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2723"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2894"/>
         <source>File saved - %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2725"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2896"/>
         <source>File saved</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2731"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2902"/>
         <source>Failed to save file: %1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2740"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2911"/>
         <source>Model Viewer Files (*.mvf)</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2741"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2912"/>
         <source>Save Model</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2859"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3030"/>
         <source>Expand/Collapse to 1st Level</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2863"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3034"/>
         <source>Expand All Children</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2869"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3040"/>
         <source>Collapse All Children</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2901"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3072"/>
         <source>Select Parent</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2913"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3084"/>
         <source>Rename	F2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2921"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3092"/>
         <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2926"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3097"/>
         <source>Cut</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2934"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3105"/>
         <source>Paste</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2960"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3131"/>
         <source>Import Units...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2972"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3143"/>
         <source>Purge Redundant Nodes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2984"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3155"/>
         <source>Center Screen</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3005"/>
-        <location filename="../src/App/ModelViewer.cpp" line="3947"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4028"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4039"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3176"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4118"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4199"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4210"/>
         <source>Split by Connectivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3006"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4226"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4336"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4347"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4353"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3177"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4397"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4507"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4518"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4524"/>
         <source>Merge by Adjacency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3007"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4603"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3178"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4774"/>
         <source>Merge Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3008"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4626"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4640"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3179"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4797"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4811"/>
         <source>Mesh Union</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3009"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4689"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3180"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4860"/>
         <source>Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3741"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3912"/>
         <source>Paste failed: the document this was cut from has since been closed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3843"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4014"/>
         <source>Paste (moved from another document)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3847"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4018"/>
         <source>Cut (moved to another document)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3864"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4035"/>
         <source>Pasted group as a copy - moving a whole group into a different document isn&apos;t supported yet, so the original was left in place.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3948"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4119"/>
         <source>This will create %1 separate meshes. Continue?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4041"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4212"/>
         <source>The selected mesh is already a single connected piece - nothing to split.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4042"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4213"/>
         <source>All %1 selected meshes are already single connected pieces - nothing to split.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4046"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4217"/>
         <source>Split %1 mesh(es) into %2 piece(s); %3 mesh(es) were already a single connected piece.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4051"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4222"/>
         <source>Split %1 mesh(es) into %2 piece(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4228"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4399"/>
         <source>One touching group of selected meshes has different materials.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4229"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4400"/>
         <source>%1 touching groups of selected meshes have different materials.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4230"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4401"/>
         <source>&quot;Keep Materials Separate&quot; splits each group into one merge per material instead of merging everything in it into one, using the first mesh&apos;s material.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4233"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4453"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4404"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4624"/>
         <source>Keep Materials Separate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4234"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4405"/>
         <source>Merge Anyway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4348"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4519"/>
         <source>Found %1 touching group(s) of selected meshes with different materials, left unmerged.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4354"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4525"/>
         <source>None of the selected meshes are touching - nothing to merge.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4358"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4529"/>
         <source>Merged %1 group(s) (%2 meshes total) into %1 mesh(es).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4362"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4533"/>
         <source>%1 mixed-material group(s) used a cascaded material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4365"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4536"/>
         <source>%1 mixed-material group(s) split into %2 per-material merge(s)%3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4368"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4539"/>
         <source> (%1 mesh(es) left unmerged - unique material within their group)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4372"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4543"/>
         <source>%1 mixed-material group(s) left unmerged</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4374"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4592"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4545"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4763"/>
         <source> (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4374"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4592"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4545"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4763"/>
         <source>; </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4449"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4620"/>
         <source>The selected meshes have different materials.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4450"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4621"/>
         <source>&quot;Keep Materials Separate&quot; combines each material&apos;s own meshes into its own result instead of combining everything into one, using the first mesh&apos;s material.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4454"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4625"/>
         <source> Anyway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4473"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4644"/>
         <source>The selected meshes have different materials - nothing merged.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4571"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4742"/>
         <source>Nothing combined - union declined for %1 group(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4577"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4748"/>
         <source>Combined %1 selected meshes into 1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4578"/>
-        <location filename="../src/App/ModelViewer.cpp" line="4637"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4749"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4808"/>
         <source> (geometry couldn&apos;t be unioned - used plain concatenation instead)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4582"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4753"/>
         <source>Combined %1 of %2 selected mesh(es) into %3 result(s), grouped by material.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4586"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4757"/>
         <source>%1 group(s) couldn&apos;t be unioned - used plain concatenation instead</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4588"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4759"/>
         <source>%1 group(s) left uncombined - union declined</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4590"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4761"/>
         <source>%1 mesh(es) left uncombined - unique material within the selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4627"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4798"/>
         <source>&quot;%1&quot; and the rest of the selection couldn&apos;t be combined into a true solid union.
 
 Merge them as a plain combination instead (like &quot;Merge Selected&quot;)? Choosing &quot;No&quot; leaves these meshes uncombined.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4707"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4878"/>
         <source>Grouped %1 mesh(es).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4815"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4985"/>
         <source>Nothing to purge - no redundant single-mesh sub-assembly nodes found.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4827"/>
+        <location filename="../src/App/ModelViewer.cpp" line="4997"/>
         <source>Purged %1 redundant node(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4924"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5105"/>
         <source>Subdivide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4953"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5137"/>
         <source>Reconstruct Surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4987"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5174"/>
         <source>Repair Mesh (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="4995"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5182"/>
         <source>Repair Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5030"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5220"/>
         <source>Fill Holes (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5038"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5228"/>
         <source>Fill Holes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5136"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5325"/>
         <source>Generate UV coordinates</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5136"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5325"/>
         <source>UV generation failed: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5140"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5329"/>
         <source>Smart Project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5151"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5264"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5340"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5459"/>
         <source>Generate UVs (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5188"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5377"/>
         <source>Generate UV coordinates?</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/App/ModelViewer.cpp" line="5189"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5378"/>
         <source>%n selected mesh(es) have no UV coordinates (typical for CAD parts), so the texture of this material shows no pattern on them.
 
 Generate UV coordinates for them now?</source>
@@ -7361,257 +7997,350 @@ Generate UV coordinates for them now?</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5194"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5383"/>
         <source>Generate UVs...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5195"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5384"/>
         <source>Generate now</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5196"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5385"/>
         <source>Generates UVs with the Smart Project method and default settings, without opening the dialog.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5197"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5386"/>
         <source>Not now</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5198"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5387"/>
         <source>Remember my choice for this session (Generate now: always generate automatically; Not now: never ask)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5293"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5488"/>
         <source>Hide All Measurements</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5295"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5490"/>
         <source>Hide All Annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5558"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5738"/>
         <source>Recall Selection Set</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5809"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6013"/>
         <source>Recall Scene State</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5875"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6079"/>
         <source>Show All Measurements</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5881"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6085"/>
         <source>Show All Annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6103"/>
-        <location filename="../src/App/ModelViewer.cpp" line="6116"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6309"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6322"/>
         <source>Rename &quot;%1&quot; to &quot;%2&quot;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6181"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6387"/>
         <source>Simulation Results (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6282"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6499"/>
+        <source>USD text (*.usda)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6499"/>
+        <source>USD binary (*.usdc)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6500"/>
+        <source>USD package with textures (*.usdz)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6511"/>
         <source>3D PDF (*.pdf)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6329"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6549"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6568"/>
+        <source>As in the scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6550"/>
+        <source>Millimetres</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6551"/>
+        <source>Centimetres</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6552"/>
+        <source>Metres</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6553"/>
+        <source>Inches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6554"/>
+        <source>Feet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6567"/>
+        <source>Format default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6568"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6582"/>
+        <source>Y up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6568"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6582"/>
+        <source>Z up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6576"/>
+        <source>glTF: metres, Y up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6578"/>
+        <source>3MF declares its unit. Default: Z up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6580"/>
+        <source>USD declares its unit and up axis. Default: as in the scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6582"/>
+        <source>No unit stored. Default: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6584"/>
+        <source>No conversion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="6640"/>
         <source>Replace Export?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6329"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6640"/>
         <source>Replace the existing file “%1”?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6627"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7054"/>
         <source>Exported %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6696"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7056"/>
+        <source>Export failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ModelViewer.cpp" line="7121"/>
         <source>Open saved file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6697"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7122"/>
         <source>Saved %1, but it could not be opened automatically.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6717"/>
-        <location filename="../src/App/ModelViewer.cpp" line="6848"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7142"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7273"/>
         <source>Publish Sheets</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6717"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7142"/>
         <source>Capture a view in the Cameras panel first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6724"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7149"/>
         <source>Check the saved views to publish. Drag them to set the sheet order.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6757"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7182"/>
         <source>Select a view to edit its overlays.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6764"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7189"/>
         <source>Overlays for %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6767"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7192"/>
         <source>Use Captured Visibility</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6767"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7192"/>
         <source>Use Current Visibility</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6776"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7201"/>
         <source>%1 (custom visibility)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6848"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7273"/>
         <source>One of the saved views could not be captured.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6901"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7013"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7022"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7055"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7062"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7075"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7326"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7438"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7447"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7480"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7487"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7500"/>
         <source>Print</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6901"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7062"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7326"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7487"/>
         <source>The page could not be prepared for printing.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6912"/>
-        <location filename="../src/App/ModelViewer.cpp" line="6955"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7379"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7337"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7380"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7804"/>
         <source>Model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6957"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7382"/>
         <source>Save as SVG</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6957"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7382"/>
         <source>Save as PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6970"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7395"/>
         <source>Saved SVG sheets to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6974"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7399"/>
         <source>The sheets were saved to %1, but the folder could not be opened.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6980"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7405"/>
         <source>SVG files (*.svg)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6980"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7405"/>
         <source>PDF files (*.pdf)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7004"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7429"/>
         <source>Saved SVG</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7004"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7429"/>
         <source>Saved PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7005"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7430"/>
         <source>%1 using viewport resolution</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7013"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7438"/>
         <source>No printer is available. Use Save as PDF to create a copy.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7052"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7079"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7477"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7504"/>
         <source>Sent to the printer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7055"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7480"/>
         <source>The sheets could not be printed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7063"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7488"/>
         <source>The current view does not fit the printer&apos;s paper at the selected scale.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7075"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7500"/>
         <source>The page could not be printed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7078"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7503"/>
         <source>Sent to the printer using viewport resolution</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7091"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7111"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7152"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7630"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7635"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7516"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7536"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7577"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8055"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8060"/>
         <source>Save as 3D PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7092"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7517"/>
         <source>The 3D PDF export modules are missing next to the application:
 %1
 
@@ -7619,387 +8348,387 @@ Reinstall the application or rebuild it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7111"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7536"/>
         <source>Failed to build the export scene.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7153"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7578"/>
         <source>The visible model contains only lines or points. 3D PDF export requires triangle meshes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7154"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7579"/>
         <source>There is no visible geometry to export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7168"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7593"/>
         <source>Annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7168"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7593"/>
         <source>Measurements</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7193"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7618"/>
         <source>Standard views</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7249"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7674"/>
         <source>%1 (plane %2 of %3)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7264"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7689"/>
         <source>with section</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7267"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7692"/>
         <source>hollow mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7267"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7692"/>
         <source>shaded with mesh edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7268"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7693"/>
         <source>wireframe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7268"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7693"/>
         <source>shaded with edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7288"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7713"/>
         <source>Cameras in the model files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7297"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7722"/>
         <source>Saved camera views</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7307"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7732"/>
         <source>State: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7323"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7748"/>
         <source>Scene states</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7336"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7761"/>
         <source>Assembled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7340"/>
-        <location filename="../src/App/ModelViewer.cpp" line="7352"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7765"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7777"/>
         <source>Exploded views</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7344"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7769"/>
         <source>Exploded: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7359"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7784"/>
         <source>A PDF view can show one section plane only, so a saved view with several clipping planes is listed once per plane.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7361"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7786"/>
         <source>The box clip has no equivalent in a PDF: those views are exported without a section.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7527"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7952"/>
         <source>The animation &quot;%1&quot; could not be evaluated, so the PDF has no animation.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7571"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7996"/>
         <source>The animation &quot;%1&quot; does not move any part that is in the export (hidden parts are not exported), so the PDF has no animation.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7619"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8044"/>
         <source>3D PDF export canceled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7625"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8050"/>
         <source>Saved %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7635"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8060"/>
         <source>Saving the 3D PDF failed:
 %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7864"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8288"/>
         <source>Reading file: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="8731"/>
+        <location filename="../src/App/ModelViewer.cpp" line="9188"/>
         <source>Loading mesh %1 / %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="8831"/>
+        <location filename="../src/App/ModelViewer.cpp" line="9288"/>
         <source>Unrecognized file format: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10054"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10528"/>
         <source>This rendering mode adds little for Simulation results and 3D plots.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10056"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10530"/>
         <source>Path tracing is meant for realistic images of models: reflections, shadows and glass. The colours of a Simulation result or a 3D plot are drawn flat in every mode, so it does not change how they read - it only takes longer, and the image has to converge before it is clean.
 
 Standard shading suits results and plots better.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10059"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10533"/>
         <source>Physically based rendering is meant for realistic views of models: reflections, shadows and glass. The colours of a Simulation result or a 3D plot are drawn flat in every mode, so it does not change how they read - it only costs rendering time.
 
 Standard shading suits results and plots better.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10230"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10704"/>
         <source>Apply Material (Eyedropper)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10243"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10717"/>
         <source>Replace Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10335"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10808"/>
         <source>Deselect</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10335"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10808"/>
         <source>Select</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10434"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10907"/>
         <source>No of Meshes: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10582"/>
+        <location filename="../src/App/ModelViewer.cpp" line="11055"/>
         <source>Editing material of %1 (Apply will affect all %2 selected meshes)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="10585"/>
+        <location filename="../src/App/ModelViewer.cpp" line="11058"/>
         <source>Editing material of %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2985"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3156"/>
         <source>Transformations</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1061"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1087"/>
         <source>Drag to resize the navigation panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1496"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1645"/>
         <source>Delete %1 Measurements</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1532"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1681"/>
         <source>Delete %1 Annotations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1650"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1822"/>
         <source>Hide Measurement</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1662"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1834"/>
         <source>Show Measurement</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1705"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1877"/>
         <source>Hide Annotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="1717"/>
+        <location filename="../src/App/ModelViewer.cpp" line="1889"/>
         <source>Show Annotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2988"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5327"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3159"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5522"/>
         <source>Hide</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2989"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5559"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5810"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5914"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3160"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5739"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6014"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6118"/>
         <source>Show</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2990"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5349"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3161"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5544"/>
         <source>Show Only</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3004"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3175"/>
         <source>Duplicate</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3010"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5062"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3181"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5252"/>
         <source>Delete</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5924"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6128"/>
         <source>Selection Required</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5924"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6128"/>
         <source>Please select an object first</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="3012"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3183"/>
         <source>Mesh Info</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6172"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6378"/>
         <source>Import Model File</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6343"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6654"/>
         <source>Select Scene to Export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6348"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6659"/>
         <source>Multiple scenes are loaded. Select one to export:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6307"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6558"/>
         <source>Export Model</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6394"/>
-        <location filename="../src/App/ModelViewer.cpp" line="6438"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6740"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6829"/>
         <source>Nothing Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6395"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6741"/>
         <source>Select one or more meshes in the scene tree before exporting selected meshes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6431"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6788"/>
         <source>Failed to build export scene.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6439"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6830"/>
         <source>None of the selected items are exportable meshes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6627"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7054"/>
         <source>Information</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="6629"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7056"/>
         <source>Export failed!</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7251"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7676"/>
         <source>One plane from a multi-plane section</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7274"/>
+        <location filename="../src/App/ModelViewer.cpp" line="7699"/>
         <source>Box clipping is omitted from the interactive view.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7722"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8146"/>
         <source>File loaded</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7734"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8158"/>
         <source>Failed to load model %1</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="860"/>
+        <location filename="../src/App/ModelViewer.cpp" line="879"/>
         <source>Reset Transform</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2986"/>
+        <location filename="../src/App/ModelViewer.cpp" line="3157"/>
         <source>Edit Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5063"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5253"/>
         <source>Delete selected item(s)?</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5282"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5286"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5477"/>
+        <location filename="../src/App/ModelViewer.cpp" line="5481"/>
         <source>Hide All</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="5851"/>
-        <location filename="../src/App/ModelViewer.cpp" line="5865"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6055"/>
+        <location filename="../src/App/ModelViewer.cpp" line="6069"/>
         <source>Show All</source>
         <translation></translation>
     </message>
@@ -8037,98 +8766,98 @@ Use Copy and Paste for a multi-mesh assembly.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="118"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="116"/>
         <source>A simulation result is already loading.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="128"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="126"/>
         <source>All simulation results (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="129"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="127"/>
         <source>Add Simulation Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="144"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="142"/>
         <source>%1 is queued: another simulation result is still loading.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="190"/>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="198"/>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="285"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="189"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="197"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="284"/>
         <source>Open Simulation Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="191"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="190"/>
         <source>Could not open &apos;%1&apos;:
 
 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="199"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="198"/>
         <source>&apos;%1&apos; was read (%2 nodes, %3 cells) but contains nothing that can be displayed yet.
 
 %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="289"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="288"/>
         <source>%1: %2 nodes, %3 cells, %4 boundary triangles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="293"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="292"/>
         <source> - showing %1 (%2 to %3)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="295"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="294"/>
         <source> - no field to colour by</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="401"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="400"/>
         <source>Show Simulation Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="401"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="400"/>
         <source>Hide Simulation Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="570"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="569"/>
         <source>%1: no value</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="579"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="578"/>
         <source>  (cell %1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="579"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="578"/>
         <source>  (node %1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="693"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="692"/>
         <source>A simulation result was saved without its data (%1).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="751"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="750"/>
         <source>Save Simulation Results</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="753"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="752"/>
         <source>This document contains %n simulation result(s). Choose what to store in the .mvf file, so it can be reopened without the original result file:</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8136,27 +8865,27 @@ Use Copy and Paste for a multi-mesh assembly.</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="757"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="756"/>
         <source>Shown field and displacement, all time steps  (about %1)  - recommended</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="758"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="757"/>
         <source>All fields, all time steps  (about %1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="759"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="758"/>
         <source>Geometry only  (the surface with the colours as displayed; no result data)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="764"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="763"/>
         <source>Also store the volume, so sections, iso-surfaces and streamlines stay live when it is reopened  (adds about %1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="766"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="765"/>
         <source>Without it only the visible surface is stored. The cut faces, iso-surfaces and streamlines
 on display are then kept as they are (frozen): they no longer follow a moved Clipping
 Plane or another time step. With the volume they are recomputed as before, at the price of
@@ -8164,42 +8893,42 @@ a much larger file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="772"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="771"/>
         <source>None of the results has volume cells.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="775"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="774"/>
         <source>Sizes are estimates: the data is compressed without loss. Unless the volume is stored, only the visible surface is stored, and sections, iso-surfaces and streamlines are kept as displayed. At most 100 time steps are stored per result (evenly spaced). You are asked once per session.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="811"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="810"/>
         <source>%1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="811"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="810"/>
         <source>the stored result data is unusable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="867"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="866"/>
         <source>Restored from a saved snapshot including the volume; the original result file is not needed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="868"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="867"/>
         <source>Restored from a saved snapshot of the visible surface; the original result file is not needed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="899"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="898"/>
         <source>Simulation Results</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="900"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="899"/>
         <source>The simulation result data could not be restored for:
 
 %1
@@ -8208,285 +8937,285 @@ The surface is shown with the colours it had when it was saved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1036"/>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1048"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1035"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1047"/>
         <source>Compare Results</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1037"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1036"/>
         <source>Comparing needs two simulation results in this document. Add another with Simulation &gt; Add Result to This Document, or open one with File &gt; Open.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1049"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1048"/>
         <source>Compare &quot;%1&quot; with:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1096"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1095"/>
         <source>Compare ended: one of the compared results is no longer shown.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1309"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1308"/>
         <source>t = %1 - step %2 of %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1310"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1309"/>
         <source>%1% (by progress) - %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1341"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1340"/>
         <source>Simulation: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1346"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1345"/>
         <source>Pathlines: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1349"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1348"/>
         <source>All together</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1639"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1638"/>
         <source>%1 - %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1650"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1649"/>
         <source>unit not specified</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1651"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1650"/>
         <source>%1, assumed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1652"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1651"/>
         <source>%1  [%2]</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1654"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1653"/>
         <source>%1
 %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1692"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1691"/>
         <source>Min</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1694"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1693"/>
         <source>Max</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1766"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1765"/>
         <source>No arrows at this step: &apos;%1&apos; has no vector data here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1788"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1787"/>
         <source>Arrows: %1, coloured as in the legend.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1790"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1789"/>
         <source>Arrows: %1, coloured by magnitude from %2 to %3%4.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1837"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1836"/>
         <source>No ellipsoids at this step: &apos;%1&apos; has no tensor data here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1854"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1853"/>
         <source>Ellipsoids: %1, coloured as in the legend.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1856"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1855"/>
         <source>Ellipsoids: %1, coloured by von Mises from %2 to %3%4.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1862"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1861"/>
         <source>This surface has only %1 sample points, so a higher count adds no more ellipsoids.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1919"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1918"/>
         <source>This result has no volume cells, so there is no interior field to render.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1929"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1928"/>
         <source>Volume rendering needs a scalar node field or a node vector field.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1951"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1950"/>
         <source>This result has no convex volume cells that can be sampled safely.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1963"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1962"/>
         <source>No volume could be built for &apos;%1&apos; at this step.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1980"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="1979"/>
         <source>Volume: %1 x %2 x %3 voxels, %4 to %5%6.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2003"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2002"/>
         <source>Streamlines are shown as they were saved (frozen): this snapshot has no volume. Save with &quot;Also store the volume&quot; to keep them live.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2007"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2006"/>
         <source>This result has no volume cells (a shell or surface result, or a snapshot saved without its volume), so there is nothing to trace through.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2016"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2015"/>
         <source>Streamlines: the result has no node vector field to follow (cell fields cannot be traced).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2025"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2024"/>
         <source>No streamlines at this step: &apos;%1&apos; has no vector data here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2040"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2039"/>
         <source>Streamlines: turn on a Clipping Plane (the Clipping Planes editor) to seed on it, or switch &quot;Seed on the Clipping Plane&quot; off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2058"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2057"/>
         <source>This result has no convex volume cells that can be traced safely.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2059"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2058"/>
         <source>This result has no volume cells to trace through.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2109"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2108"/>
         <source>Streamlines of %1: none could be traced - the seeds lie outside the mesh, or the field is zero there.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2202"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2201"/>
         <source>Streamlines of %1: %2 line(s), coloured by magnitude%3%4.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2204"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2203"/>
         <source>, as in the legend</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2204"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2203"/>
         <source> from %1 to %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2207"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2206"/>
         <source>They lie inside the model: cut it with a Clipping Plane to see them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2209"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2208"/>
         <source>%1 concave polyhedron cell(s) were excluded from tracing.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2238"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2237"/>
         <source>Cut faces and iso-surfaces are shown as they were saved (frozen): this snapshot has no volume. Save with &quot;Also store the volume&quot; to keep them live.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2242"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2241"/>
         <source>This result has no volume cells (a shell or surface result, or a snapshot saved without its volume), so there is nothing to cut.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2288"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2287"/>
         <source>Cut faces: turn on a Clipping Plane (the Clipping Planes editor) to cut the model.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2290"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2289"/>
         <source>Cut faces: there is no field shown to colour them with.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2358"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2357"/>
         <source>Iso-surfaces: choose a field (a scalar or a vector) to draw them of.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2411"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2410"/>
         <source>Iso-surfaces of %1: the field is constant (%2) at this step, so there is no surface to draw - step to a later time.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2414"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2413"/>
         <source>Iso-surfaces of %1: %2 level(s) from %3 to %4%5 - inside the model, so cut it with a Clipping Plane to see them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2479"/>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2523"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2478"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2522"/>
         <source>Chart</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2479"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2478"/>
         <source>This result has no surface or volume cells to sample through.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2523"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2522"/>
         <source>The current field cannot be charted this way (it has no data at this step, or the point/line missed the mesh entirely).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2529"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2528"/>
         <source>%1 at (%2, %3, %4)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2559"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2558"/>
         <source>Click a point on the result to add its history to the chart.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2607"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2606"/>
         <source>Distribution</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2607"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2606"/>
         <source>The current field has no data at this step, or is constant (nothing to show a distribution of).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2611"/>
+        <location filename="../src/Simulation/UI/ModelViewerSimulation.cpp" line="2610"/>
         <source>Distribution of %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8582,12 +9311,12 @@ The surface is shown with the colours it had when it was saved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="2457"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2628"/>
         <source>Save changes to &quot;%1&quot; before closing?</source>
         <translation></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/App/ModelViewer.cpp" line="1953"/>
+        <location filename="../src/App/ModelViewer.cpp" line="2125"/>
         <source>Saved %n material(s) to the library.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8595,7 +9324,7 @@ The surface is shown with the colours it had when it was saved.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/App/ModelViewer.cpp" line="9991"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10465"/>
         <source>The file was saved, but %n image file(s) could not be read and are not stored in it. They will be missing wherever the original files are not available.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -8603,12 +9332,12 @@ The surface is shown with the colours it had when it was saved.</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="9995"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10469"/>
         <source>... and %1 more</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="9996"/>
+        <location filename="../src/App/ModelViewer.cpp" line="10470"/>
         <source>Some images were not embedded</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9025,42 +9754,42 @@ Unticked: the reader clicks the 3D area and presses play.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="53"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="54"/>
         <source>Save &amp;to:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="55"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="56"/>
         <source>Save to</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="57"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="58"/>
         <source>Browse...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="63"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="64"/>
         <source>Save 3D PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="67"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="68"/>
         <source>Open 3D PDF after saving</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="83"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="84"/>
         <source>Opening 3D view:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="86"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="87"/>
         <source>The cover uses the selected saved camera view when its clipping is supported. Other opening views use the current viewport for the cover.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="91"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="92"/>
         <source>Includes %n static sheet(s) in the Publish Sheets order.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9068,12 +9797,12 @@ Unticked: the reader clicks the 3D area and presses play.</source>
         </translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="96"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="97"/>
         <source>Review</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="97"/>
+        <location filename="../src/Pdf3D/Pdf3DExportDialog.cpp" line="98"/>
         <source>Review export limitations</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9518,364 +10247,364 @@ Unticked: the reader clicks the 3D area and presses play.</source>
 <context>
     <name>Plot3DControlsPanel</name>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="350"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="360"/>
         <source>The axes are shared: every plot in the box is drawn with these scales, ranges and labels.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="300"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="310"/>
         <source>Add 3D Plot...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="301"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="311"/>
         <source>Import CSV or pasted tabular data and build a new 3D plot.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="302"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="312"/>
         <source>Edit Plot...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="303"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="313"/>
         <source>Reopen the active CSV plot&apos;s source data and column mapping.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="304"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="314"/>
         <source>Active plot:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="305"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="315"/>
         <source>Show axes box</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="306"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="316"/>
         <source>Show or hide the active plot&apos;s axes without discarding its axis layout.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="310"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="320"/>
         <source>Sequential</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="311"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="321"/>
         <source>Diverging</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="313"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="323"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="313"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="323"/>
         <source>%1 bands</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="323"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="333"/>
         <source>Automatic colour range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="335"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="345"/>
         <source>Contour levels:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="342"/>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="343"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="352"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="353"/>
         <source> px</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="346"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="356"/>
         <source>Scale every bar&apos;s imported width while keeping its centre fixed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="347"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="357"/>
         <source>Scale every bar&apos;s imported depth while keeping its centre fixed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="344"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="354"/>
         <source>Bar width:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="345"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="355"/>
         <source>Bar depth:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="321"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="331"/>
         <source>Colour map:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="322"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="332"/>
         <source>Colour bands:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="324"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="334"/>
         <source>None</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="325"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="335"/>
         <source>On the surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="326"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="336"/>
         <source>On the base plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="327"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="337"/>
         <source>Contour lines:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="328"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="338"/>
         <source>Show section curves on hover</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="329"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="339"/>
         <source>Animate pathlines (timeline)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="330"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="340"/>
         <source>Show a timeline over the viewport. The trails are drawn up to the current time, with
 a moving dot at the head of each; press Play (or drag the slider) to watch the particles move.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="332"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="342"/>
         <source>While the cursor is over this surface, draw the curves where the X, Y and Z planes
 through the hovered point cut it (red, green and blue like the axes), with the point&apos;s
 coordinates. The blue curve is the contour line through that point.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="336"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="346"/>
         <source>Project contours onto the base plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="337"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="347"/>
         <source>Minimum:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="338"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="348"/>
         <source>Maximum:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="339"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="349"/>
         <source>Line width:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="340"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="350"/>
         <source>Marker size:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="341"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="351"/>
         <source>Arrow size:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="349"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="359"/>
         <source>Axes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="351"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="361"/>
         <source>Plot title</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="352"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="362"/>
         <source>Title:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="353"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="363"/>
         <source>Planes:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="354"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="364"/>
         <source>XY</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="355"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="365"/>
         <source>XZ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="356"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="366"/>
         <source>YZ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="357"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="367"/>
         <source>Opacity:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="358"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="368"/>
         <source> %</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="359"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="369"/>
         <source>Opacity of the selected reference planes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="364"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="374"/>
         <source>Notes placed at a point of the plot, in its own data coordinates. Edit a cell to change it.
 Enter adds a line to the text; Ctrl+Enter or clicking away finishes. They are drawn in the axes box,
 so they follow the plot&apos;s visibility and its axes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="367"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="377"/>
         <source>Place note</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="368"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="378"/>
         <source>Click a point on a plot to put a note there. It snaps to the nearest data point (or the surface). Drag a note to move it,
 double-click to edit its text, right-click for Delete.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="370"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="380"/>
         <source>Add at centre</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="371"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="381"/>
         <source>Add a note at the centre of the plot&apos;s data; type its coordinates in the table.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="527"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="537"/>
         <source>Filled Line</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="559"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="569"/>
         <source>Edit Plot Notes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="580"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="590"/>
         <source>Note</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="585"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="595"/>
         <source>Add Plot Note</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="602"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="612"/>
         <source>Delete Plot Note</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="665"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="675"/>
         <source>Axis scale</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="665"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="675"/>
         <source>These axis settings were not applied: they cannot be drawn for every plot in the box (a Log 10 axis needs a range above zero and the data of every plot above zero).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="316"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="326"/>
         <source>Linear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="317"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="327"/>
         <source>Log 10</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="318"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="328"/>
         <source>SymLog</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="361"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="371"/>
         <source>Auto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="362"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="372"/>
         <source>Text notes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="363"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="373"/>
         <source>X</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="363"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="373"/>
         <source>Y</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="363"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="373"/>
         <source>Z</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="363"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="373"/>
         <source>Text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="372"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="382"/>
         <source>Remove note</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="460"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="470"/>
         <source>No 3D plots are available in this document.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="526"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="536"/>
         <source>%1. Use the scene tree checkbox to show or hide this plot.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="527"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="537"/>
         <source>Filled Scatter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="527"/>
+        <location filename="../src/Plot3D/UI/Plot3DControlsPanel.cpp" line="537"/>
         <source>Stem</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9936,12 +10665,12 @@ Leave empty to fill down to Base Z.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="282"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="284"/>
         <source>or between the plot and column:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="281"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="283"/>
         <source>Fill a line or scatter down to the base plane, or - choosing a column - between it and a second curve (or set of
 points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
@@ -10045,7 +10774,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="105"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="532"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="537"/>
         <source>Open or paste tabular data to preview it.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10239,19 +10968,19 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="245"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="310"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="315"/>
         <source>X:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="246"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="311"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="316"/>
         <source>Y:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="247"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="312"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="317"/>
         <source>Z:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10267,19 +10996,19 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="260"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="315"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="320"/>
         <source>U:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="261"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="316"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="321"/>
         <source>V:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="262"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="317"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="322"/>
         <source>W:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10309,107 +11038,107 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="276"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="278"/>
         <source>Draw stems to Base Z:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="277"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="279"/>
         <source>Show error bars (±Z):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="278"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="280"/>
         <source>Fill to Base Z:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="295"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="300"/>
         <source>Scatter / line options:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="319"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="324"/>
         <source>Time column:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="320"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="325"/>
         <source>Position columns:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="321"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="326"/>
         <source>Velocity columns:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="325"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="330"/>
         <source>seeds</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="326"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="331"/>
         <source>time steps</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="328"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="333"/>
         <source>Pathlines:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="329"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="334"/>
         <source>One row per grid node of a complete regular grid in time, X and Y (and Z). Seeds are released along Y at the middle of the X range.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="345"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="350"/>
         <source>None</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="346"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="351"/>
         <source>On the surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="347"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="352"/>
         <source>On the base plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="348"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="353"/>
         <source>Contour lines:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="351"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="356"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="112"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="135"/>
         <source>Build Plot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="353"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="358"/>
         <source>Preview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="354"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="359"/>
         <source>Clear Preview</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="451"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="699"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="456"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="704"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="180"/>
         <source>Edit 3D Plot - %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="452"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="700"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="457"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="705"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="149"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="164"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="181"/>
@@ -10417,8 +11146,8 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="491"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="726"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="496"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="731"/>
         <location filename="../src/Plot3D/UI/Plot3DPanelBuild.cpp" line="210"/>
         <source>Editing &apos;%1&apos;. Rebuild updates the existing tree entry and keeps its presentation settings.</source>
         <translation type="unfinished"></translation>
@@ -10654,44 +11383,44 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="500"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="507"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="505"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="512"/>
         <source>Open 3D Plot Data</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="501"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="506"/>
         <source>Delimited text (*.csv *.tsv *.txt);;All files (*.*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="507"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="512"/>
         <source>The selected file could not be opened.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="559"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="564"/>
         <source>%1 rows and %2 columns loaded%3.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="561"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="566"/>
         <source>; showing the first 200 rows</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="608"/>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="675"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="613"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="680"/>
         <source>(none)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="610"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="615"/>
         <source>Column %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="675"/>
+        <location filename="../src/Plot3D/UI/Plot3DPanel.cpp" line="680"/>
         <source>(choose a column)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11806,14 +12535,19 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/MainWindow.cpp" line="2065"/>
-        <location filename="../src/App/MainWindow.cpp" line="2091"/>
-        <location filename="../src/App/MainWindow.cpp" line="2130"/>
+        <location filename="../src/App/MainWindow.cpp" line="1797"/>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/MainWindow.cpp" line="3524"/>
+        <location filename="../src/App/MainWindow.cpp" line="3550"/>
+        <location filename="../src/App/MainWindow.cpp" line="3589"/>
         <source>Cancel Loading</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/ModelViewer.cpp" line="7976"/>
+        <location filename="../src/App/ModelViewer.cpp" line="8401"/>
         <source>Preparing meshes: </source>
         <translation type="unfinished"></translation>
     </message>
@@ -12509,113 +13243,140 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="50"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="53"/>
         <source>Automatic: the schema folder next to the application, or MODELVIEWER_XT_SCHEMA_DIR.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="53"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="56"/>
         <source>This folder does not exist.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="56"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="59"/>
         <source>No sch_&lt;number&gt;.sch_txt schema files in this folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="60"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="63"/>
         <source>%1 schema files found, but sch_13006.sch_txt (the base schema) is missing.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="61"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="64"/>
         <source>%1 schema files found.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="885"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="888"/>
         <source>Reading the model: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="898"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="901"/>
         <source>Post-processing the model, step %1 of %2: %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1411"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1508"/>
         <source>Reading representation %1 of %2: %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1417"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1514"/>
         <source>Building the 3DXML scene: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1421"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1518"/>
         <source>Reading the 3DXML structure: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1528"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1546"/>
+        <source>Reading the USD file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1694"/>
         <source>Tessellating body %1 of %2: %3</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1536"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1702"/>
         <source>Converting to the scene: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1787"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1955"/>
         <source>Reading the JT product structure</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1788"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1956"/>
         <source>Scanning the JT parts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1789"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1957"/>
         <source>Building the JT scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/AssImpModelLoader.cpp" line="1790"/>
+        <location filename="../src/Import/AssImpModelLoader.cpp" line="1958"/>
         <source>Finishing the JT scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="617"/>
+        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="620"/>
         <source>Reading Parasolid file...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="630"/>
+        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="633"/>
         <source>Building Parasolid shapes...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="645"/>
+        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="648"/>
         <source>Decoding Parasolid data...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="693"/>
+        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="696"/>
         <source>Converting Parasolid shapes...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="759"/>
+        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="762"/>
         <source>Meshing Parasolid shapes...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="879"/>
+        <location filename="../src/Import/Parasolid/XtSceneImporter.cpp" line="882"/>
         <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ExportFileDialog.cpp" line="72"/>
+        <location filename="../src/App/ExportFileDialog.cpp" line="246"/>
+        <source>Unit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/ExportFileDialog.cpp" line="74"/>
+        <location filename="../src/App/ExportFileDialog.cpp" line="247"/>
+        <source>Up axis:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="637"/>
+        <source>⚙  Preview options  ▾</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Materials/MaterialPropertiesPanel.cpp" line="637"/>
+        <source>⚙  Preview options  ▴</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -12934,7 +13695,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="62"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="282"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="285"/>
         <source>View Toolbar</source>
         <translation></translation>
     </message>
@@ -12942,7 +13703,7 @@ points) whose Z values are in that column (same X and Y).</source>
         <location filename="../src/App/QuickHelpDialog.cpp" line="63"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="185"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="233"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="338"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="341"/>
         <source>Camera Modes</source>
         <translation></translation>
     </message>
@@ -12953,42 +13714,42 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="71"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="950"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="953"/>
         <source>Menu Shortcuts</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="926"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="929"/>
         <source>  Edit Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="926"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="929"/>
         <source>Open the material editor for the selected meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="927"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="930"/>
         <source>  Copy / Cut</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="927"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="930"/>
         <source>Copy or cut the selected items (they can be pasted into this or another document)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1007"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1010"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Edit Material:&lt;/b&gt; Right-click object → Edit Material&lt;/li&gt;&lt;li&gt;&lt;b&gt;Material Editor:&lt;/b&gt; Use the Materials tab of the Properties panel on the right to edit colors, roughness, metallic properties&lt;/li&gt;&lt;li&gt;&lt;b&gt;Texture Mapping:&lt;/b&gt; Apply textures in the Textures tab of the same Materials panel&lt;/li&gt;&lt;li&gt;&lt;b&gt;Environment:&lt;/b&gt; Enable SkyBox and IBL for realistic lighting&lt;/li&gt;&lt;li&gt;&lt;b&gt;Display Modes:&lt;/b&gt; Switch to Realistic mode to see full PBR materials&lt;/li&gt;&lt;li&gt;&lt;b&gt;Eyedropper:&lt;/b&gt; Sample one mesh&apos;s material and brush it onto others from the Material Properties panel&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1046"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1049"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Settings:&lt;/b&gt; Edit → Settings to configure MSAA, anisotropic filtering, and theme&lt;/li&gt;&lt;li&gt;&lt;b&gt;Background:&lt;/b&gt; Right-click → Background Color to customize viewport background&lt;/li&gt;&lt;li&gt;&lt;b&gt;Theme:&lt;/b&gt; Choose between Light, Dark, or System theme in Settings&lt;/li&gt;&lt;li&gt;&lt;b&gt;Language:&lt;/b&gt; Change interface language in Settings dialog&lt;/li&gt;&lt;li&gt;&lt;b&gt;Axis Position:&lt;/b&gt; Configure corner axis triad position in Settings&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1054"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1057"/>
         <source>Tips &amp; Tricks</source>
         <translation></translation>
     </message>
@@ -13000,14 +13761,14 @@ points) whose Z values are in that column (same X and Y).</source>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="116"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="150"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="837"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="948"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="840"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="951"/>
         <source>Action</source>
         <translation></translation>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="116"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1145"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1148"/>
         <source>Mouse Control</source>
         <translation></translation>
     </message>
@@ -13154,7 +13915,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="150"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1143"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1146"/>
         <source>Key</source>
         <translation></translation>
     </message>
@@ -13216,7 +13977,7 @@ points) whose Z values are in that column (same X and Y).</source>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="165"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="175"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="938"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="941"/>
         <source>F</source>
         <translation></translation>
     </message>
@@ -13317,7 +14078,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="67"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="830"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="833"/>
         <source>Mesh Editing</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13389,7 +14150,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="189"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="928"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="931"/>
         <source>Delete</source>
         <translation></translation>
     </message>
@@ -13400,7 +14161,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="190"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="923"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="926"/>
         <source>Space</source>
         <translation></translation>
     </message>
@@ -13446,13 +14207,13 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="199"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="843"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="846"/>
         <source>Import model into current scene</source>
         <translation></translation>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="200"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="844"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="847"/>
         <source>Export selected objects</source>
         <translation></translation>
     </message>
@@ -13468,7 +14229,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="221"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1144"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1147"/>
         <source>Button</source>
         <translation></translation>
     </message>
@@ -13479,10 +14240,10 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="221"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="345"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="401"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="417"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="948"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="348"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="404"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="420"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="951"/>
         <source>Description</source>
         <translation></translation>
     </message>
@@ -13648,7 +14409,7 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="266"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="562"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="565"/>
         <source>Turntable</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13664,1263 +14425,1270 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="271"/>
+        <source>Toolbar Tabs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="272"/>
+        <source>&lt;p&gt;File contains document commands, Standard contains view controls, Tools contains mesh and inspection tools, and Visualization contains Ray Tracing, Simulation and Plot 3D. Hold a Simulation or Plot 3D button for its controls and related actions.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="274"/>
         <source>Toolbar Buttons</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="273"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="276"/>
         <source>Auto-Hide Behavior</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="274"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="277"/>
         <source>&lt;ul&gt;&lt;li&gt;The toolbar automatically appears at the bottom of the viewport&lt;/li&gt;&lt;li&gt;Move mouse to bottom edge to reveal the toolbar&lt;/li&gt;&lt;li&gt;Toolbar hides after 2 seconds of inactivity&lt;/li&gt;&lt;li&gt;Toolbar remains visible when mouse is over it or menus are open&lt;/li&gt;&lt;li&gt;Scroll buttons appear if toolbar is wider than viewport&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="289"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="292"/>
         <source>Orbit Camera Mode (Key: 1)</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="290"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="293"/>
         <source>&lt;p&gt;&lt;b&gt;Best for:&lt;/b&gt; Examining objects from all angles, CAD-like viewing&lt;/p&gt;&lt;p&gt;&lt;b&gt;Behavior:&lt;/b&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Camera orbits around the model center point&lt;/li&gt;&lt;li&gt;Rotation keeps the model in view&lt;/li&gt;&lt;li&gt;Up direction is always maintained&lt;/li&gt;&lt;li&gt;&lt;b&gt;W/A/S/D:&lt;/b&gt; Pan the view (up/down/left/right)&lt;/li&gt;&lt;li&gt;&lt;b&gt;X/Z:&lt;/b&gt; Zoom in/out&lt;/li&gt;&lt;li&gt;&lt;b&gt;I/K:&lt;/b&gt; Rotate around X-axis&lt;/li&gt;&lt;li&gt;&lt;b&gt;J/L:&lt;/b&gt; Rotate around Y-axis&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="302"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="305"/>
         <source>Fly Camera Mode (Key: 2)</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="316"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="319"/>
         <source>First Person Camera Mode (Key: 3)</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="330"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="333"/>
         <source>Switching Modes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="331"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="334"/>
         <source>&lt;p&gt;You can switch between camera modes in several ways:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Press &lt;b&gt;1&lt;/b&gt;, &lt;b&gt;2&lt;/b&gt;, or &lt;b&gt;3&lt;/b&gt; on keyboard&lt;/li&gt;&lt;li&gt;Use the Camera Modes button on the View Toolbar&lt;/li&gt;&lt;li&gt;The toolbar button updates to show current mode&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="345"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="348"/>
         <source>Display Mode</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="345"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="417"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1141"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="348"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="420"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1144"/>
         <source>Shortcut Key</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="345"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="401"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="417"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="348"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="404"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="420"/>
         <source>Use Case</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="347"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="350"/>
         <source>Realistic</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="348"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="351"/>
         <source>Shift + R</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="351"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="354"/>
         <source>Final presentation, material evaluation, photorealistic visualization</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="353"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="356"/>
         <source>Shaded</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="354"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="357"/>
         <source>Shift + S</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="355"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="358"/>
         <source>Solid colored surfaces with basic lighting (Ambient-Diffuse-Specular model)</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="356"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="359"/>
         <source>General modeling work, performance, shape evaluation</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="368"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="371"/>
         <source>Wireframe</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="369"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="372"/>
         <source>Shift + W</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="374"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="377"/>
         <source>Shift + E</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="379"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="382"/>
         <source>Available Display Modes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="381"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="384"/>
         <source>Rendering Features</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="382"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="385"/>
         <source>&lt;p&gt;The Realistic mode includes advanced rendering features:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;PBR Materials:&lt;/b&gt; Physically Based Rendering with metallic/roughness workflow&lt;/li&gt;&lt;li&gt;&lt;b&gt;Image-Based Lighting:&lt;/b&gt; Environmental lighting from HDRI maps&lt;/li&gt;&lt;li&gt;&lt;b&gt;Shadows:&lt;/b&gt; Real-time shadow mapping with adjustable quality&lt;/li&gt;&lt;li&gt;&lt;b&gt;Reflections:&lt;/b&gt; Environment reflections on surfaces&lt;/li&gt;&lt;li&gt;&lt;b&gt;Advanced Materials:&lt;/b&gt; Support for transmission, clearcoat, sheen, iridescence, anisotropy&lt;/li&gt;&lt;li&gt;&lt;b&gt;HDR &amp; Tone Mapping:&lt;/b&gt; High dynamic range with multiple tone mapping algorithms&lt;/li&gt;&lt;li&gt;&lt;b&gt;Gamma Correction:&lt;/b&gt; Proper color space handling&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="393"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="396"/>
         <source>Performance Considerations</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="394"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="397"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Realistic mode&lt;/b&gt; is most demanding - may be slower on complex scenes&lt;/li&gt;&lt;li&gt;&lt;b&gt;Shaded mode&lt;/b&gt; offers good balance of appearance and performance&lt;/li&gt;&lt;li&gt;&lt;b&gt;Wireframe mode&lt;/b&gt; is fastest but least visually informative&lt;/li&gt;&lt;li&gt;For large models (&gt;50MB), low-resolution preview is automatically enabled during manipulation&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="441"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="444"/>
         <source>&lt;p&gt;Cut through a model with up to three axis-aligned clipping planes to see internal structure, opened via the Section View button on the View Toolbar.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;XY / YZ / XZ:&lt;/b&gt; Enable each plane independently; by default each cuts away the half facing you in its matching standard view (Top, Right or Front), so the cut face is visible, and each has its own &apos;Flip&apos; toggle to reverse which side is cut away&lt;/li&gt;&lt;li&gt;&lt;b&gt;Coefficient:&lt;/b&gt; A numeric field per plane that positions it along its axis&lt;/li&gt;&lt;li&gt;&lt;b&gt;Capping:&lt;/b&gt; Fills the cut cross-section with a solid cap instead of leaving it hollow&lt;/li&gt;&lt;li&gt;&lt;b&gt;Dynamic Capping:&lt;/b&gt; Recomputes the cap as you move or animate the model, rather than only when you release the plane&lt;/li&gt;&lt;li&gt;&lt;b&gt;Hatch Pattern:&lt;/b&gt; Choose Diagonal 45/135, Horizontal, Vertical, Grid, or Cross Hatch for the capped cross-section, with adjustable tiling, color, and an optional texture&lt;/li&gt;&lt;li&gt;&lt;b&gt;Reset Coefficients / Reset All:&lt;/b&gt; Quickly return planes to their default position or clear all clipping state&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="457"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="460"/>
         <source>&lt;p&gt;Pull an assembly&apos;s parts apart to inspect how components relate, without altering the real model. Opened from the Exploded View panel.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;Assembly / Anchor:&lt;/b&gt; Choose which parts explode and which part stays fixed as the anchor&lt;/li&gt;&lt;li&gt;&lt;b&gt;Explosion Mode:&lt;/b&gt; Auto (each part leaves along the direction it comes off the part it touches, such as a truck dropping straight down from a board, and falls back to a proportional spread from the centre where the contact is unclear), Radial (every part spreads from the centre in proportion to its distance), Axis X/Y/Z, or a Custom Vector direction&lt;/li&gt;&lt;li&gt;&lt;b&gt;Strategy / Levels:&lt;/b&gt; Assembly Aware follows the scene tree and Classic groups parts by position; Levels limits how many levels of sub-assemblies come apart&lt;/li&gt;&lt;li&gt;&lt;b&gt;Distance Slider:&lt;/b&gt; Controls how far apart the parts spread, as a percentage&lt;/li&gt;&lt;li&gt;&lt;b&gt;Manual Placement:&lt;/b&gt; Use the on-screen transform gizmo to hand-position specific parts into a staged exploded pose, without changing their real transform&lt;/li&gt;&lt;li&gt;&lt;b&gt;Capture Steps:&lt;/b&gt; Record multiple exploded poses in sequence and reorder them to build a staged, multi-part reveal&lt;/li&gt;&lt;li&gt;&lt;b&gt;Presets:&lt;/b&gt; Save a full exploded configuration by name and switch between layouts instantly&lt;/li&gt;&lt;li&gt;&lt;b&gt;Animation:&lt;/b&gt; Play captured steps in parallel, sequentially, or as separate animation clips; exportable to glTF/GLB&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="499"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="502"/>
         <source>Lasso Selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="500"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="503"/>
         <source>&lt;p&gt;A freeform-polygon alternative to click/rubber-band selection, armed via the Lasso Select button on the View Toolbar.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Click the toolbar button to arm it, then drag a freeform outline in the viewport - every mesh whose center falls inside the outline is selected when you release&lt;/li&gt;&lt;li&gt;Stays armed across multiple drags until you click the button again (or press Esc), unlike Window Zoom&apos;s one-shot gesture&lt;/li&gt;&lt;li&gt;Hold Shift while dragging to add to the current selection instead of replacing it&lt;/li&gt;&lt;li&gt;Plain click and rubber-band selection still work normally whenever Lasso isn&apos;t armed&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="511"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="514"/>
         <source>Filter by Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="512"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="515"/>
         <source>&lt;p&gt;Opened via Selection → Filter by Material..., this lists every distinct material actually in use in the scene and lets you select every mesh using it.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Groups by each mesh&apos;s &lt;b&gt;current&lt;/b&gt; material, not where it was imported from - a mesh re-materialed with the Eyedropper below is grouped by what it looks like now&lt;/li&gt;&lt;li&gt;Multi-select rows with Ctrl/Shift-click - the live viewport selection updates as the union of every checked material&lt;/li&gt;&lt;li&gt;&lt;b&gt;Show Only&lt;/b&gt; / &lt;b&gt;Hide&lt;/b&gt; act immediately on whatever the list currently has selected, so you can isolate or hide a material as soon as you find it&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="523"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="526"/>
         <source>Filter by Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="524"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="527"/>
         <source>&lt;p&gt;Opened via Selection → Filter by Color..., this builds a list of target colors and selects every mesh whose color falls within a shared tolerance of any of them.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Three ways to add a color: the &lt;b&gt;+ Add Color...&lt;/b&gt; button opens the OS color picker; the &lt;b&gt;eyedropper&lt;/b&gt; button lets you click meshes directly in the viewport for an exact match (no guessing - screen-sampling a rendered pixel rarely lands close enough to a mesh&apos;s true stored color); &lt;b&gt;Auto-Detect Colors in Scene&lt;/b&gt; seeds the list with every distinct color already in the scene, so you can start from everything and prune what you don&apos;t want with each row&apos;s own × button&lt;/li&gt;&lt;li&gt;Each listed color shows its own live match count, so you can see at a glance whether a color you added is actually catching anything&lt;/li&gt;&lt;li&gt;&lt;b&gt;Match Tolerance&lt;/b&gt; is shared across every listed color - raise it if a picked/sampled color isn&apos;t quite matching&lt;/li&gt;&lt;li&gt;&lt;b&gt;Show Only&lt;/b&gt; / &lt;b&gt;Hide&lt;/b&gt; act on the combined result, same as Filter by Material&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="540"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="543"/>
         <source>Material Eyedropper / Brush</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="541"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="544"/>
         <source>&lt;p&gt;Copies one mesh&apos;s material onto others, armed from the eyedropper button in the Material Properties panel.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Click the button, then click a source mesh to sample its material - the cursor switches to a brush icon&lt;/li&gt;&lt;li&gt;Click or drag across target meshes to apply the sampled material - every mesh touched during one stroke is batched into a single undo step&lt;/li&gt;&lt;li&gt;Stays armed after a stroke finishes, so you can keep applying the same sampled material&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="551"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="554"/>
         <source>Named Selection Sets</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="552"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="555"/>
         <source>&lt;p&gt;Save the current selection under a name and recall it later, from the Selections panel or Selection → Save Selection Set...&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Recalling a set reveals any of its members that are currently hidden, so the set always shows what you saved even if visibility has changed since&lt;/li&gt;&lt;li&gt;A set that references a since-deleted mesh gracefully skips that entry on recall instead of failing&lt;/li&gt;&lt;li&gt;Saved sets are persisted with the document&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="563"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="566"/>
         <source>&lt;p&gt;A standalone View Toolbar toggle for continuous camera auto-rotation, useful for presentation or demo purposes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Works independently of whichever camera mode (Orbit/Fly/First Person) is active&lt;/li&gt;&lt;li&gt;Stops automatically the instant you rotate, pan, zoom, or otherwise navigate manually&lt;/li&gt;&lt;li&gt;Always off when a document is first opened - it&apos;s a transient presentation setting, not saved with the document&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="579"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="582"/>
         <source>Measure &amp; Annotate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="580"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="583"/>
         <source>&lt;p&gt;Opened via Tools → Measure... and Tools → Annotate... (no toolbar button or keyboard shortcut for either) - the two tools are mutually exclusive, arming one disarms the other.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Creating, deleting, and repositioning a measurement or annotation is undoable; the per-item visibility checkbox in either dialog&apos;s list is not (same convention as mesh visibility in the Scene Tree)&lt;/li&gt;&lt;li&gt;Both are saved only in this app&apos;s native &lt;b&gt;.mvf&lt;/b&gt; session format, not exported to glTF/GLB (neither format has a native concept of a measurement or annotation)&lt;/li&gt;&lt;li&gt;A measurement is resolved live against current mesh geometry, so it stays correct if you move/transform a mesh afterward&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="592"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
         <source>Tool</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="592"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
         <source>What It Measures</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="592"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
         <source>Picks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="592"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
         <source>Notes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="598"/>
         <source>Point</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="598"/>
         <source>The 3D coordinates of a single point</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="614"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="646"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="655"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="598"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="617"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="649"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="658"/>
         <source>1 click</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="595"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="602"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="608"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="642"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="644"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="646"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="656"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="658"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="663"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="598"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="605"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="611"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="645"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="647"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="649"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="659"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="661"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="666"/>
         <source>Works on any mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="596"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="599"/>
         <source>Distance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="596"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="599"/>
         <source>Straight-line distance between two points</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="596"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="599"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="619"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="642"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="644"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="648"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="658"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="660"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="602"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="622"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="645"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="647"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="651"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="661"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="663"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="666"/>
         <source>2 clicks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="597"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="600"/>
         <source>Points may be on different meshes/files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="598"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="601"/>
         <source>Geodesic Distance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="598"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="601"/>
         <source>Distance measured ALONG the surface between two points (e.g. wrapping around a curved part), not straight-line</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="600"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="603"/>
         <source>Both points must land on the SAME mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="601"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="604"/>
         <source>3-Point Angle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="601"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="604"/>
         <source>The angle (0-180°) at a picked vertex, between rays to two other picked points</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="602"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="608"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="610"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="605"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="611"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="613"/>
         <source>3 clicks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="604"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="607"/>
         <source>Point &amp; Distance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="607"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="610"/>
         <source>3-Point Arc Radius</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="607"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="610"/>
         <source>Radius/center of a circular arc, fit through three picked points on its rim</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="609"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="612"/>
         <source>Center + 2-Point Arc Radius</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="609"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="612"/>
         <source>Radius of an arc/hole from a picked center plus two points on the rim</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="611"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="614"/>
         <source>STEP/IGES/BREP: center snaps to the exact analytic center (works for through-holes too). glTF/OBJ: center must land on real geometry - won&apos;t work on a through-hole&apos;s center</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="613"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="616"/>
         <source>Edge Radius</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="613"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="616"/>
         <source>Exact radius/center/axis of a circular edge (hole or boss rim)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="614"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="620"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="617"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="623"/>
         <source>STEP/IGES/BREP only - not available on glTF/OBJ meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="615"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="618"/>
         <source>Pitch Circle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="615"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="618"/>
         <source>Diameter of the best-fit circle through 3+ hole centers (a bolt-hole pattern), plus the angular gap between adjacent holes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="616"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="619"/>
         <source>3+ clicks, then Enter/Finish</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="617"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="620"/>
         <source>Center-snapping works best on STEP/IGES/BREP; falls back to a plain surface pick on glTF/OBJ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="618"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="621"/>
         <source>Concentricity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="618"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="621"/>
         <source>Whether two holes/bosses share the same axis - distance between centers and angle between axes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="621"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="624"/>
         <source>Cylindrical/Conical Diameter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="621"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="624"/>
         <source>Diameter of a cylindrical or conical surface at the picked point (varies along a cone&apos;s length)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="622"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="625"/>
         <source>1 click on the curved surface, not its rim</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="623"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="626"/>
         <source>STEP/IGES/BREP uses the exact surface axis; glTF/OBJ uses a validated local fit. Has its own options panel - see below</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="626"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="629"/>
         <source>Arcs &amp; Circles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="628"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="631"/>
         <source>Cylindrical Diameter Options</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="629"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="632"/>
         <source>&lt;p&gt;Shown only while Cylindrical/Conical Diameter is the active tool - tunes the mesh-fit/region-growing path used on non-CAD or fit-based cases (session-only, not saved with the document):&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;Angle tolerance:&lt;/b&gt; max angle between a candidate point&apos;s normal and the fitted cylinder&apos;s radial direction to join the region (app default 35°, CGAL&apos;s own default is 25°)&lt;/li&gt;&lt;li&gt;&lt;b&gt;Min region size:&lt;/b&gt; minimum accepted point count for a fitted region (app default 24, CGAL&apos;s own default is 3)&lt;/li&gt;&lt;li&gt;&lt;b&gt;Min/Max diameter (0 = no limit):&lt;/b&gt; reject a fit smaller/larger than these bounds&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="641"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="644"/>
         <source>Face to Face</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="641"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="644"/>
         <source>Perpendicular distance between two near-parallel faces, or the angle (0-90°) between them otherwise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="643"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="646"/>
         <source>Point to Face</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="643"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="646"/>
         <source>Perpendicular distance from a picked point to a picked face&apos;s (infinite) plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="645"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="648"/>
         <source>Face Area</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="645"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="648"/>
         <source>Surface area of a face - the picked triangle plus every triangle connected to it and coplanar with it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="647"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="650"/>
         <source>Minimum Distance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="647"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="650"/>
         <source>True closest-point distance between two faces/surfaces - each pick expands to its whole smooth region</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="649"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="652"/>
         <source>May be picked on the same mesh (e.g. a wall-thickness check) or two different ones; can take a moment on a very large, finely-tessellated face</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="652"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="655"/>
         <source>Faces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="655"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="658"/>
         <source>Edge Length</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="655"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="658"/>
         <source>Length of a single edge (straight or curved)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="657"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="660"/>
         <source>Edge to Vertex</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="657"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="660"/>
         <source>Perpendicular distance from a picked vertex/point to a picked edge&apos;s (infinite) line</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="659"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="662"/>
         <source>Edge to Edge</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="659"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="662"/>
         <source>Perpendicular distance between two near-parallel edges, or the angle (0-90°) between them otherwise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="661"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="664"/>
         <source>Also handles skew, non-intersecting edges (angle-only result)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="662"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="665"/>
         <source>Edge to Face</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="662"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="665"/>
         <source>Perpendicular distance from an edge to a face&apos;s plane, or the angle (0-90°) between them otherwise</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="664"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="667"/>
         <source>Chain Length</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="664"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="667"/>
         <source>Total length of a connected run of edges - an open chain (e.g. a weld seam) or a closed perimeter/loop</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="665"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="668"/>
         <source>2+ clicks, then Enter/Finish</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="666"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="669"/>
         <source>Each new pick must share an endpoint with the chain so far - a disconnected edge is rejected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="668"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="671"/>
         <source>Edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="670"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="673"/>
         <source>Annotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="671"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="674"/>
         <source>&lt;p&gt;A free-text sticky note anchored to a point on a mesh surface, connected to a draggable text label by a leader line.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Opens unarmed (still useful for reviewing/editing existing notes) - click &lt;b&gt;Place Note&lt;/b&gt; to arm it&lt;/li&gt;&lt;li&gt;Click a point on the model to place a note there - it&apos;s auto-selected with default text &quot;New Note&quot; so you can immediately type over it; stays armed for placing more notes in a row&lt;/li&gt;&lt;li&gt;Select a note from the results list (or click it in the viewport) to edit its text, or &lt;b&gt;Delete&lt;/b&gt; it - multi-select delete batches into one undo step&lt;/li&gt;&lt;li&gt;Drag a note&apos;s text frame to reposition just the label/leader, independent of its anchor point&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="685"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="688"/>
         <source>Export Report</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="686"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="689"/>
         <source>&lt;p&gt;Opened via Tools → Export Report..., produces a PDF built from captured camera views plus an optional measurement/annotation summary table.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;The views list is pulled from the Cameras panel&apos;s own &lt;b&gt;Capture View&lt;/b&gt; button - capture a view there first, it then appears here automatically&lt;/li&gt;&lt;li&gt;&lt;b&gt;Include measurement/annotation table&lt;/b&gt; appends an HTML table listing every measurement and annotation&apos;s text to the PDF&lt;/li&gt;&lt;li&gt;Double-click a captured view to override which specific measurements/annotations THAT view&apos;s screenshot shows, independent of the document&apos;s real visibility - &lt;b&gt;Use Current Visibility&lt;/b&gt; clears the override&lt;/li&gt;&lt;li&gt;Export restores the document&apos;s real visibility and the viewport&apos;s camera exactly as they were before, once finished - nothing is left toggled or parked on a captured view&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="700"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="703"/>
         <source>Save as 3D PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="701"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="704"/>
         <source>&lt;p&gt;Opened via File → Save as 3D PDF..., writes the visible parts as a 3D PDF drawing sheet that opens in Adobe Acrobat or Reader. The sheet is a title block around the 3D view, built from a &lt;b&gt;template&lt;/b&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;The dialog shows a live preview of the sheet; the fields change with the chosen template&lt;/li&gt;&lt;li&gt;&lt;b&gt;Edit...&lt;/b&gt; opens the template editor: the &lt;b&gt;Cells&lt;/b&gt; tab edits the title block text, font, colour and position (drag or resize a cell in the preview, or use the arrow keys); &lt;b&gt;Page&lt;/b&gt; sets the page size, orientation, margins and title block; &lt;b&gt;Logo&lt;/b&gt; adds a picture; &lt;b&gt;Fields&lt;/b&gt; adds your own fields (text, multi-line text, date, choice or number with unit and limits)&lt;/li&gt;&lt;li&gt;A built-in template is never changed: use &lt;b&gt;Save as&lt;/b&gt; to keep your edits under a new name. Your templates are JSON files in the application data folder (pdf3d-templates)&lt;/li&gt;&lt;li&gt;Type &lt;b&gt;{field}&lt;/b&gt; in a cell to print a field; &lt;b&gt;{material}&lt;/b&gt; and &lt;b&gt;{mass}&lt;/b&gt; come from the scene (values declared by the imported file, such as JT part mass or STEP material names; Mesh Info shows them) and print nothing when the file declares none&lt;/li&gt;&lt;li&gt;Numbers follow the application language&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="717"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="720"/>
         <source>Measurement &amp; Annotation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="724"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="727"/>
         <source>Shrink Wrap</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="725"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="728"/>
         <source>&lt;p&gt;Opened via Tools → Shrink Wrap..., combines one or more selected meshes into a single new watertight, 2-manifold shell using CGAL&apos;s alpha wrapping - the inputs don&apos;t need to share a material or even be manifold themselves.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;Alpha&lt;/b&gt; / &lt;b&gt;Offset:&lt;/b&gt; the two numeric fields controlling how tightly the shell wraps and how far it&apos;s offset from the input surface; &lt;b&gt;Reset to Suggested&lt;/b&gt; computes sensible starting values from the selection&apos;s bounding box&lt;/li&gt;&lt;li&gt;Always produces a brand-new mesh node - the original selection is left untouched&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="735"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="738"/>
         <source>Reconstruct Surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="736"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="739"/>
         <source>&lt;p&gt;Opened via Tools → Reconstruct Surface..., builds a new triangulated surface from the point positions of one or more selected meshes/point clouds via CGAL&apos;s advancing-front reconstruction - existing faces are ignored, only point positions matter.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;Sharpness:&lt;/b&gt; lower is smoother/rounder, higher preserves sharper edges&lt;/li&gt;&lt;li&gt;&lt;b&gt;Boundary Tolerance:&lt;/b&gt; how large a gap the reconstruction may bridge&lt;/li&gt;&lt;li&gt;&lt;b&gt;Simplify point cloud before reconstruction:&lt;/b&gt; optional, reveals a &lt;b&gt;Target Spacing&lt;/b&gt; field that merges points closer than that distance first - speeds up large/noisy scans at the cost of fine detail&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="747"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="750"/>
         <source>Repair Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="748"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="751"/>
         <source>&lt;p&gt;Opened via Tools → Repair Mesh..., runs each mesh in the working list independently through CGAL&apos;s repair toolkit: duplicate/degenerate geometry, non-manifold vertices, inconsistent winding, and self-intersections. It&apos;s defect cleanup only - it never fills holes or forces closure, so an intentionally open panel stays open.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;A mesh already reported valid is skipped, no new node is created for it&lt;/li&gt;&lt;li&gt;&lt;b&gt;Self-intersection resolution attempts:&lt;/b&gt; how many smoothing/hole-refill rounds to try (CGAL&apos;s own default is 7)&lt;/li&gt;&lt;li&gt;&lt;b&gt;Try smoothing-based resolution too:&lt;/b&gt; adds a slower smoothing-based strategy alongside the default hole-filling-based one&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="760"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="763"/>
         <source>Fill Holes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="761"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="764"/>
         <source>&lt;p&gt;Opened via Tools → Fill Holes..., detects every boundary loop (potential hole) across the meshes in the working list and lets you interactively choose which loops are genuine defects vs. an intentionally open edge, before patching only the checked ones via CGAL&apos;s triangulate-and-refine-hole.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Selecting a detected-hole row highlights that loop in orange in the viewport&lt;/li&gt;&lt;li&gt;&lt;b&gt;Patch density:&lt;/b&gt; how fine the new patch&apos;s triangulation is relative to the surrounding mesh&lt;/li&gt;&lt;li&gt;Shares the same self-intersection resolution options as Repair Mesh above&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="772"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="775"/>
         <source>Subdivide Surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="773"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="776"/>
         <source>&lt;p&gt;Opened via Tools → Subdivide Surface..., this smooths one or more selected meshes using CGAL&apos;s Loop or Catmull-Clark subdivision — each selected mesh is refined independently, added as a new mesh alongside the original (which is left untouched), and becomes undoable once the dialog closes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;Method:&lt;/b&gt; Loop stays triangle-based throughout; Catmull-Clark produces quads internally and is triangulated back afterward — both usually look similarly smooth&lt;/li&gt;&lt;li&gt;&lt;b&gt;Iterations:&lt;/b&gt; each step roughly quadruples the triangle count, so higher values get expensive fast; 1-2 is enough to see the effect&lt;/li&gt;&lt;li&gt;&lt;b&gt;Preserve sharp edges&lt;/b&gt; (on by default): keeps any edge with a 30-degree-or-greater bend infinitely sharp instead of smoothing it away — a cylinder&apos;s flat end caps and a block&apos;s corners stay crisp while the rest of the surface still smooths normally. Turn it off for the classic fully-smooth subdivision-surface look (the same way subdividing a cube yields a rounded blob, not a cube with a finer mesh) - useful on coarse/organic meshes where an all-over rounding effect is what&apos;s actually wanted&lt;/li&gt;&lt;li&gt;&lt;b&gt;Replace previous result:&lt;/b&gt; when checked, each Generate click replaces the prior preview; unchecked, results accumulate side by side&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="792"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="795"/>
         <source>Shared &quot;Replace Previous Result&quot; Convention</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="793"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="796"/>
         <source>&lt;p&gt;Shrink Wrap, Reconstruct Surface, Repair Mesh, Fill Holes, and Subdivide Surface all share one checkbox, checked by default: when checked, each Generate click undoably deletes the prior click&apos;s result before creating the new one, so at most one live result accumulates per source mesh. Unchecked, results accumulate side by side instead.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="798"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="801"/>
         <source>Mesh Operations (Right-Click Menu)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="799"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="802"/>
         <source>&lt;p&gt;Available from the tree/viewport right-click context menu when meshes are selected - all add new mesh node(s) and remove the originals, and are undoable except Select Parent (a pure navigation helper).&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="803"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="806"/>
         <source>Operation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="803"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="806"/>
         <source>What It Does</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="803"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="806"/>
         <source>Selection Requirement</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="805"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="808"/>
         <source>Split by Connectivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="808"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="811"/>
         <source>One or more meshes, each evaluated independently</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="809"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="812"/>
         <source>Merge by Adjacency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="809"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="812"/>
         <source>Groups the selection into touching clusters (by shared vertex position) and merges each touching cluster into one mesh; non-touching meshes are left alone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="811"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="814"/>
         <source>2+ meshes; only touching subgroups are merged</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="812"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="815"/>
         <source>Merge Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="812"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="815"/>
         <source>Combines the whole selection into one new mesh by plain concatenation, regardless of whether the meshes are touching</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="813"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="816"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="819"/>
         <source>2+ meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="814"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="817"/>
         <source>Mesh Union</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="814"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="817"/>
         <source>Attempts a real CGAL boolean union across the selection&apos;s repaired geometry; silently falls back to plain concatenation (same as Merge Selected) if repair or corefinement fails</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="817"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="820"/>
         <source>Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="817"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="820"/>
         <source>Pure scene-graph reorganization - creates a new Group node and moves the selected meshes into it. No geometry is touched</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="818"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="821"/>
         <source>One or more meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="819"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="822"/>
         <source>Select Parent</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="819"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="822"/>
         <source>Selects the tree parent of the right-clicked item - navigation only, no geometry change</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="820"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="823"/>
         <source>The single right-clicked item</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="824"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="827"/>
         <source>Mixed-Material Merges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="825"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="828"/>
         <source>&lt;p&gt;Merge by Adjacency, Merge Selected, and Mesh Union all prompt when a touching group/selection has more than one material: &lt;b&gt;Keep Materials Separate&lt;/b&gt; splits that group into one merge per material instead of combining everything into one with the first mesh&apos;s material, or choose &lt;b&gt;Merge Anyway&lt;/b&gt; to combine regardless.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="837"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="840"/>
         <source>Menu</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="837"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="948"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1142"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="840"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="951"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1145"/>
         <source>Shortcut</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="841"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="844"/>
         <source>File → New</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="841"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="844"/>
         <source>Ctrl+N</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="841"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="844"/>
         <source>Create new viewer session</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="842"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="845"/>
         <source>File → Open</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="842"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="845"/>
         <source>Ctrl+O</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="842"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="845"/>
         <source>Open a 3D model file</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="843"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="846"/>
         <source>File → Import</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="844"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="847"/>
         <source>File → Export</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="845"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="848"/>
         <source>File → Save</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="845"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="848"/>
         <source>Ctrl+S</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="845"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="848"/>
         <source>Save current scene</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="846"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="849"/>
         <source>File → Save As</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="846"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="849"/>
         <source>Ctrl+Shift+S</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="846"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="849"/>
         <source>Save scene with new name</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="847"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="850"/>
         <source>File → Save as 3D PDF...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="847"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="850"/>
         <source>Write the visible parts as a 3D PDF drawing sheet (template based)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="848"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="851"/>
         <source>File → Close</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="848"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="851"/>
         <source>Close current document</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="849"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="852"/>
         <source>File → Exit</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="849"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="852"/>
         <source>Exit application</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="851"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="854"/>
         <source>File Menu</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="855"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="858"/>
         <source>Edit → Undo</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="855"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="858"/>
         <source>Ctrl+Z</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="855"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="858"/>
         <source>Undo last operation</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="856"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="859"/>
         <source>Edit → Redo</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="856"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="859"/>
         <source>Ctrl+Y</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="856"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="859"/>
         <source>Redo previously undone operation</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="859"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="862"/>
         <source>Edit Menu</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="863"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="866"/>
         <source>Selection → Lasso Select</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="863"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="866"/>
         <source>Select meshes with a freehand lasso drawn in the viewport</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="864"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="867"/>
         <source>Selection → Filter by Material...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="864"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="867"/>
         <source>Select every mesh in the scene using a chosen material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="865"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="868"/>
         <source>Selection → Filter by Color...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="865"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="868"/>
         <source>Select every mesh whose color matches a chosen target, within a tolerance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="866"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="869"/>
         <source>Selection → Filter by Bounding Box...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="866"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="869"/>
         <source>Select every mesh whose bounding box matches a set of world-space X/Y/Z limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="867"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="870"/>
         <source>Selection → Swap Visible</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="867"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="870"/>
         <source>Invert the visibility of all objects</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="868"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="871"/>
         <source>Selection → Save Selection Set...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="868"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="871"/>
         <source>Save the current selection under a name, for quick recall later</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="869"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="872"/>
         <source>Selection → Save Scene State...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="869"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="872"/>
         <source>Save the camera view, visibility and selection together under a name, for one-click recall later</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="871"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="874"/>
         <source>Selection Menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="875"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="878"/>
         <source>Tools → Measure...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="875"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="878"/>
         <source>Open the measurement tool - point, distance, and arc-radius tools among others</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="876"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="879"/>
         <source>Tools → Annotate...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="876"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="879"/>
         <source>Open the annotation tool - place text notes anchored to points on the model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="877"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="880"/>
         <source>Tools → Export Report...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="877"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="880"/>
         <source>Export captured views and the measurement/annotation list as a PDF report</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="878"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="881"/>
         <source>Tools → Batch Render Views...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="878"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="881"/>
         <source>Render every captured view (or a checked subset) as a high-quality ray-traced image, one file per view</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="879"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="882"/>
         <source>Tools → Mass Properties...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="879"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="882"/>
         <source>Volume, surface area, mass and centre of mass of the selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="880"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="883"/>
         <source>Tools → Surface Analysis...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="880"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="883"/>
         <source>Curvature, wall-thickness, draft-angle and deviation inspection painted on the mesh surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="881"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="884"/>
         <source>Tools → Shrink Wrap...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="881"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="884"/>
         <source>Combine the selected meshes into one new watertight shell</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="882"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="885"/>
         <source>Tools → Subdivide Surface...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="882"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="885"/>
         <source>Smooth the selected meshes via CGAL subdivision</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="883"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="886"/>
         <source>Tools → Reconstruct Surface...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="883"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="886"/>
         <source>Reconstruct a triangulated surface from the selected point cloud(s)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="884"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="887"/>
         <source>Tools → Repair Mesh...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="884"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="887"/>
         <source>Fix defects (non-manifold vertices, self-intersections, etc.) on the selected meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="885"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="888"/>
         <source>Tools → Fill Holes...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="885"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="888"/>
         <source>Detect and interactively patch boundary-loop holes in the selected meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="886"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="889"/>
         <source>Tools → Generate UVs...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="886"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="889"/>
         <source>Generate UV coordinates for meshes using a chosen projection method</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="887"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="890"/>
         <source>Tools → Purge Redundant Nodes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="887"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="890"/>
         <source>Collapse sub-assembly nodes that only wrap a single mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="889"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="892"/>
         <source>Tools Menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="893"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="896"/>
         <source>Visualization → Ray Tracing...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="893"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="896"/>
         <source>Open the ray tracing settings and start a render</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="894"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="897"/>
         <source>Visualization → Plot 3D...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="894"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="897"/>
         <source>Create a 3D plot from tabular data, formulas or parametric expressions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="895"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="898"/>
         <source>Visualization → Texture Debugger</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="897"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="900"/>
         <source>Visualization Menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="901"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="904"/>
         <source>Visualization → Simulation Results → Add Result to This Document...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="901"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="904"/>
         <source>Add a simulation result (.vtu, .vtk, .frd, .foam ...) to the current document</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="902"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="905"/>
         <source>Visualization → Simulation Results → Compare Results...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="902"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="905"/>
         <source>Show two results side by side with one shared camera; choose it again to exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="904"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="907"/>
         <source>Simulation Results Menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="908"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="911"/>
         <source>Window → Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="908"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="911"/>
         <source>Close the active document window</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="909"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="912"/>
         <source>Window → Close All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="909"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="912"/>
         <source>Close all document windows</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="910"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="913"/>
         <source>Window → Next</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="910"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="913"/>
         <source>Switch to next document window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="911"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="914"/>
         <source>Window → Previous</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="911"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="914"/>
         <source>Switch to previous document window</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="913"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="916"/>
         <source>Window Menu</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="916"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="919"/>
         <source>Right-Click Context Menu</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="917"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="920"/>
         <source>&lt;p&gt;Right-clicking in the viewport provides quick access to common operations:&lt;/p&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="920"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="923"/>
         <source>When object selected:</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="847"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="848"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="849"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="857"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="863"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="864"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="865"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="850"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="851"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="852"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="860"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="866"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="867"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="868"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="869"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="875"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="876"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="877"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="870"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="871"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="872"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="878"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="879"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="880"/>
@@ -14931,35 +15699,38 @@ points) whose Z values are in that column (same X and Y).</source>
         <location filename="../src/App/QuickHelpDialog.cpp" line="885"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="886"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="887"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="893"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="894"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="895"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="901"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="902"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="908"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="909"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="910"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="888"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="889"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="890"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="896"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="897"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="898"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="904"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="905"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="911"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="920"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="921"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="922"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="912"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="913"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="914"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="923"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="924"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="925"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="926"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="927"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="928"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="929"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="930"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="931"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="932"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="933"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="934"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="935"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="936"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="937"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="938"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="939"/>
         <location filename="../src/App/QuickHelpDialog.cpp" line="940"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="944"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="945"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="946"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="942"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="943"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="947"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="948"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="949"/>
         <source></source>
         <translation></translation>
     </message>
@@ -15045,8 +15816,8 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="253"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="401"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="411"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="404"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="414"/>
         <source>Rendering Mode</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15062,8 +15833,8 @@ points) whose Z values are in that column (same X and Y).</source>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="255"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="417"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="428"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="420"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="431"/>
         <source>Shading Normal Mode</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15078,564 +15849,564 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="303"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="306"/>
         <source>&lt;p&gt;&lt;b&gt;Best for:&lt;/b&gt; Free exploration of large scenes, architectural walkthroughs&lt;/p&gt;&lt;p&gt;&lt;b&gt;Behavior:&lt;/b&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Camera moves freely through 3D space&lt;/li&gt;&lt;li&gt;Mouse controls look direction&lt;/li&gt;&lt;li&gt;No restrictions on viewing angle&lt;/li&gt;&lt;li&gt;&lt;b&gt;W/S&lt;/b&gt; or &lt;b&gt;Up/Down:&lt;/b&gt; Move forward/backward in viewing direction&lt;/li&gt;&lt;li&gt;&lt;b&gt;A/D&lt;/b&gt; or &lt;b&gt;Left/Right:&lt;/b&gt; Strafe left/right&lt;/li&gt;&lt;li&gt;&lt;b&gt;Q/E:&lt;/b&gt; Move down/up vertically&lt;/li&gt;&lt;li&gt;&lt;b&gt;Shift:&lt;/b&gt; Move faster while navigating&lt;/li&gt;&lt;li&gt;&lt;b&gt;Mouse:&lt;/b&gt; Look around (pitch limited to ±89°)&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="317"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="320"/>
         <source>&lt;p&gt;&lt;b&gt;Best for:&lt;/b&gt; Ground-level exploration, character perspective&lt;/p&gt;&lt;p&gt;&lt;b&gt;Behavior:&lt;/b&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Similar to Fly mode but with constraints&lt;/li&gt;&lt;li&gt;Pitch restricted to ±60° (more natural for ground movement)&lt;/li&gt;&lt;li&gt;Typically used for walking simulations&lt;/li&gt;&lt;li&gt;&lt;b&gt;W/S&lt;/b&gt; or &lt;b&gt;Up/Down:&lt;/b&gt; Walk forward/backward on the ground plane&lt;/li&gt;&lt;li&gt;&lt;b&gt;A/D&lt;/b&gt; or &lt;b&gt;Left/Right:&lt;/b&gt; Strafe left/right on the ground plane&lt;/li&gt;&lt;li&gt;&lt;b&gt;Shift:&lt;/b&gt; Move faster while navigating&lt;/li&gt;&lt;li&gt;&lt;b&gt;Mouse:&lt;/b&gt; Look around (pitch limited to ±60°)&lt;/li&gt;&lt;li&gt;Note: No vertical Q/E movement in this mode&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="349"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="352"/>
         <source>Standalone toggle that layers full PBR material properties, textures, lighting, shadows, and reflections on top of whichever display mode below is active</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="358"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="361"/>
         <source>Hollow Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="359"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="362"/>
         <source>Shift + H</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="360"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="363"/>
         <source>Shows faces as translucent/hollow shells without solid shading</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="361"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="364"/>
         <source>Seeing through outer surfaces to inspect internal structure</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="363"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="366"/>
         <source>Mesh Edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="364"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="367"/>
         <source>Shift + M</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="365"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="368"/>
         <source>Shows solid filled surfaces with every triangle edge overlaid, revealing the full mesh tessellation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="366"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="369"/>
         <source>Inspecting tessellation density, triangle-level topology checking</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="370"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="373"/>
         <source>Shows only true feature edges (crease/boundary edges, or B-Rep edges for CAD formats), no filled surfaces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="371"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="374"/>
         <source>Clean edge-only inspection, technical drawings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="373"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="376"/>
         <source>Shaded with Edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="375"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="378"/>
         <source>Combination of shaded surfaces with only true feature edges overlaid (not every triangle edge)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="376"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="379"/>
         <source>Modeling work where you need to see both shape and clean topology</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="403"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="406"/>
         <source>ADS (Blinn-Phong)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="404"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="407"/>
         <source>Classic Ambient-Diffuse-Specular lighting model with a single specular highlight term</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="405"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="408"/>
         <source>Lightweight shading, non-physical stylized looks, quick previews</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="406"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="409"/>
         <source>PBR (Metallic-Roughness)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="407"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="410"/>
         <source>Physically Based Rendering using the metallic/roughness workflow, driven by material metallic, roughness, and other PBR factors/textures</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="409"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="412"/>
         <source>Photorealistic materials, glTF-authored assets, IBL-driven lighting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="412"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="415"/>
         <source>&lt;p&gt;Selected from the Rendering Mode flyout button on the View Toolbar. This chooses the underlying lighting/shading model used to light every mesh, independent of Display Mode and the Realistic toggle.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="419"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="422"/>
         <source>Flat Shaded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="420"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="423"/>
         <source>Shift + F</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="421"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="424"/>
         <source>Each triangle face uses a single face normal, producing a faceted look with visible edges between faces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="422"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="425"/>
         <source>Inspecting actual mesh facets, low-poly/faceted stylistic looks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="423"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="426"/>
         <source>Smooth Shaded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="424"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="427"/>
         <source>Shift + G</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="425"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="428"/>
         <source>Interpolates vertex normals across each face, producing a smooth, continuous-looking surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="426"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="429"/>
         <source>Most everyday viewing of organic or curved surfaces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="429"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="432"/>
         <source>&lt;p&gt;Selected from the Shading Normal Mode flyout button on the View Toolbar. This controls how face normals are interpolated for lighting, independent of Display Mode and Rendering Mode.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="433"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="436"/>
         <source>Rendering &amp; Display Modes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="440"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="443"/>
         <source>Clipping Planes (Section View)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="456"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="459"/>
         <source>Exploded Views</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="477"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="480"/>
         <source>Transform Gizmo</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="478"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="481"/>
         <source>&lt;p&gt;An interactive on-screen handle for translating, rotating, and scaling a selection directly in the viewport, shown via the right-click context menu or the Transformations panel.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;b&gt;Translate:&lt;/b&gt; Drag an axis arrow (X, Y, or Z) to move along that axis&lt;/li&gt;&lt;li&gt;&lt;b&gt;Rotate:&lt;/b&gt; Drag a rotation ring (XY, YZ, or ZX) to rotate around that plane&lt;/li&gt;&lt;li&gt;&lt;b&gt;Scale:&lt;/b&gt; Drag the center handle to resize uniformly&lt;/li&gt;&lt;li&gt;The gizmo scales itself relative to camera distance so its handles stay usable at any zoom level&lt;/li&gt;&lt;li&gt;The same gizmo is reused during Exploded View manual placement to stage poses non-destructively&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="488"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="491"/>
         <source>Morph Target (Blend Shape) Animation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="489"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="492"/>
         <source>&lt;p&gt;Models imported from glTF/GLB that include morph targets (blend shapes) can smoothly deform between vertex-position variants — commonly used for facial expressions or organic deformation that rigid transforms and skeletal rigs alone can&apos;t produce.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Morph weights are driven by animation clips, played back through the Animations panel (Play/Pause, Loop, Speed) just like any other clip&lt;/li&gt;&lt;li&gt;Morph target data is fully preserved when saving to &lt;b&gt;.mvf&lt;/b&gt;, and re-injected on export back to glTF/GLB&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="805"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="808"/>
         <source>Splits each selected mesh into its disconnected pieces, one new mesh per piece: separate surface islands, separate connected polylines for line meshes, and one mesh per point for point meshes. A mesh already a single connected piece is left untouched</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="843"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="846"/>
         <source>Ctrl+I</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="844"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="847"/>
         <source>Ctrl+E</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="857"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="860"/>
         <source>Edit → Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="857"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="860"/>
         <source>Open the settings dialog</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="895"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="898"/>
         <source>Open the texture debugger panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="921"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="924"/>
         <source>  Center Screen</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="921"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="924"/>
         <source>Center view on selected object</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="922"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="925"/>
         <source>  Center Object List</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="923"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="926"/>
         <source>  Hide/Show</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="923"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="926"/>
         <source>Toggle visibility of selected objects</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="924"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="927"/>
         <source>  Show Only</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="924"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="927"/>
         <source>Shift+Space</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="924"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="927"/>
         <source>Show only selected, hide all others</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="925"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="928"/>
         <source>  Transformations</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="925"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="928"/>
         <source>Open transformation panel (move/rotate/scale)</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="928"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="931"/>
         <source>  Delete</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="928"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="931"/>
         <source>Remove selected objects</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="929"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="932"/>
         <source>  Mesh Info</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="929"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="932"/>
         <source>Display detailed mesh information</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="930"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="933"/>
         <source>  Select Parent</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="930"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="933"/>
         <source>Select the tree parent of the right-clicked item</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="931"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="934"/>
         <source>  Split by Connectivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="931"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="934"/>
         <source>Split each selected mesh into its disconnected pieces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="932"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="935"/>
         <source>  Merge by Adjacency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="932"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="935"/>
         <source>Merge only the touching clusters within the selection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="933"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="936"/>
         <source>  Merge Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="933"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="936"/>
         <source>Combine the whole selection into one mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="934"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="937"/>
         <source>  Mesh Union</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="934"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="937"/>
         <source>Combine the selection via a real CGAL boolean union</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="935"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="938"/>
         <source>  Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="935"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="938"/>
         <source>Move the selected meshes into a new group node</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="937"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="940"/>
         <source>When no selection:</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="938"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="941"/>
         <source>  Fit All</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="938"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="941"/>
         <source>Frame entire scene</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="939"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="942"/>
         <source>  Zoom Area</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="939"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="942"/>
         <source>Enable window zoom mode</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="940"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="943"/>
         <source>  Select/Zoom/Pan/Rotate</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="940"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="943"/>
         <source>Activate view manipulation modes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="941"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="944"/>
         <source>  Show All</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="941"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="944"/>
         <source>Shift+A</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="941"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="944"/>
         <source>Make all objects visible</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="942"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="945"/>
         <source>  Hide All</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="942"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="945"/>
         <source>Alt+A</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="942"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="945"/>
         <source>Hide all objects</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="943"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="946"/>
         <source>  Swap Visible</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="943"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="946"/>
         <source>Alt+S</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="943"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="946"/>
         <source>Invert visibility of all objects</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="944"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="947"/>
         <source>  Paste</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="944"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="947"/>
         <source>Paste previously copied or cut items</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="945"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="948"/>
         <source>  Environment Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="945"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="948"/>
         <source>Open the Environment panel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="946"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="949"/>
         <source>  Background Color</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="946"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="949"/>
         <source>Change viewport background color</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="957"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="960"/>
         <source>Getting Started</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="958"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="961"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Opening Files:&lt;/b&gt; Drag and drop files directly onto the window, or use File → Open&lt;/li&gt;&lt;li&gt;&lt;b&gt;First View:&lt;/b&gt; Press &apos;F&apos; to frame your model perfectly in the viewport&lt;/li&gt;&lt;li&gt;&lt;b&gt;Quick Navigation:&lt;/b&gt; Hold Ctrl and drag with the Left Mouse to rotate or the Right Mouse to pan; the Mouse Wheel zooms&lt;/li&gt;&lt;li&gt;&lt;b&gt;Recent Files:&lt;/b&gt; Access recently opened files from File → Recent menu&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="965"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="968"/>
         <source>Selection Techniques</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="979"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="982"/>
         <source>Working with Visibility</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="980"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="983"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Hide Selected:&lt;/b&gt; Press Space to temporarily hide objects you don&apos;t need&lt;/li&gt;&lt;li&gt;&lt;b&gt;Isolate:&lt;/b&gt; Press Shift+Space to focus on selected objects only&lt;/li&gt;&lt;li&gt;&lt;b&gt;Swap Visible:&lt;/b&gt; Press Alt+S to see what&apos;s hidden (and hide what&apos;s visible)&lt;/li&gt;&lt;li&gt;&lt;b&gt;Show All:&lt;/b&gt; Press Shift+A to bring everything back&lt;/li&gt;&lt;li&gt;&lt;b&gt;Visual Indicator:&lt;/b&gt; Hidden objects are grayed out in the object list&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="988"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="991"/>
         <source>View Organization</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="997"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1000"/>
         <source>Performance Tips</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="998"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1001"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Large Models:&lt;/b&gt; Automatic low-res preview during manipulation for models &gt;50MB&lt;/li&gt;&lt;li&gt;&lt;b&gt;Display Mode:&lt;/b&gt; Switch to Shaded or Wireframe for better performance&lt;/li&gt;&lt;li&gt;&lt;b&gt;Progressive Loading:&lt;/b&gt; Large files load progressively with status updates&lt;/li&gt;&lt;li&gt;&lt;b&gt;Shadow Quality:&lt;/b&gt; Adjust in Environment settings if shadows are slow&lt;/li&gt;&lt;li&gt;&lt;b&gt;Hidden Objects:&lt;/b&gt; Hidden objects are still in memory but not rendered&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1006"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1009"/>
         <source>Materials and Appearance</source>
         <translation></translation>
     </message>
     <message>
         <location filename="../src/App/QuickHelpDialog.cpp" line="65"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="572"/>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1017"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="575"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1020"/>
         <source>Advanced Features</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="922"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="925"/>
         <source>Show the object list if it is hidden or filtered, and scroll it to the selected item</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="966"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="969"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Single Select:&lt;/b&gt; Left-click on an object in the viewport&lt;/li&gt;&lt;li&gt;&lt;b&gt;Multi-Select:&lt;/b&gt; Drag a rubber band rectangle around multiple objects&lt;/li&gt;&lt;li&gt;&lt;b&gt;Toggle Selection:&lt;/b&gt; Click on an already selected object to deselect it&lt;/li&gt;&lt;li&gt;&lt;b&gt;Select from List:&lt;/b&gt; Use the object list panel on the left side&lt;/li&gt;&lt;li&gt;&lt;b&gt;Search Objects:&lt;/b&gt; Use the search box above the object list to filter by name&lt;/li&gt;&lt;li&gt;&lt;b&gt;Lasso Select:&lt;/b&gt; Arm it from the View Toolbar for a freeform selection outline&lt;/li&gt;&lt;li&gt;&lt;b&gt;Filter by Material/Color:&lt;/b&gt; Use the Selection menu to select every mesh matching a material or color across the whole scene&lt;/li&gt;&lt;li&gt;&lt;b&gt;Named Selection Sets:&lt;/b&gt; Save a selection under a name from the Selections panel to recall it instantly later&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="989"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="992"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Multiple Sessions:&lt;/b&gt; File → New creates additional viewer windows&lt;/li&gt;&lt;li&gt;&lt;b&gt;Window Layouts:&lt;/b&gt; Use Window menu to tile or cascade multiple documents&lt;/li&gt;&lt;li&gt;&lt;b&gt;Multi-View Mode:&lt;/b&gt; Enable from toolbar to see four viewports simultaneously&lt;/li&gt;&lt;li&gt;&lt;b&gt;Standard Views:&lt;/b&gt; Use toolbar buttons for instant Top/Front/Side views&lt;/li&gt;&lt;li&gt;&lt;b&gt;Axonometric Views:&lt;/b&gt; Choose Isometric, Dimetric or Trimetric, and the compass corner (SE/NE/NW/SW) it is seen from, for technical drawings&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1018"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1021"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Clipping Planes:&lt;/b&gt; Use Section View to cut through models and see internals&lt;/li&gt;&lt;li&gt;&lt;b&gt;Transformations:&lt;/b&gt; Move, rotate, scale objects individually or in groups&lt;/li&gt;&lt;li&gt;&lt;b&gt;Floor Plane:&lt;/b&gt; Enable in Environment settings for shadow casting and reflections&lt;/li&gt;&lt;li&gt;&lt;b&gt;Shadows:&lt;/b&gt; Toggle real-time shadows in Environment settings&lt;/li&gt;&lt;li&gt;&lt;b&gt;Window Zoom:&lt;/b&gt; Zoom precisely into a specific region of interest&lt;/li&gt;&lt;li&gt;&lt;b&gt;UV Generation:&lt;/b&gt; Auto-generate texture coordinates for objects without UVs&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1027"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1030"/>
         <source>Measuring &amp; Documenting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1028"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1031"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Measure:&lt;/b&gt; Tools → Measure... for point, distance, arc-radius, and other precision CAD measurements&lt;/li&gt;&lt;li&gt;&lt;b&gt;Annotate:&lt;/b&gt; Tools → Annotate... to pin text notes to specific points on the model&lt;/li&gt;&lt;li&gt;&lt;b&gt;Capture Views First:&lt;/b&gt; Capture camera views on the Cameras tab before Export Report needs them - the report&apos;s view list is pulled from there&lt;/li&gt;&lt;/ul&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1036"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1039"/>
         <source>Troubleshooting</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1037"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1040"/>
         <source>&lt;ul&gt;&lt;li&gt;&lt;b&gt;Lost Objects:&lt;/b&gt; Press &apos;F&apos; to fit all, or check if objects are hidden&lt;/li&gt;&lt;li&gt;&lt;b&gt;Stuck in Mode:&lt;/b&gt; Press Esc to cancel any active operation&lt;/li&gt;&lt;li&gt;&lt;b&gt;Can&apos;t Select:&lt;/b&gt; Make sure you&apos;re not in a view manipulation mode (check cursor)&lt;/li&gt;&lt;li&gt;&lt;b&gt;Black Screen:&lt;/b&gt; Check display mode and lighting settings&lt;/li&gt;&lt;li&gt;&lt;b&gt;Slow Performance:&lt;/b&gt; Try switching to Shaded mode or hiding some objects&lt;/li&gt;&lt;/ul&gt;</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/QuickHelpDialog.cpp" line="1045"/>
+        <location filename="../src/App/QuickHelpDialog.cpp" line="1048"/>
         <source>Customization</source>
         <translation></translation>
     </message>
@@ -15648,7 +16419,7 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="69"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="70"/>
         <source>Point clouds (or meshes) to reconstruct from:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15708,33 +16479,33 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="156"/>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="187"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="157"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="188"/>
         <source>Add at least one mesh to the list first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="197"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="198"/>
         <source>Reconstructing %1 points - this may take a while...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="198"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="199"/>
         <source>Generating...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="209"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="211"/>
         <source>Replace Reconstructed Surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="232"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="234"/>
         <source>Reconstruction failed - no geometry was produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="261"/>
+        <location filename="../src/MeshTools/ReconstructSurfaceDialog.cpp" line="263"/>
         <source>%1: %2 point(s) -&gt; %3 vertices, %4 triangles.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15747,7 +16518,7 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="72"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="73"/>
         <source>Meshes to repair:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15787,72 +16558,72 @@ points) whose Z values are in that column (same X and Y).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="140"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="141"/>
         <source>Add at least one mesh to the list first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="144"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="145"/>
         <source>Repairing...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="154"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="156"/>
         <source>Replace Repair Mesh Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="237"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="239"/>
         <source>%1 of %2 mesh(es) repaired</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="240"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="242"/>
         <source>%1 non-manifold vertex(es) fixed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="242"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="244"/>
         <source>%1 mesh(es) had self-intersections removed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="244"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="246"/>
         <source>%1 mesh(es) still have unresolved self-intersections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="246"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="248"/>
         <source> (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="246"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="248"/>
         <source>, </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="247"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="249"/>
         <source>.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="249"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="251"/>
         <source> %1 already valid.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="251"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="253"/>
         <source> %1 could not be repaired.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="255"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="257"/>
         <source>All %1 mesh(es) already valid - nothing to repair.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="259"/>
+        <location filename="../src/MeshTools/RepairMeshDialog.cpp" line="261"/>
         <source>No mesh could be repaired (%1 failed).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15957,6 +16728,103 @@ points) whose Z values are in that column (same X and Y).</source>
         <location filename="../src/MeshTools/ReportExportDialog.cpp" line="289"/>
         <source>Report exported to:
 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RibbonBar</name>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="127"/>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="197"/>
+        <source>Ray Tracing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="143"/>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="179"/>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="198"/>
+        <source>Simulation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="150"/>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="199"/>
+        <source>Simulation Results Controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="167"/>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="200"/>
+        <source>Plot 3D</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="174"/>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="201"/>
+        <source>3D Plot Controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="179"/>
+        <source>Render</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonBar.cpp" line="179"/>
+        <source>Plot</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RibbonTabStrip</name>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="84"/>
+        <source>The ribbon stays open - click to let it close after use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="84"/>
+        <source>Keep the ribbon open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="100"/>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="101"/>
+        <source>View</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="102"/>
+        <source>Model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="103"/>
+        <source>Visualize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="104"/>
+        <source>New, open, save, import, export and print</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="105"/>
+        <source>Cameras, views, display modes and selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="106"/>
+        <source>Analyse and edit meshes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/RibbonTabStrip.cpp" line="107"/>
+        <source>Ray tracing, simulation and plots</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -16294,13 +17162,13 @@ often, reducing noise from HDRI lighting</source>
     </message>
     <message>
         <location filename="../ui/RayTracing/RtRenderDialog.ui" line="757"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="603"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="593"/>
         <source>Stop</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ui/RayTracing/RtRenderDialog.ui" line="779"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="893"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="883"/>
         <source>Idle</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16315,18 +17183,18 @@ often, reducing noise from HDRI lighting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="131"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="132"/>
         <source>NVIDIA&apos;s own AI denoiser. Works with either render engine - falls back
 to the bilateral filter if no OptiX-capable NVIDIA GPU is available.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="462"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="452"/>
         <source>Offline Render Required</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="463"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="453"/>
         <source>The requested export resolution (%1x%2) exceeds the current viewport size (%3x%4).
 
 This will run a fresh offline render at the requested resolution, which may take a while - you can cancel it at any time using the Cancel button that replaces Stop for the duration.
@@ -16335,145 +17203,153 @@ Continue?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="482"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="472"/>
         <source>render</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="505"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="495"/>
         <source>Export Ray-Traced Image</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="506"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="496"/>
         <source>PNG Image (*.png);;JPEG Image (*.jpg *.jpeg);;BMP Image (*.bmp);;TIFF Image (*.tif *.tiff);;OpenEXR Image (*.exr)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="575"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="565"/>
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="596"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="586"/>
         <source>Offline rendering... %1 / %2 samples (Cancel to stop)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="633"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="623"/>
         <source>Export cancelled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="639"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="680"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="710"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="629"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="670"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="700"/>
         <source>Export Failed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="639"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="629"/>
         <source>Could not render at the requested resolution.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="681"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="671"/>
         <source>No live ray-traced frame is available yet. Wait a moment for rendering to produce a frame, then try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="710"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="700"/>
         <source>Could not write the image file. See the log for details.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="719"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="709"/>
         <source>Export Complete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="720"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="710"/>
         <source>Image exported successfully to:
 %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="721"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="711"/>
         <source>Open File</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="722"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="712"/>
         <source>Open Containing Folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="892"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="882"/>
         <source>Rendering... %1 / %2 samples</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="893"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="883"/>
         <source>Converged: %1 / %2 samples</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1003"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="993"/>
         <source>Elapsed: %1:%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1017"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1021"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1025"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1056"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1057"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1060"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1007"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1011"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1015"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1046"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1047"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1050"/>
         <source>N/A</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1009"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1018"/>
         <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1019"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1028"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1029"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1030"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1020"/>
         <source>N/A (CPU engine)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1020"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1010"/>
         <source>Hardware RT</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1020"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1010"/>
         <source>Software (megakernel)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1024"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1014"/>
         <source>%1 x %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1029"/>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1030"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1019"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1020"/>
         <source>%1 ms</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1044"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1034"/>
         <source>%1 M</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1052"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1042"/>
         <source>~%1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1060"/>
+        <location filename="../src/RayTracing/RtRenderDialog.cpp" line="1050"/>
         <source>%1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneGraph</name>
+    <message>
+        <location filename="../src/Scene/SceneGraph.cpp" line="54"/>
+        <source>Auto-scaled by a factor of %1 on import, to keep selection, fit and zoom numerically reliable. Lengths shown in the viewer (measurements, bounding-box labels) are %1 times the numbers in the file. Turn off &quot;Auto Scale Models&quot; in Settings &gt; Import / Export to import at the file&apos;s own scale; very small models can then show selection, fit and zoom errors from floating-point round-off.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -16627,12 +17503,12 @@ The renderer treats the value as nominal.</source>
 <context>
     <name>SceneTreeWidget</name>
     <message>
-        <location filename="../src/Scene/SceneTreeWidget.cpp" line="2085"/>
+        <location filename="../src/Scene/SceneTreeWidget.cpp" line="2094"/>
         <source>Could not be loaded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Scene/SceneTreeWidget.cpp" line="2085"/>
+        <location filename="../src/Scene/SceneTreeWidget.cpp" line="2094"/>
         <source>Loaded with a warning</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17539,32 +18415,47 @@ on)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2475"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2337"/>
+        <source>Scale up a model whose smallest dimension is below 0.01 units (and down one larger than 100000)
+so that selection, fit and zoom stay numerically reliable. A scaled file is marked
+with a warning icon in the scene tree, with the factor.
+Turn it off to keep the file&apos;s own numbers: very small models can then show
+selection, fit and zoom errors from floating-point round-off.
+Applies to files imported afterwards.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/App/SettingsDialog.ui" line="2345"/>
+        <source>Auto Scale Models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/App/SettingsDialog.ui" line="2493"/>
         <source>Detail Level:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2532"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2550"/>
         <source>LOD Material Variants</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2499"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2517"/>
         <source>Finest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2504"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2522"/>
         <source>Medium</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2509"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2527"/>
         <source>Coarsest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2951"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="3008"/>
         <source>Import Diagnostics</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17574,7 +18465,7 @@ on)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2957"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="3014"/>
         <source>Writes a timing and memory checkpoint trace while
 a model is imported (for diagnosing slow or failing
 imports of very large assemblies). Environment variable
@@ -17582,17 +18473,17 @@ MODELVIEWER_IMPORT_DIAGNOSTICS=1 also enables it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2963"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="3020"/>
         <source>Import Diagnostics Trace</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2970"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="3027"/>
         <source>Trace File Limit:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2977"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="3034"/>
         <source>Size at which the import trace file is truncated and
 restarted. Raise it for 30000-part imports.
 Applies after restarting the application.
@@ -17601,7 +18492,7 @@ Override: MODELVIEWER_IMPORT_DIAGNOSTICS_MAX_MB.</source>
     </message>
     <message>
         <location filename="../ui/App/SettingsDialog.ui" line="1817"/>
-        <location filename="../ui/App/SettingsDialog.ui" line="2983"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="3040"/>
         <source> MB</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17959,17 +18850,17 @@ axis</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2340"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2358"/>
         <source>Export Settings</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2662"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2680"/>
         <source>Schema Folders:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2677"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2695"/>
         <source>Folders with the Parasolid schema files
   (sch_13006.sch_txt, sch_36001.sch_txt ...). They give the record
   layout of every Parasolid version, so X_T files that carry no
@@ -17980,47 +18871,47 @@ axis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2695"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2713"/>
         <source>Add...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2698"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2716"/>
         <source>Add a schema folder to the list.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2705"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2723"/>
         <source>Remove</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2708"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2726"/>
         <source>Remove the selected folder from the list.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2715"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2733"/>
         <source>Up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2718"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2736"/>
         <source>Search the selected folder earlier.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2725"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2743"/>
         <source>Down</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2728"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2746"/>
         <source>Search the selected folder later.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2912"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2969"/>
         <source>Logs [RenderDiagnostics] frame timings and
 [BatchDiagnostics] draw-batching statistics to the
 log (enable Debug Logging and set the level to Info
@@ -18030,7 +18921,7 @@ a second, no restart needed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2927"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2984"/>
         <source>Adds a Texture Debugger entry to the Tools menu.
 The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
@@ -18046,33 +18937,33 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2802"/>
-        <location filename="../ui/App/SettingsDialog.ui" line="2854"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2859"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2911"/>
         <source>Debug</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2826"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2883"/>
         <source>Debug Information</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2832"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2889"/>
         <source>Enable Debug Logging</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2846"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2903"/>
         <source>Log Level:</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2869"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2926"/>
         <source>Error</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2839"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2896"/>
         <source>Enable Console Output</source>
         <translation></translation>
     </message>
@@ -18222,22 +19113,22 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2348"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2366"/>
         <source>Export Whole Scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2358"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2376"/>
         <source>Export Selected Meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2370"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2388"/>
         <source>JT Importer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2376"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2394"/>
         <source>Meshes of one JT part that share a material become one
   mesh, which displays large assemblies much faster.
   Individual shape nodes are not kept. Environment
@@ -18245,18 +19136,18 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2382"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2400"/>
         <source>Merge Meshes Within a Part</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2392"/>
-        <location filename="../ui/App/SettingsDialog.ui" line="2599"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2410"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2617"/>
         <source>Decode Threads:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2399"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2417"/>
         <source>Threads that decode JT shape data ahead of the scene
   build. Automatic uses all cores but one; 1 turns
   parallel decoding off.
@@ -18264,18 +19155,18 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2405"/>
-        <location filename="../ui/App/SettingsDialog.ui" line="2612"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2423"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2630"/>
         <source>Automatic</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2421"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2439"/>
         <source>Decode Memory Budget:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2428"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2446"/>
         <source>Cumulative allocation budget of the JT decoder. Raise
   it only if a valid very large file is rejected as
   exceeding the budget.
@@ -18283,24 +19174,24 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2434"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2452"/>
         <source> GiB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2450"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2468"/>
         <source>Parallel Decode Minimum:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2457"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2475"/>
         <source>Parallel decoding is used only when a file has at least
   this many shape payloads.
   Override: MODELVIEWER_JT_PREFETCH_MIN.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2482"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2500"/>
         <source>Which level of detail a JT file&apos;s LOD alternatives are
   loaded at. Finest is the normal choice. Medium and
   Coarsest read much less geometry from files that
@@ -18318,12 +19209,12 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2514"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2532"/>
         <source>Automatic (by model size)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2522"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2540"/>
         <source>Some JT files give a shape its own material in one
   LOD alternative and let it inherit one in another.
   On: the explicit material is the default and the loaded
@@ -18335,7 +19226,7 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2542"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2560"/>
         <source>Many JT files carry the exact Parasolid B-Rep of
   each part next to the stored tessellation. On: a part is
   rebuilt from that B-Rep when it decodes completely and
@@ -18349,12 +19240,12 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2554"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2572"/>
         <source>Use the embedded Parasolid B-Rep when available</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2561"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2579"/>
         <source>Off: a part file of an assembly that cannot be read is
   skipped with a warning and shown in the model tree as an
   error item with the reason; the rest of the assembly
@@ -18364,17 +19255,17 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2569"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2587"/>
         <source>Strict (fail on a part file that cannot be read)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2579"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2597"/>
         <source>3DXML Importer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2585"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2603"/>
         <source>Off: an unreadable representation is skipped with a
   warning and the rest of the assembly loads. On: any
   unreadable representation fails the whole import.
@@ -18383,12 +19274,12 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2592"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2610"/>
         <source>Strict (fail on unreadable representation)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2606"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2624"/>
         <source>Threads that read 3DXML representations in parallel.
   Automatic uses all cores but one; 1 turns parallel
   reading off.
@@ -18396,29 +19287,29 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2628"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2646"/>
         <source>Parallel Minimum:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2635"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2653"/>
         <source>Parallel reading is used only when the file has at least
   this many representations.
   Override: MODELVIEWER_3DXML_PARALLEL_MIN.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2656"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2674"/>
         <source>Parasolid Importer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2759"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2777"/>
         <source>Inventor Importer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2765"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2783"/>
         <source>Off: a body that cannot be built is skipped and shown in
   the model tree as an error item with the reason; the
   other bodies still load. On: any body that cannot be
@@ -18429,52 +19320,71 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2774"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2792"/>
         <source>Strict (fail on a body that cannot be built)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2864"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2802"/>
+        <source>USD Importer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/App/SettingsDialog.ui" line="2808"/>
+        <source>Variant Meshes Limit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/App/SettingsDialog.ui" line="2815"/>
+        <source>The most meshes a USD file may have built for its variants
+  (variants that add or replace geometry). Further parts
+  are left out and the import report says how many.
+  A higher limit loads more levels of detail at the cost
+  of load time and memory. Applies to the next file you open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../ui/App/SettingsDialog.ui" line="2921"/>
         <source>Warning</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2859"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2916"/>
         <source>Info</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2877"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2934"/>
         <source>Console Buffer Lines:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2884"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2941"/>
         <source>Maximum number of lines kept in the console window&apos;s scrollback</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2906"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2963"/>
         <source>Diagnostics</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2920"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2977"/>
         <source>Profile Rendering</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2931"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2988"/>
         <source>Enable Texture Debugger in Tools menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2938"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2995"/>
         <source>Free GPU texture memory cached across all open documents</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../ui/App/SettingsDialog.ui" line="2941"/>
+        <location filename="../ui/App/SettingsDialog.ui" line="2998"/>
         <source>Clear All Caches</source>
         <translation></translation>
     </message>
@@ -18484,104 +19394,104 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="189"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="192"/>
         <source>Add Parasolid Schema Folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="243"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="246"/>
         <source>OK</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="245"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="248"/>
         <source>Cancel</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="247"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="250"/>
         <source>Apply</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="249"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="252"/>
         <source>Defaults</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="254"/>
-        <location filename="../src/App/SettingsDialog.cpp" line="286"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="257"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="289"/>
         <source>None</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="256"/>
-        <location filename="../src/App/SettingsDialog.cpp" line="302"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="259"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="305"/>
         <source>1x (None)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="335"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="338"/>
         <source>Defaults Staged</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="335"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="338"/>
         <source>Default settings are loaded in the dialog. Click Apply or OK to save them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="735"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="739"/>
         <source>Some settings apply immediately. Others take effect only for newly opened documents or after restarting the application.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="741"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="745"/>
         <source>Most settings on this tab apply immediately. MSAA and some graphics options may still require restarting the application.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="746"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="750"/>
         <source>These settings are primarily used for newly opened documents and future imports/exports. They may not affect models that are already loaded.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="751"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="755"/>
         <source>These settings are mainly used as defaults for future actions and newly opened documents.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1321"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1330"/>
         <source>Select Top Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1333"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1342"/>
         <source>Select Bottom Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1529"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1538"/>
         <source>Select Hatch Line Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1613"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1622"/>
         <source>Settings Reset</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1445"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1454"/>
         <source>MSAA Change</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1445"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1454"/>
         <source>Please restart the application for the MSAA change to take effect.</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/App/SettingsDialog.cpp" line="1613"/>
+        <location filename="../src/App/SettingsDialog.cpp" line="1622"/>
         <source>UV Prompt settings have been cleared.</source>
         <translation></translation>
     </message>
@@ -18744,7 +19654,7 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
     <message>
         <location filename="../ui/Pdf3D/SheetTemplateEditor.ui" line="275"/>
         <location filename="../ui/Pdf3D/SheetTemplateEditor.ui" line="768"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="161"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="158"/>
         <source>Left</source>
         <translation type="unfinished"></translation>
     </message>
@@ -18757,7 +19667,7 @@ The panel shows GPU-side texture bindings for the selected mesh.</source>
     <message>
         <location filename="../ui/Pdf3D/SheetTemplateEditor.ui" line="295"/>
         <location filename="../ui/Pdf3D/SheetTemplateEditor.ui" line="788"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="163"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="160"/>
         <source>Right</source>
         <translation type="unfinished"></translation>
     </message>
@@ -18899,7 +19809,7 @@ for a named size it shows that size for reference.</source>
     </message>
     <message>
         <location filename="../ui/Pdf3D/SheetTemplateEditor.ui" line="702"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="808"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="805"/>
         <source>Logo</source>
         <translation type="unfinished"></translation>
     </message>
@@ -19051,225 +19961,225 @@ for a named size it shows that size for reference.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="122"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="119"/>
         <source>Writes the changes into your template.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="122"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="119"/>
         <source>A built-in template cannot be changed: use Save as.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="151"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="1060"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="148"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="1057"/>
         <source>Insert field...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="162"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="159"/>
         <source>Centre</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="165"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="746"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="162"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="743"/>
         <source>Distance from the left or top edge of the title block, in millimetres or as a percentage of the block.
 A negative number is measured from the right or bottom edge instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="184"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="181"/>
         <source>(empty)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="333"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="330"/>
         <source>  (%1 on the Cells tab)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="438"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="435"/>
         <source>Text colour</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="466"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="472"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="491"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="500"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="712"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="813"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="821"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="827"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="463"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="469"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="488"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="497"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="709"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="810"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="818"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="824"/>
         <source>Sheet template</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="482"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="479"/>
         <source>Save as a template</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="482"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="479"/>
         <source>Name of the new template:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="483"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="480"/>
         <source>%1 copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="483"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="480"/>
         <source>My %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="492"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="489"/>
         <source>You already have a template named &quot;%1&quot;. Choose another name, or open that template and use Save.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="561"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="558"/>
         <source>Custom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="562"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="559"/>
         <source>Landscape</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="563"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="560"/>
         <source>Portrait</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="564"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="561"/>
         <source>Full width</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="565"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="562"/>
         <source>Corner, left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="566"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="563"/>
         <source>Corner, right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="571"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="568"/>
         <source>Use a separately authored template when printing in the opposite orientation. The paper size and margins still come from Page Setup.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="573"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="570"/>
         <source>Opposite orientation for print:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="616"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="613"/>
         <source>Reflow this template</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="626"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="623"/>
         <source>Unavailable (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="713"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="710"/>
         <source>Your edited cells do not fit the new page.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="714"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="711"/>
         <source>%1
 
 Scale all cell positions to the new width, keep them as they are (and fix them by hand), or cancel the change of the page?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="715"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="712"/>
         <source>Scale the cells</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="716"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="713"/>
         <source>Keep my cells</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="717"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="714"/>
         <source>Cancel the change</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="762"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="759"/>
         <source>none</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="808"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="805"/>
         <source>Images (*.png *.jpg *.jpeg *.svg)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="813"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="810"/>
         <source>A temporary folder for the logo could not be created.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="821"/>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="827"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="818"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="824"/>
         <source>The logo could not be added: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="869"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="866"/>
         <source>Text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="870"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="867"/>
         <source>Several lines</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="871"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="868"/>
         <source>Date</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="872"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="869"/>
         <source>Choice from a list</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="873"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="870"/>
         <source>Number</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="977"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="974"/>
         <source>%1 is not a number</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="979"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="976"/>
         <source>Minimum</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="980"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="977"/>
         <source>Maximum</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="1007"/>
+        <location filename="../src/Pdf3D/SheetTemplateEditor.cpp" line="1004"/>
         <source>New field</source>
         <translation type="unfinished"></translation>
     </message>
@@ -19282,7 +20192,7 @@ Scale all cell positions to the new width, keep them as they are (and fix them b
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="70"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="71"/>
         <source>Meshes to wrap:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -19312,28 +20222,28 @@ Scale all cell positions to the new width, keep them as they are (and fix them b
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="149"/>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="178"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="150"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="179"/>
         <source>Add at least one mesh to the list first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="187"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="188"/>
         <source>Generating...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="200"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="202"/>
         <source>Replace Shrink Wrap Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="220"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="222"/>
         <source>Shrink Wrap failed - no geometry was produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="248"/>
+        <location filename="../src/MeshTools/ShrinkWrapDialog.cpp" line="250"/>
         <source>%1: %2 mesh(es), %3 vertices, %4 triangles.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -19458,12 +20368,12 @@ Scale all cell positions to the new width, keep them as they are (and fix them b
 <context>
     <name>SimulationPanel</name>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="152"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="154"/>
         <source>Add Result...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="153"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="155"/>
         <source>Add a simulation result (.vtu, .vtk, .frd, .foam) to this
 document, shown as its outer surface coloured by a result
 field.
@@ -19471,80 +20381,80 @@ To open a result in its own document, use File &gt; Open.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="167"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="169"/>
         <source>No simulation result in this document.
 
 Use File &gt; Open to open a .vtu, .vtk, .frd or OpenFOAM .foam result in its own document, or &quot;Add Result...&quot; to add one to this document. A result is shown as its outer surface, coloured by a result field; the controls for the field, range, colormap and contours appear here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="195"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="211"/>
         <source>The simulation results in this document. Selecting one
 here selects its mesh; selecting a result mesh in the
 scene tree switches this panel to it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="198"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="214"/>
         <source>Visible</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="200"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="216"/>
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="201"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="217"/>
         <source>Remove this result from the document (can be undone)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="206"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="222"/>
         <source>Result:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="210"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="226"/>
         <source>Show the selected result next to this one, in two panes
 that share one camera.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="212"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="689"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="228"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="715"/>
         <source>Compare</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="216"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="232"/>
         <source>Compare with:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="217"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="233"/>
         <source>Stacked (top / bottom)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="218"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="234"/>
         <source>Same colour range for both</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="219"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="235"/>
         <source>Use one colour range covering both results, so equal
 colours mean equal values (only while both show the same
 unit).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="224"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="240"/>
         <source>Link the cameras</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="225"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="241"/>
         <source>Off: every pane has its own camera - orbit (middle
 button), pan (right button) and zoom (wheel) act on the
 pane under the cursor. On: they move all panes together.
@@ -19552,158 +20462,158 @@ Fit restores each result to its own pane.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="235"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="252"/>
         <source>File:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="239"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="256"/>
         <source>Mesh:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="244"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="261"/>
         <source>Not specified (assumed mm)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="245"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="262"/>
         <source>Millimetres (mm)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="246"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="263"/>
         <source>Centimetres (cm)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="247"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="264"/>
         <source>Metres (m)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="248"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="265"/>
         <source>Inches (in)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="249"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="266"/>
         <source>Feet (ft)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="250"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="267"/>
         <source>The length unit of the model&apos;s coordinates. Mass
 Properties and Surface Analysis use it to convert to
 millimetres. Set from the file when it states one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="253"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="270"/>
         <source>Model unit:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="256"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="273"/>
         <source>Model size:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="259"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="276"/>
         <source>Field:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="261"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="278"/>
         <source>Component:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="268"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="285"/>
         <source>Quantity:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="270"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="287"/>
         <source>Values are in:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="272"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="289"/>
         <source>Show in:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="278"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1079"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="296"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1105"/>
         <source>Automatic (data range)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="279"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1080"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="297"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1106"/>
         <source>Custom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="280"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="298"/>
         <source>Range:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="294"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1290"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="312"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1316"/>
         <source>Minimum:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="297"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1291"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="315"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1317"/>
         <source>Maximum:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="301"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="319"/>
         <source>Rainbow (sequential)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="302"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="320"/>
         <source>Blue - white - red (diverging)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="303"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="321"/>
         <source>Colormap:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="306"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="324"/>
         <source>Smooth</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="308"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="326"/>
         <source>%1 bands</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="309"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="327"/>
         <source>Contours:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="311"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="329"/>
         <source>Mark minimum and maximum</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="317"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="335"/>
         <source>Average cell data to nodes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="318"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="336"/>
         <source>A cell (element) field has one value per cell and is drawn flat.
 Averaging it onto the nodes (weighted by cell size) draws it smooth.
 Charts, volume rendering and iso-surfaces always use the averaged
@@ -19711,206 +20621,246 @@ values. Only applies to a cell field.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="312"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="330"/>
         <source>Label the smallest and largest value on the visible
 surface. The true extreme can lie inside the volume, where
 it cannot be shown.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="325"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="344"/>
         <source>Show deformed shape</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="333"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="352"/>
         <source>Factor applied to the displacements. 1 is the true
 deformation; results are usually exaggerated so that it is
 visible.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="336"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="355"/>
         <source>Auto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="337"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="356"/>
         <source>Choose a factor that makes the largest displacement about
 a tenth of the model size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="342"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="361"/>
         <source>Scale factor:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="348"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="368"/>
         <source>Show vector arrows</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="349"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="369"/>
         <source>Draw an arrow along a vector field (velocity, displacement
 ...) at sampled points of the surface, coloured by the
 vector&apos;s magnitude.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="354"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="374"/>
         <source>Arrow field:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="360"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="380"/>
         <source>Relative arrow size on screen. Arrows remain stable while zooming.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="361"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="381"/>
         <source>Arrow size:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="366"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="386"/>
         <source>About this many arrows, spread evenly over the surface.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="367"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="387"/>
         <source>Arrow count:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="369"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="389"/>
         <source>Line thickness:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="376"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="396"/>
         <source>The radius of the tubes drawn around the lines (beams, pipes)
 of this result, in percent of the model size.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="381"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="401"/>
         <source>Scale arrows by magnitude</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="382"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="402"/>
         <source>Off: every arrow has the same length and only the colour
 shows the magnitude.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="392"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="413"/>
         <source>Show stress ellipsoids</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="393"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="414"/>
         <source>Draw an ellipsoid at sampled points of the surface, oriented
 and shaped by the principal directions and magnitudes of a
 symmetric tensor field (stress), coloured by von Mises.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="405"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="426"/>
         <source>Relative ellipsoid size on screen. Ellipsoids remain stable while zooming.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="406"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="427"/>
         <source>Ellipsoid size:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="399"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="420"/>
         <source>Tensor field:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="398"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="419"/>
         <source>The symmetric tensor field (stress) the ellipsoids show.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="413"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="434"/>
         <source>Ellipsoid count:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="411"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="432"/>
         <source>About this many ellipsoids, spread evenly over the surface.
 An ellipsoid is heavier to draw than an arrow, so the most is 5000.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="949"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="975"/>
         <source>(no tensor fields)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="427"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="449"/>
         <source>Show as volume</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="428"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="208"/>
+        <source>Result</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="248"/>
+        <source>Source and field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="294"/>
+        <source>Colour range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="342"/>
+        <source>Deformed shape</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="366"/>
+        <source>Vector arrows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="409"/>
+        <source>Tensor glyphs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="447"/>
+        <source>Volume rendering</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="450"/>
         <source>Show the field throughout the model as a translucent cloud.
 The visible surface is replaced while this is enabled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="432"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="454"/>
         <source>Volume field:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="434"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="456"/>
         <source>Low (32)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="435"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="457"/>
         <source>Medium (64)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="436"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="458"/>
         <source>High (96)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="437"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="459"/>
         <source>Very high (128)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="438"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="460"/>
         <source>Voxels along the longest model axis. Higher values show finer detail
 but take longer to rebuild when the field, step or shape changes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="440"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="462"/>
         <source>Volume quality:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="442"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="464"/>
         <source>Opacity:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="448"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="469"/>
+        <source>Cuts and iso-surfaces</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="471"/>
         <source>Colour the Clipping Plane cut with the field</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="449"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="472"/>
         <source>Switch on a Clipping Plane (the Clipping Planes editor);
 the model is cut open there and the cut through the volume
 is drawn coloured with the shown field. It follows the
@@ -19919,12 +20869,12 @@ see iso-surfaces behind it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="455"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="478"/>
         <source>Show iso-surfaces</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="456"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="479"/>
         <source>Surfaces inside the volume where a node field has a given
 value, evenly spaced between its smallest and largest
 value at the shown step. They lie inside the model: cut it
@@ -19932,22 +20882,27 @@ with a Clipping Plane to see them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="462"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="485"/>
         <source>Iso-surface field:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="466"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="489"/>
         <source>Iso-surface levels:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="472"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="494"/>
+        <source>Streamlines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="496"/>
         <source>Show streamlines</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="473"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="497"/>
         <source>Curves that follow a vector field (velocity ...) through the
 volume, in both directions from each seed point, coloured by
 the field&apos;s magnitude. They lie inside the model: cut it with
@@ -19955,244 +20910,249 @@ a Clipping Plane to see them. Only node fields are traced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="479"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="503"/>
         <source>Streamline field:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="483"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="507"/>
         <source>How many seed points. A seed outside the mesh, or where
 the field is zero, gives no line.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="485"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="509"/>
         <source>Streamline seeds:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="486"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="510"/>
         <source>Seed on the Clipping Plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="487"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="511"/>
         <source>Start the lines on the cut of the Clipping Planes instead
 of at random points through the whole volume.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="490"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="514"/>
         <source>Arrowheads</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="491"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="515"/>
         <source>Small cones along the lines that show the direction of the flow.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="508"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="521"/>
+        <source>Notes and charts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="533"/>
         <source>Plot Over Time...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="509"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="534"/>
         <source>Click a point on the model, then plot the current field&apos;s
 value at that point across every step.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="511"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="536"/>
         <source>Plot Over Line...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="512"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="537"/>
         <source>Click two points on the model, then plot the current field&apos;s
 value along the straight line between them, at the step shown.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="514"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="539"/>
         <source>Distribution...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="515"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="540"/>
         <source>A histogram of the current field&apos;s values at the step shown:
 how many nodes/cells fall in each range of values.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="526"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="551"/>
         <source>Charts:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="532"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="557"/>
         <source>Result files do not store units. The unit above is a guess from the field name and the file type until you confirm it; choosing a different &quot;Show in&quot; unit converts the values and the legend.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="660"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="686"/>
         <source>%1 (hidden)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="689"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="715"/>
         <source>Exit Compare</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="713"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="739"/>
         <source>%1 nodes, %2 cells, %3 surface triangles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="719"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="745"/>
         <source>(unit not specified)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="721"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="747"/>
         <source>%1 x %2 x %3 %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="748"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="774"/>
         <source>Displacement field: %1. Mode shapes have no physical amplitude, so each mode is drawn with its largest displacement at a tenth of the model size; the factor scales that (1 = a tenth).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="750"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="776"/>
         <source>Displacement field: %1 (applied in the file&apos;s own length unit)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="752"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="778"/>
         <source>This result has no displacement field, so it cannot be shown deformed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="809"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="835"/>
         <source>This result has no fields (no values to colour by): only its geometry is shown.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="846"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="886"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="872"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="912"/>
         <source> (magnitude)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="851"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="877"/>
         <source>(no node field)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="866"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="892"/>
         <source>(no node vector field)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="894"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="920"/>
         <source>(no scalar node field)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="894"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="920"/>
         <source>(no volume cells)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="847"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="887"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="926"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="945"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="983"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="873"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="913"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="952"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="971"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1009"/>
         <source> [cells]</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="930"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="956"/>
         <source>(no vector fields)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="981"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1007"/>
         <source> (%1 components)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="988"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1014"/>
         <source>(no fields)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1018"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1044"/>
         <source>Magnitude</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1019"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1045"/>
         <source>X</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1020"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1046"/>
         <source>Y</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1021"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1047"/>
         <source>Z</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1031"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1057"/>
         <source>Component %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1075"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1101"/>
         <source>Automatic (all steps)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1076"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1102"/>
         <source>Automatic (this step)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1223"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1249"/>
         <source>Not specified</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1237"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1263"/>
         <source>Unit not specified. Choose the quantity, then the unit the values are written in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1239"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1265"/>
         <source>Assumed from the field name and the file type. Confirm or change it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1252"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1255"/>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1270"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1278"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1281"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1296"/>
         <source>(not specified)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1290"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1316"/>
         <source>Minimum [%1]:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1291"/>
+        <location filename="../src/Simulation/UI/SimulationPanel.cpp" line="1317"/>
         <source>Maximum [%1]:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20286,244 +21246,249 @@ Drag a point; double-click to add; right-click an interior point to remove.</sou
 <context>
     <name>StartPageWidget</name>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="192"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="233"/>
         <source>Trailer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="193"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="234"/>
         <source>Tutorial %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="354"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="395"/>
         <source>Start Page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="421"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="465"/>
         <source>Welcome to ModelViewer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="424"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="468"/>
         <source>Inspect, render and analyse 3D models, CAD data and simulation results. Pick up where you left off, open a sample, or take the tutorial.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="451"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="495"/>
         <source>Open Model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="452"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="496"/>
         <source>Start Tutorial</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="453"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="497"/>
         <source>View Shortcuts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="454"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="498"/>
         <source>Mouse Controls</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="462"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="506"/>
         <source>Recent Files</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="468"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="525"/>
         <source>What&apos;s New in %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="473"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="530"/>
         <source>NEW - not seen yet</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="480"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="537"/>
         <source>Ray Tracing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="480"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="537"/>
         <source>CPU and GPU (OptiX) path tracing with denoising and offline export.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="481"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="538"/>
         <source>Simulation results</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="481"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="538"/>
         <source>Open, colour, animate, probe and compare FEM and CFD results.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="482"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="539"/>
         <source>3D data plotting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="482"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="539"/>
         <source>Surfaces, scatter, lines, bars, voxels and vector fields from CSV or formulas.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="483"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="540"/>
         <source>Measure and annotate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="483"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="540"/>
         <source>Distances, angles, radii and areas on the model, with a PDF report.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="484"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="541"/>
         <source>Mesh tools</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="484"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="541"/>
         <source>Union, shrink-wrap, subdivide, repair, split, merge and generate UVs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="485"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="542"/>
         <source>Analysis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="485"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="542"/>
         <source>Draft, zebra, curvature and wall thickness checks; mass properties.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="486"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="543"/>
         <source>Selection and scenes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="486"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="543"/>
         <source>Lasso and material selection, scene states and batch rendering.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="487"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="544"/>
         <source>Interface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="487"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="544"/>
         <source>Tabbed toolbars, clipping planes, oblique views, and de/es/fr/it translations.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="502"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="573"/>
         <source>Click a title to open its tutorial lesson.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="508"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="580"/>
         <source>Full release notes on GitHub</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="520"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="592"/>
         <source>Sample Models</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="523"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="595"/>
         <source>ANC101</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="524"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="596"/>
         <source>CAD</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="525"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="597"/>
         <source>CAD Model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="526"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="598"/>
         <source>Skateboard Assy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="527"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="599"/>
         <source>Teapot</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="545"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="617"/>
         <source>Recommended First Steps</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="547"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="619"/>
         <source>1. Open a model and press &lt;b&gt;F&lt;/b&gt; to fit the full scene.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="548"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="620"/>
         <source>2. Use &lt;b&gt;1 / 2 / 3&lt;/b&gt; to switch between Orbit, Fly, and First Person camera modes.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="549"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="621"/>
         <source>3. Right-click in the viewport for common actions like visibility control, transformations, and visualization settings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="550"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="622"/>
         <source>4. Open &lt;b&gt;Help &amp;gt; Quick Help&lt;/b&gt; whenever you need shortcuts, view controls, or tips.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="562"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="634"/>
         <source>Show this page on startup</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="590"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="662"/>
         <source>Video Tutorials</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="598"/>
-        <location filename="../src/App/StartPageWidget.cpp" line="599"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="670"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="671"/>
         <source>Previous videos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="604"/>
-        <location filename="../src/App/StartPageWidget.cpp" line="605"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="676"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="677"/>
         <source>Next videos</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="610"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="682"/>
         <source>Watch all on YouTube</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="665"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="737"/>
         <source>Models shown in the thumbnails:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/App/StartPageWidget.cpp" line="694"/>
+        <location filename="../src/App/StartPageWidget.cpp" line="764"/>
+        <source>Copy Path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/StartPageWidget.cpp" line="774"/>
         <source>No recent files yet. Files you open will be listed here.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20544,7 +21509,7 @@ Drag a point; double-click to add; right-click an interior point to remove.</sou
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="55"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="56"/>
         <source>Meshes to subdivide:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20599,32 +21564,32 @@ Drag a point; double-click to add; right-click an interior point to remove.</sou
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="120"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="121"/>
         <source>Add at least one mesh to the list first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="124"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="125"/>
         <source>Generating...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="137"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="139"/>
         <source>Replace Subdivision Result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="206"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="208"/>
         <source>Subdivision failed for all %1 mesh(es) - no geometry was produced.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="212"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="214"/>
         <source>%1 of %2 mesh(es) subdivided (%3 failed): %4 vertices, %5 triangles total.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="221"/>
+        <location filename="../src/MeshTools/SubdivisionDialog.cpp" line="223"/>
         <source>%1 mesh(es) subdivided: %2 vertices, %3 triangles total.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -21045,37 +22010,6 @@ Smooth interpolation blends between values and is easier to read, but displayed 
     <message>
         <location filename="../src/Analysis/SurfaceAnalysisDialog.cpp" line="1851"/>
         <source>Could not compute deviation - the reference mesh has no usable triangles.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>TabbedViewportToolbar</name>
-    <message>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="46"/>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="93"/>
-        <source>File</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="47"/>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="94"/>
-        <source>Standard</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="48"/>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="95"/>
-        <source>Tools</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="201"/>
-        <source>Allow toolbar to hide automatically</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/TabbedViewportToolbar.cpp" line="201"/>
-        <source>Keep toolbar visible</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -21612,134 +22546,231 @@ Switch to PBR now?</source>
 <context>
     <name>ToolsToolbar</name>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="70"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="71"/>
         <source>Measure</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="71"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="72"/>
         <source>Annotate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="72"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="73"/>
         <source>Mass Properties</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="73"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="74"/>
         <source>Mesh Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="75"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="76"/>
         <source>Surface Analysis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="82"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="83"/>
         <source>Curvature / Zebra Stripe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="82"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="83"/>
         <source>Wall Thickness / Draft Angle</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="82"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="83"/>
         <source>Deviation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="101"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="102"/>
         <source>Split by Connectivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="102"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="103"/>
         <source>Merge Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="107"/>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="111"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="108"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="112"/>
         <source>Merge by Adjacency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="116"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="117"/>
         <source>Mesh Union</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="118"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="119"/>
         <source>Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="119"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="120"/>
         <source>Duplicate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="121"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="122"/>
         <source>Shrink Wrap</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="122"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="123"/>
         <source>Subdivide Surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="123"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="124"/>
         <source>Reconstruct Surface</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="124"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="125"/>
         <source>Repair Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="125"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="126"/>
         <source>Fill Holes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="126"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="127"/>
         <source>Generate UVs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="128"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="129"/>
         <source>Export Report</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="129"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="130"/>
         <source>Batch Render Views</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="132"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="133"/>
         <source>Texture Debugger</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="148"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="141"/>
+        <source>Analyse</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="141"/>
+        <source>Split and merge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="141"/>
+        <source>Organise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="141"/>
+        <source>Mesh editing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="141"/>
+        <source>Reports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="151"/>
         <source>Scroll left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="149"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="152"/>
         <source>Scroll right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ToolsToolbar.cpp" line="208"/>
+        <location filename="../src/Viewport/ToolsToolbar.cpp" line="211"/>
         <source>Select at least one mesh.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <location filename="../src/App/TopBar.cpp" line="16"/>
+        <location filename="../src/App/TopBar.cpp" line="141"/>
+        <source>Documents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/TopBar.cpp" line="48"/>
+        <location filename="../src/App/TopBar.cpp" line="49"/>
+        <location filename="../src/App/TopBar.cpp" line="142"/>
+        <location filename="../src/App/TopBar.cpp" line="143"/>
+        <source>Application menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/TopBar.cpp" line="70"/>
+        <location filename="../src/App/TopBar.cpp" line="144"/>
+        <location filename="../src/App/TopBar.cpp" line="145"/>
+        <source>Minimize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/TopBar.cpp" line="71"/>
+        <location filename="../src/App/TopBar.cpp" line="204"/>
+        <location filename="../src/App/TopBar.cpp" line="205"/>
+        <source>Maximize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/TopBar.cpp" line="72"/>
+        <location filename="../src/App/TopBar.cpp" line="146"/>
+        <location filename="../src/App/TopBar.cpp" line="147"/>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/TopBar.cpp" line="204"/>
+        <location filename="../src/App/TopBar.cpp" line="205"/>
+        <source>Restore Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransformGizmoDragController</name>
+    <message>
+        <location filename="../src/Viewport/TransformGizmoDragController.cpp" line="250"/>
+        <source>Translate Exploded Placement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/TransformGizmoDragController.cpp" line="257"/>
+        <source>Translate Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/TransformGizmoDragController.cpp" line="390"/>
+        <source>Scale Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/TransformGizmoDragController.cpp" line="569"/>
+        <source>Rotate Exploded Placement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/TransformGizmoDragController.cpp" line="579"/>
+        <source>Rotate Selection</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -22659,494 +23690,524 @@ Good for hard-surface/mechanical models.</source>
 <context>
     <name>ViewToolbar</name>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="324"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1509"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="325"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1513"/>
         <source>Rotate View</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="328"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1510"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="329"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1514"/>
         <source>Pan View</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="332"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1511"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="333"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1515"/>
         <source>Zoom View</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="382"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1484"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1504"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="383"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1488"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1508"/>
         <source>Fit All</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="393"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1485"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1505"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="394"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1489"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1509"/>
         <source>Window Zoom</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="438"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1514"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="439"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1518"/>
         <source>Camera Modes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="445"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1515"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="446"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1519"/>
         <source>Orbit</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="448"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1516"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="449"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1520"/>
         <source>Fly</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="451"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1517"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="452"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1521"/>
         <source>First Person</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="535"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1524"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="536"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1528"/>
         <source>Top</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="538"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1525"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="539"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1529"/>
         <source>Front</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="541"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1526"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="542"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1530"/>
         <source>Left</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="544"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1527"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="545"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1531"/>
         <source>Bottom</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="547"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1528"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="548"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1532"/>
         <source>Rear</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="317"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1508"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="318"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1512"/>
         <source>Navigation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="70"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="71"/>
         <source>No Clipping</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="71"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="72"/>
         <source>XY Plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="72"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="73"/>
         <source>YZ Plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="73"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="74"/>
         <source>XZ Plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="74"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="75"/>
         <source>YZ + XZ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="75"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="76"/>
         <source>XY + XZ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="76"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="77"/>
         <source>XY + YZ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="77"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="78"/>
         <source>XY + YZ + XZ</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="78"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="79"/>
         <source>Box</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="88"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="89"/>
         <source>NE Corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="89"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="90"/>
         <source>NW Corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="90"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="91"/>
         <source>SW Corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="91"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="92"/>
         <source>SE Corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="101"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="102"/>
         <source>NE</source>
         <comment>compass corner abbreviation</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="102"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="103"/>
         <source>NW</source>
         <comment>compass corner abbreviation</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="103"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="104"/>
         <source>SW</source>
         <comment>compass corner abbreviation</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="104"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="105"/>
         <source>SE</source>
         <comment>compass corner abbreviation</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="406"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1486"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1487"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="407"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1490"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1491"/>
         <source>Lasso Select</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="425"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1488"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="426"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1492"/>
         <source>Filter by Material...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="426"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1489"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="427"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1493"/>
         <source>Filter by Color...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="427"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1490"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="428"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1494"/>
         <source>Filter by Bounding Box...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="486"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1518"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="487"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1522"/>
         <source>Camera Up Axis</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="493"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1519"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="494"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1523"/>
         <source>Z-Up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="494"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1520"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="495"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1524"/>
         <source>Y-Up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="516"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1493"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1494"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="517"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1497"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1498"/>
         <source>Turntable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="528"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1523"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="529"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1527"/>
         <source>Standard Views</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="550"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1529"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="551"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1533"/>
         <source>Right</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="610"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1532"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="611"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1536"/>
         <source>Axonometric View</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="636"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="680"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1533"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="637"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="681"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1537"/>
         <source>Isometric</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="639"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1545"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="640"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1549"/>
         <source>Dimetric</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="642"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1546"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="643"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1550"/>
         <source>Trimetric</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="716"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1540"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="717"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1544"/>
         <source>Next Corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="740"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1495"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1550"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="741"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1499"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1554"/>
         <source>Toggle Projection</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="751"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1185"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="752"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1189"/>
         <source>Switch to Perspective</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="755"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="756"/>
         <source>Switch to Orthographic</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="765"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1182"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1543"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="766"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1186"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1547"/>
         <source>Cavalier</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="766"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1183"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1544"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="767"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1187"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1548"/>
         <source>Cabinet</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="768"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1541"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="769"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1545"/>
         <source>Perspective</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="769"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1181"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1542"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="770"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1185"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1546"/>
         <source>Orthographic</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="784"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1496"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1553"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="785"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1500"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1557"/>
         <source>Toggle Multi-View</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="797"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1556"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="798"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1560"/>
         <source>Display Modes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="807"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1557"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="808"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1561"/>
         <source>Realistic Rendering (Shift+R)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="830"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1565"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="831"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1569"/>
         <source>Shaded with Edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="882"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1578"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="883"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1582"/>
         <source>Rendering Mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="889"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1579"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="890"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1583"/>
         <source>ADS (Blinn-Phong)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="890"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1580"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="891"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1584"/>
         <source>PBR (Metallic-Roughness)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="891"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="892"/>
         <source>Ray Traced</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="925"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1560"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="926"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1564"/>
         <source>Shading Normal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="932"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1561"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="933"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1565"/>
         <source>Flat Shaded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="935"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="936"/>
         <source>Smooth Shaded</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1055"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1569"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1056"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1573"/>
         <source>Debug Overlays</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1062"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1571"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1063"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1575"/>
         <source>Bounding Box</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1064"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1573"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1065"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1577"/>
         <source>Vertex Normals</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1066"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1575"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1067"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1579"/>
         <source>Face Normals</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1185"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1123"/>
+        <source>Navigate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1123"/>
+        <source>Camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1123"/>
+        <source>Views</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1123"/>
+        <source>Display</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1123"/>
+        <source>Section</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1123"/>
+        <source>Scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1189"/>
         <source>Switch to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1233"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1237"/>
         <source>%1 - click for the next axonometric type</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="114"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="115"/>
         <source>Isometric corner %1 - click for the next corner</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1497"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1501"/>
         <source>Realistic Rendering</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="818"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1558"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="819"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1562"/>
         <source>Shaded</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="821"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1562"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="822"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1566"/>
         <source>Hollow Mesh</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="824"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1563"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="825"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1567"/>
         <source>Mesh Edges</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="827"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1564"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="828"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1568"/>
         <source>Wireframe</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="969"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1498"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1583"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="970"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1502"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1587"/>
         <source>Clipping Planes</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1003"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1499"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1588"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1004"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1503"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1592"/>
         <source>Exploded View</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1015"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1500"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1591"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1016"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1504"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1595"/>
         <source>Swap Visible</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1028"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1501"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1594"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1029"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1505"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1598"/>
         <source>Show/Hide Axis</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1038"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1189"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1039"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1193"/>
         <source>Show the trihedron</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1043"/>
-        <location filename="../src/Viewport/ViewToolbar.cpp" line="1189"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1044"/>
+        <location filename="../src/Viewport/ViewToolbar.cpp" line="1193"/>
         <source>Hide the trihedron</source>
         <translation></translation>
     </message>
@@ -23154,481 +24215,461 @@ Good for hard-surface/mechanical models.</source>
 <context>
     <name>ViewportWidget</name>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1215"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1184"/>
         <source>X</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1216"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1185"/>
         <source>Y</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1217"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1186"/>
         <source>Z</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1220"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1189"/>
         <source>Top</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1221"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1190"/>
         <source>Front</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1222"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1191"/>
         <source>Left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1223"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1192"/>
         <source>Isometric</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1224"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1193"/>
         <source>Dimetric</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="1225"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="1194"/>
         <source>Trimetric</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2180"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2228"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2234"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2248"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2297"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2134"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2182"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2188"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2202"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2251"/>
         <source>Error</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2180"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2134"/>
         <source>No files found in selected folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2229"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2183"/>
         <source>Failed to load fallback HDR cubemap from:
 </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2235"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2189"/>
         <source>No valid 6-face skybox images or fallback HDR file found in folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2249"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2203"/>
         <source>Missing skybox face: %1
 Expected files should include identifiers like posx/negx or right/left, etc.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2297"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2251"/>
         <source>Failed to load skybox face:
 </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2579"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2590"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2563"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2574"/>
         <source>Z-Up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2579"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2590"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2563"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2574"/>
         <source>Y-Up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2595"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2579"/>
         <source>Camera Up-Axis Mismatch</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="2596"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="2580"/>
         <source>The imported model &quot;%1&quot; uses %2, but this view is currently %3.
 
 The active camera convention was left unchanged because this view already contains content.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="3119"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="3103"/>
         <source>Oblique projections are not available in ray-traced mode.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="3137"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="3121"/>
         <source>Ray tracing does not support oblique projections yet - switched to Orthographic.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="3306"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="3290"/>
         <source>Press Esc to deactivate rotation mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="3314"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="3298"/>
         <source>Press Esc to deactivate panning mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="3322"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="3306"/>
         <source>Press Esc to deactivate zooming mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="4276"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="4273"/>
         <source>Animation %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="5500"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="5234"/>
         <source>Manual exploded placement active: translate or rotate the selected meshes to refine the staged pose</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="5501"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="5235"/>
         <source>Transform gizmo active: drag the corner box handle to scale uniformly</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6083"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="5819"/>
         <source>Reading file: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6247"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="5983"/>
         <source>Model loading did not finish correctly.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6342"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6078"/>
         <source>Recorded PMI</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6477"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6485"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6213"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6221"/>
         <source>Model loading cancelled</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6490"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6226"/>
         <source>Model loading cancelled after importing %1 meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6538"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6274"/>
         <source>Generating UVs for %1 meshes</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6590"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6326"/>
         <source>Updating mesh: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6621"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6357"/>
         <source>%1 of %2 marked seams could not be resolved.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6646"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6382"/>
         <source>Generating UVs... </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6647"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6383"/>
         <source>Processing node: %1/%2  Mesh: %3/%4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6684"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6420"/>
         <source>Cancelling...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6685"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6421"/>
         <source>Cancelling model load...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6937"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6938"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6939"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6673"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6674"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6675"/>
         <source>Drag Clipping Plane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="6970"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="6706"/>
         <source>Drag Clipping Box Face</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="11621"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="11221"/>
         <source>Click a point on a plot to place the note (Esc cancels).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="11729"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="11329"/>
         <source>No plot there - click on a plot to place the note (Esc cancels).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="12660"/>
-        <source>Translate Exploded Placement</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="12672"/>
-        <source>Translate Selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="12921"/>
-        <source>Scale Selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13189"/>
-        <source>Rotate Exploded Placement</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13204"/>
-        <source>Rotate Selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13678"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13868"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="12454"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="12644"/>
         <source>Bottom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13678"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13868"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="12454"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="12644"/>
         <source>Rear</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13678"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="13868"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="12454"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="12644"/>
         <source>Right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="16174"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="14925"/>
         <source>Click a point on the model to plot its value over time.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="16175"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="14926"/>
         <source>Click the first of two points on the model to plot the field along a line.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="16252"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="15001"/>
         <source>Click the second point to complete the line.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="17067"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="15817"/>
         <source>Performance Warning!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="17068"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="15818"/>
         <source>The model contains more than %1 triangles and the current method of UV generation is &quot;Smart UV&quot; which is time consuming.
 Do you want to continue generating the UV?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="17074"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="15824"/>
         <source>Change Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="21420"/>
+        <location filename="../src/Viewport/LightGizmoDragController.cpp" line="150"/>
         <source>Aim Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="21420"/>
+        <location filename="../src/Viewport/LightGizmoDragController.cpp" line="150"/>
         <source>Move Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22914"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21274"/>
         <source>Edit Note...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22915"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21275"/>
         <source>Delete Note</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22926"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21286"/>
         <source>Plot Over Time Here</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22974"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21334"/>
         <source>Center Screen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22976"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21336"/>
         <source>Center Object List</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22948"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22963"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22979"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21308"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21323"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21339"/>
         <source>Show</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22950"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22965"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22981"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21310"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21325"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21341"/>
         <source>Hide</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22983"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21343"/>
         <source>Show Only</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22985"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21345"/>
         <source>Transformations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22986"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21346"/>
         <source>Edit Material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22994"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21354"/>
         <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22995"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21355"/>
         <source>Cut</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22951"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22966"/>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22996"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21311"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21326"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21356"/>
         <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22988"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="15770"/>
+        <source>Creating %1 meshes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21348"/>
         <source>Split by Connectivity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22989"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21349"/>
         <source>Merge by Adjacency</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22990"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21350"/>
         <source>Merge Selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22991"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21351"/>
         <source>Mesh Union</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22992"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21352"/>
         <source>Group</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="22998"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21358"/>
         <source>Mesh Info</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23005"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21365"/>
         <source>Fit All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23010"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21370"/>
         <source>Zoom Area</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23024"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21384"/>
         <source>Select</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23032"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21392"/>
         <source>Zoom</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23040"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21400"/>
         <source>Pan</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23048"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21408"/>
         <source>Rotate</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23061"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21421"/>
         <source>Show All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23068"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21428"/>
         <source>Hide All</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23075"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21435"/>
         <source>Swap Visible</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23094"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21454"/>
         <source>Paste</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23101"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21461"/>
         <source>Environment Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23102"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21462"/>
         <source>Background Color</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/ViewportWidget.cpp" line="23538"/>
+        <location filename="../src/Viewport/ViewportWidget.cpp" line="21898"/>
         <source>Uploading mesh %1 / %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -23761,13 +24802,13 @@ Do you want to continue generating the UV?</source>
     </message>
     <message>
         <location filename="../ui/Viewport/VisualizationEnvironmentPanel.ui" line="606"/>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1336"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1357"/>
         <source>Y+</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ui/Viewport/VisualizationEnvironmentPanel.ui" line="611"/>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1337"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1358"/>
         <source>Y-</source>
         <translation type="unfinished"></translation>
     </message>
@@ -24087,7 +25128,7 @@ which lights PBR materials in both ADS and PBR modes.</source>
     </message>
     <message>
         <location filename="../ui/Viewport/VisualizationEnvironmentPanel.ui" line="956"/>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="604"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="623"/>
         <source>Shadow Catcher Settings</source>
         <translation type="unfinished"></translation>
     </message>
@@ -24234,123 +25275,218 @@ instead of a plain color</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="211"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="230"/>
         <source>Drag to resize the lights list</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="223"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="242"/>
         <source>Scene and imported lights apply in PBR and ray-traced modes. ADS uses the default light only.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="604"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="623"/>
         <source>Floor Reflectance Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="867"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="888"/>
         <source>Scene Lights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="924"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="945"/>
         <source>Default Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="925"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="946"/>
         <source>The application&apos;s default light. Its position and colour are set with the controls above.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1075"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1096"/>
         <source>Rename Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1076"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1097"/>
         <source>Move Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1077"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1098"/>
         <source>Aim Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1078"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1099"/>
         <source>Change Light Colour</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1079"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1100"/>
         <source>Change Light Intensity</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1080"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1101"/>
         <source>Change Light Range</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1081"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1102"/>
         <source>Change Spot Cone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1082"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1103"/>
         <source>Edit Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1190"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1211"/>
         <source>Point Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1191"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1212"/>
         <source>Spot Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1192"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1213"/>
         <source>Sun Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1209"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1230"/>
         <source>Add Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1245"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1266"/>
         <source>Delete Light</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1336"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1357"/>
         <source>Z+</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1337"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1358"/>
         <source>Z-</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1502"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1523"/>
         <source>Select Skybox Texture Folder</source>
         <translation></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1700"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1721"/>
         <source>Image Files (*.png *.jpg *.jpeg *.bmp *.tiff);;All Files (*)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1701"/>
+        <location filename="../src/Viewport/VisualizationEnvironmentPanel.cpp" line="1722"/>
         <source>Choose an image for floor texture</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchDensity</name>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchDensity.cpp" line="18"/>
+        <source>Interface density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchDensity.cpp" line="20"/>
+        <source>Comfortable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchDensity.cpp" line="21"/>
+        <source>Compact (more room for the model)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchDocumentTabs</name>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchDocumentTabs.cpp" line="109"/>
+        <source>Open documents</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchInspector</name>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="64"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="77"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="295"/>
+        <source>Inspector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="89"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="293"/>
+        <source>Document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="89"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="293"/>
+        <source>Materials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="89"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="293"/>
+        <source>Transform</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="89"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="293"/>
+        <source>Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="102"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="296"/>
+        <source>Expand</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="105"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="110"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="297"/>
+        <source>Expand Inspector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="110"/>
+        <source>Restore Inspector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="136"/>
+        <source>Pin the Inspector: dock it beside the model. Unpinned, it floats over the viewport and hides on a click in the viewport or Esc</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="144"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="298"/>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="147"/>
+        <location filename="../src/App/Workbench/WorkbenchInspector.cpp" line="299"/>
+        <source>Close Inspector</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
