@@ -160,6 +160,21 @@ Deliberately left as they are: keys used by a single class that is already their
 
 Step 3 done: IDocumentHost (include/App/IDocumentHost.h) is implemented by MainWindow and handed to each ModelViewer when it is created (new ModelViewer(this, nullptr)). ModelViewer.cpp, ModelViewerSimulation.cpp and ModelViewerPlot3D.cpp no longer include MainWindow.h or call MainWindow::mainWindow() or its static status and progress helpers; those go through the host (showMessage, showBalloon, beginProgress / setProgress / endProgress, showInspectorPage, openDocument, requestAttention, sharedPanels). The plan counted 12 mainWindow() calls; the status and progress statics (about 45 more) were a fourth group the plan had not listed, and are routed the same way. Other files (ViewportWidget, AssImpModelLoader, the mesh-tool dialogs) still call the statics and are left for later steps.
 
+## Status of step 4 (split `ViewportWidget`)
+
+Done and owner-tested (commit `e249893`). Cohesive clusters now live in their own classes under `include/Viewport/` and `src/Viewport/`: ray-tracing parameters and session settings, the offline ray-traced renderer, Plot3D notes and probe overlays, pick tools, compare panes, plane-gizmo interaction, lighting resources, the lasso tool, display state, the transform-gizmo and scene-light drag controllers, the explosion layout, and the inertia pacer. Where a class needs widget services it takes a small host interface (`ITransformGizmoHost`, `ILightGizmoHost`, `IExplosionHost`) that `ViewportWidget` implements privately. `ViewportWidget` keeps the public API as one-line forwards, the OpenGL drawing and the Qt event handlers. The ray-traced session lifecycle was left in place on purpose: it is entangled with the interaction controller, the presenter and `paintGL`.
+
+## Status of step 5 (typed pointers instead of `findChild` by name)
+
+Done. Workbench header, rail and canvas-overlay widgets are held as typed members; tool windows are found through `ModelViewer::toolWindow<T>()` (registered at creation) instead of `findChild`; toolbar and ribbon actions are reached through `MainWindow::command(Command)`; the material panel's texture metadata labels come from `_ui->`. `TabbedViewportToolbar` was renamed `RibbonBar`. Two real bugs surfaced and were fixed on the way: the Workbench home label was looked up as the wrong widget type, and ribbon group captions did not follow a language change. The remaining `findChild`/`findChildren` calls are style or retranslate sweeps over children and Qt internals, kept on purpose. The last part (the `Command` enum and the label pointers) was built but its owner test is the one pending item.
+
+## Status of step 6 (mutable statics and singletons)
+
+Inventoried and classified in [STATIC_STATE_CLASSIFICATION.md](STATIC_STATE_CLASSIFICATION.md); the scan is `tools/oop-audit/static_state_inventory.py`. Result: no per-document or per-load state found; three findings are left for an owner decision (global cancel flag read by the importer, static render-pass context, MVF embedded-image temp files accumulating).
+
+## Also done during the refactor
+
+Live language switching was audited: the material panel's code-built texts, the Start Page, the Exploded View panel's self-set texts, and a few tooltips and titles now follow `LanguageManager::languageChanged`. Dialogs that are built when opened still keep the language they were opened in.
 ## Gates
 
 No code is changed by this audit. Per the working rules, refactors start only after the owner has tested and confirmed the current uncommitted batch, and each step is a separate commit that the owner builds and tests.
