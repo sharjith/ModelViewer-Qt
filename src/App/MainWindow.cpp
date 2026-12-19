@@ -1149,7 +1149,17 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchLayoutAction->setCheckable(true);
 	ui->menuView->addSeparator();
 	ui->menuView->addAction(_workbenchLayoutAction);
-	connect(_workbenchLayoutAction, &QAction::toggled, this, &MainWindow::applyWorkbenchLayout);
+	// Classic, Windows: the document tabs in the title bar, Chrome style (a View menu option).
+	if (WindowChrome::isSupported()) {
+		_titleBarAction = new QAction(tr("Documents in the Title Bar"), this);
+		_titleBarAction->setCheckable(true);
+		_titleBarAction->setChecked(GeneralSettings::documentsInTitleBar());
+		ui->menuView->addAction(_titleBarAction);
+		connect(_titleBarAction, &QAction::toggled, this, [this](bool inTitleBar) {
+			GeneralSettings::setDocumentsInTitleBar(inTitleBar);
+			applyTitleBarMode();
+		});
+	}	connect(_workbenchLayoutAction, &QAction::toggled, this, &MainWindow::applyWorkbenchLayout);
 
 	// Classic's top row: menu button, ribbon groups and document tabs, in one class of its own (the Workbench has its own header below).
 	_topBar = new TopBar(_mdiArea, { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
@@ -1157,10 +1167,7 @@ void MainWindow::setupWorkbenchUi()
 	addToolBar(Qt::TopToolBarArea, _topBar);
 	addToolBarBreak(Qt::TopToolBarArea);
 	connect(_topBar, &TopBar::documentTabsChanged, this, &MainWindow::updateMdiClip);
-	connect(_topBar, &TopBar::documentsInTitleBarRequested, this, [this](bool inTitleBar) {
-		GeneralSettings::setDocumentsInTitleBar(inTitleBar);
-		applyTitleBarMode();
-	});
+
 	_topBar->documentTabs()->bar()->installEventFilter(this); // tab tooltips (file path)
 	connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, &MainWindow::updateViewMenus);
 
@@ -1193,6 +1200,7 @@ void MainWindow::setupWorkbenchUi()
 		"QToolBar#workbenchHeader QToolButton#workbenchHomeButton { padding: 0; }"));
 	addToolBar(Qt::TopToolBarArea, _workbenchHeader);
 	auto* menuButton = new QToolButton(_workbenchHeader);
+	_workbenchMenuButton = menuButton;
 	menuButton->setObjectName(QStringLiteral("workbenchMenuButton"));
 	menuButton->setText(QString(QChar(0x2630)));
 	menuButton->setFont(QFont(menuButton->font().family(), 14));
@@ -1223,6 +1231,7 @@ void MainWindow::setupWorkbenchUi()
 	if (!singleRow) _workbenchTabsRow->addWidget(_docTabs->bar()); // single-row: added to the header, before its spacer
 	// A plain label, not a tool button: the toolbar's tool-button styling kept shrinking the icon, whatever size was set.
 	auto* homeButton = new QLabel(_workbenchHeader);
+	_workbenchHome = homeButton;
 	homeButton->setObjectName(QStringLiteral("workbenchHomeButton"));
 	{
 		constexpr int kLogoSize = 30;
@@ -1309,6 +1318,7 @@ void MainWindow::setupWorkbenchUi()
 	_workbenchHeader->addAction(ui->actionUndo);
 	_workbenchHeader->addAction(ui->actionRedo);
 	auto* search = _workbenchHeader->addAction(tr("Search commands"));
+	_workbenchSearchAction = search;
 	search->setObjectName(QStringLiteral("workbenchSearchAction"));
 	search->setIcon(QIcon(QStringLiteral(":/icons/res/workbench_search.svg")));
 	search->setToolTip(tr("Search commands"));
@@ -1447,7 +1457,7 @@ void MainWindow::applyWorkbenchRailCompact()
 	if (!_rail) return;
 	const bool compact = WorkbenchRail::compactPreference();
 	const int railWidth = _rail->applyDensity(compact);
-	if (auto* home = _workbenchHeader ? _workbenchHeader->findChild<QLabel*>(QStringLiteral("workbenchHomeButton")) : nullptr)
+	if (auto* home = _workbenchHome)
 		home->setFixedWidth(railWidth - (compact ? 0 : 6));
 }
 void MainWindow::updateWorkbenchPanelStates()
@@ -1567,7 +1577,7 @@ void MainWindow::showWorkbenchToolBox()
 void MainWindow::showCommandPalette(int workspace)
 {
 	// The Web scopes each workspace's "All tools" to its own menu groups plus the individual tools that belong to it.
-	static const QStringList scopeTitles { tr("All view tools"), tr("All inspect tools"), tr("All edit tools"), tr("All visualize tools") };
+	const QStringList scopeTitles { tr("All view tools"), tr("All inspect tools"), tr("All edit tools"), tr("All visualize tools") };
 	static const QStringList inspectWords { QStringLiteral("Measure"), QStringLiteral("Annotate"), QStringLiteral("Report"),
 		QStringLiteral("Mass Properties"), QStringLiteral("Surface Analysis"), QStringLiteral("Mesh Info"), QStringLiteral("Curvature"),
 		QStringLiteral("Wall Thickness"), QStringLiteral("Deviation"), QStringLiteral("Clipping"), QStringLiteral("Exploded"),
@@ -1576,16 +1586,22 @@ void MainWindow::showCommandPalette(int workspace)
 		QStringLiteral("Repair"), QStringLiteral("Fill Holes"), QStringLiteral("UV"), QStringLiteral("Purge"), QStringLiteral("Split by"),
 		QStringLiteral("Merge"), QStringLiteral("Union"), QStringLiteral("Group"), QStringLiteral("Duplicate"), QStringLiteral("Batch Render") };
 	static const QStringList visualizeWords { QStringLiteral("Realistic"), QStringLiteral("Ray Trac"), QStringLiteral("Rendering Mode") };
-	const auto inScope = [workspace](const QString& topMenu, const QString& text) {
-		const auto hasWord = [&text](const QStringList& words) {
-			for (const QString& word : words) if (text.contains(word, Qt::CaseInsensitive)) return true;
+	// A command is in a workspace by its top-level menu (compared as the menu itself, not its translated title), or by a word in its
+	// displayed text or in its own name (the name does not change with the language).
+	const auto inScope = [this, workspace](const QMenu* topMenu, const QString& text, const QAction* action) {
+		const QString name = action->objectName().remove(QLatin1Char(' '));
+		const auto hasWord = [&text, &name](const QStringList& words) {
+			for (const QString& word : words) {
+				if (text.contains(word, Qt::CaseInsensitive)) return true;
+				if (name.contains(QString(word).remove(QLatin1Char(' ')), Qt::CaseInsensitive)) return true;
+			}
 			return false;
 		};
 		switch (workspace) {
-		case 0: return topMenu == tr("View");
-		case 1: return topMenu == tr("Selection") || hasWord(inspectWords);
-		case 2: return topMenu == tr("Edit") || hasWord(editWords);
-		case 3: return topMenu == tr("Visualization") || hasWord(visualizeWords);
+		case 0: return topMenu == ui->menuView;
+		case 1: return topMenu == ui->menuSelection || hasWord(inspectWords);
+		case 2: return topMenu == ui->menuEdit || hasWord(editWords);
+		case 3: return topMenu == ui->menuVisualization || hasWord(visualizeWords);
 		default: return true;
 		}
 	};
@@ -1606,15 +1622,15 @@ void MainWindow::showCommandPalette(int workspace)
 	QList<QAction*> commands;
 	QSet<QAction*> seen;
 	QSet<QMenu*> visited;
-	std::function<void(QMenu*, QString)> collect = [&](QMenu* menu, QString group) {
+	std::function<void(QMenu*, QString, QMenu*)> collect = [&](QMenu* menu, QString group, QMenu* topMenu) {
 		if (!menu || visited.contains(menu)) return;
 		visited.insert(menu);
 		for (QAction* action : menu->actions()) {
 			if (action->isSeparator()) continue;
 			const QString label = QString(action->text()).remove(QLatin1Char('&')).trimmed();
-			if (action->menu()) { collect(action->menu(), group + label + QStringLiteral(" / ")); continue; }
+			if (action->menu()) { collect(action->menu(), group + label + QStringLiteral(" / "), topMenu); continue; }
 			if (label.isEmpty() || seen.contains(action)) continue;
-			if (!inScope(group.section(QStringLiteral(" / "), 0, 0), group + label)) continue;
+			if (!inScope(topMenu, group + label, action)) continue;
 			seen.insert(action);
 			commands.append(action);
 			auto* item = new QListWidgetItem(action->icon(), group + label, results);
@@ -1624,7 +1640,7 @@ void MainWindow::showCommandPalette(int workspace)
 	};
 	for (QMenu* menu : { ui->menuFile, ui->menuEdit, ui->menuView, ui->menuSelection,
 		ui->menuTools, ui->menuVisualization, ui->menuWindows, ui->menuHelp })
-		collect(menu, QString(menu->title()).remove(QLatin1Char('&')) + QStringLiteral(" / "));
+		collect(menu, QString(menu->title()).remove(QLatin1Char('&')) + QStringLiteral(" / "), menu);
 	const auto filter = [results](const QString& query) {
 		QListWidgetItem* first = nullptr;
 		for (int i = 0; i < results->count(); ++i) {
@@ -1825,9 +1841,13 @@ void MainWindow::populateWorkbenchRail(int workspace)
 		return QIcon(QStringLiteral(":/icons/res/") + file);
 	};
 	// Tools of the four workspaces are indexed for the Recent workspace; the Model Tree toggle and All Tools are not.
-	const auto track = [this, workspace](const QString& label, const QIcon& art, std::function<void()> run) {
+	// A tool's stored id must not depend on the language: it is the command's own name when it has one, else its place in the workspace
+	// (the rail is built in a fixed order). The label is only what is shown.
+	int toolOrdinal = 0;
+	const auto track = [this, workspace, &toolOrdinal](const QString& label, const QIcon& art, std::function<void()> run, const QString& key = QString()) {
+		const int ordinal = toolOrdinal++;
 		if (workspace > 3) return QString();
-		const QString id = QString::number(workspace) + QLatin1Char('|') + label;
+		const QString id = QString::number(workspace) + QLatin1Char('|') + (key.isEmpty() ? QLatin1Char('#') + QString::number(ordinal) : key);
 		_workbenchTools.insert(id, { label, art, std::move(run) });
 		if (!_workbenchToolOrder.contains(id)) _workbenchToolOrder.append(id);
 		return id;
@@ -1859,7 +1879,7 @@ void MainWindow::populateWorkbenchRail(int workspace)
 			entry->setIcon(action->icon());
 		});
 		tool->setDefaultAction(entry);
-		trackedTool(tool, track(label, entry->icon(), [action]() { if (action->isEnabled()) action->trigger(); }));
+		trackedTool(tool, track(label, entry->icon(), [action]() { if (action->isEnabled()) action->trigger(); }, action->objectName()));
 		_rail->toolLayout()->addWidget(tool);
 	};
 	const auto custom = [this, workspace, &track, &trackedTool](const QString& label, const QIcon& art, std::function<void()> run) {
@@ -2330,6 +2350,8 @@ void MainWindow::retranslateUI()
 {
 	updateCornerIcons();
 	if (_workbenchLayoutAction) _workbenchLayoutAction->setText(tr("Workbench Layout"));
+	if (_titleBarAction) _titleBarAction->setText(tr("Documents in the Title Bar"));
+	if (_topBar) _topBar->retranslate();
 	if (_workbenchWorkspaces) {
 		const QStringList names { tr("View"), tr("Inspect"), tr("Edit"), tr("Visualize"), tr("Recent") };
 		for (int i = 0; i < names.size(); ++i) _workbenchWorkspaces->setTabText(i, names[i]);
@@ -2337,25 +2359,17 @@ void MainWindow::retranslateUI()
 	}
 	if (_inspector) _inspector->retranslate();
 	if (_workbenchRailToggle) _workbenchRailToggle->setText(tr("Sidebar"));
-	if (auto* action = findChild<QAction*>(QStringLiteral("workbenchSearchAction"))) {
-		action->setText(tr("Search commands"));
-		action->setToolTip(tr("Search commands"));
+	if (_workbenchSearchAction) {
+		_workbenchSearchAction->setText(tr("Search commands"));
+		_workbenchSearchAction->setToolTip(tr("Search commands"));
 	}
-	if (auto* action = findChild<QAction*>(QStringLiteral("workbenchExpandAction"))) {
-		action->setText(tr("Expand"));
-		action->setToolTip(tr("Expand Inspector"));
+	if (_workbenchMenuButton) {
+		_workbenchMenuButton->setAccessibleName(tr("Application menu"));
+		_workbenchMenuButton->setToolTip(tr("Application menu"));
 	}
-	if (auto* action = findChild<QAction*>(QStringLiteral("workbenchCloseAction"))) {
-		action->setText(tr("Close"));
-		action->setToolTip(tr("Close Inspector"));
-	}
-	if (auto* button = findChild<QToolButton*>(QStringLiteral("workbenchMenuButton"))) {
-		button->setAccessibleName(tr("Application menu"));
-		button->setToolTip(tr("Application menu"));
-	}
-	if (auto* button = findChild<QToolButton*>(QStringLiteral("workbenchHomeButton"))) {
-		button->setAccessibleName(tr("Start Page"));
-		button->setToolTip(tr("Start Page"));
+	if (_workbenchHome) {
+		_workbenchHome->setAccessibleName(tr("Start Page"));
+		_workbenchHome->setToolTip(tr("Start Page"));
 	}
 	updateWorkbenchHeader();
 
@@ -2552,7 +2566,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 	if (event->type() == QEvent::ToolTip)
 	{
 		auto* tabBar = qobject_cast<QTabBar*>(watched);
-		if (tabBar && _mdiArea && (tabBar->parentWidget() == _mdiArea || (_docTabs && tabBar == _docTabs->bar())))
+		if (tabBar && _mdiArea && (tabBar->parentWidget() == _mdiArea || (_docTabs && tabBar == _docTabs->bar()) || (_topBar && tabBar == _topBar->documentTabs()->bar())))
 		{
 			auto* helpEvent = static_cast<QHelpEvent*>(event);
 			const int index = tabBar->tabAt(helpEvent->pos());
@@ -3980,6 +3994,7 @@ void MainWindow::applyTitleBarMode()
 	const bool inTitleBar = WindowChrome::isSupported() && GeneralSettings::documentsInTitleBar() && !_workbenchEnabled;
 	_chrome->setEnabled(inTitleBar);
 	_topBar->setDocumentsInTitleBar(inTitleBar);
+	if (_titleBarAction) _titleBarAction->setEnabled(!_workbenchEnabled); // the Workbench has its own header
 }
 
 void MainWindow::showEvent(QShowEvent* event)

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <QObject>
 
@@ -94,6 +94,7 @@ private:
 	QToolBar* _header = nullptr;
 	QTabBar* _routes = nullptr;
 	QAction* _expand = nullptr;
+	QAction* _close = nullptr;
 	QAction* _pin = nullptr;
 	QShortcut* _escape = nullptr;
 	QObject* _pressWatcher = nullptr;

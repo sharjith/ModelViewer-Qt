@@ -1,12 +1,14 @@
 ﻿#include "TopBar.h"
 #include "RibbonState.h"
 #include "RibbonTabStrip.h"
-#include "WindowChrome.h"
+
 #include "Workbench/WorkbenchDocumentTabs.h"
 #include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QPainter>
+#include <QPixmap>
 #include <QTabBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -49,12 +51,7 @@ TopBar::TopBar(QMdiArea* mdiArea, const QList<QMenu*>& menus, QWidget* parent) :
     auto* applicationMenu = new QMenu(_menuButton);
     for (QMenu* menu : menus)
         applicationMenu->addMenu(menu);
-    if (WindowChrome::isSupported()) {
-        applicationMenu->addSeparator();
-        _titleBarAction = applicationMenu->addAction(tr("Documents in the title bar"));
-        _titleBarAction->setCheckable(true);
-        connect(_titleBarAction, &QAction::toggled, this, &TopBar::documentsInTitleBarRequested);
-    }
+
     _menuButton->setMenu(applicationMenu);
     _mainLayout->addWidget(_menuButton);
 
@@ -70,9 +67,9 @@ TopBar::TopBar(QMdiArea* mdiArea, const QList<QMenu*>& menus, QWidget* parent) :
     _mainLayout->addWidget(_mainFiller, 1);
     connect(_documentTabs, &WorkbenchDocumentTabs::synced, this, &TopBar::documentTabsChanged);
 
-    _minimizeButton = makeWindowButton(QString(QChar(0xE921)), tr("Minimize"), false);
-    _maximizeButton = makeWindowButton(QString(QChar(0xE922)), tr("Maximize"), false);
-    _closeButton = makeWindowButton(QString(QChar(0xE8BB)), tr("Close"), true);
+    _minimizeButton = makeWindowButton(Glyph::Minimize, tr("Minimize"), false);
+    _maximizeButton = makeWindowButton(Glyph::Maximize, tr("Maximize"), false);
+    _closeButton = makeWindowButton(Glyph::Close, tr("Close"), true);
     connect(_minimizeButton, &QToolButton::clicked, this, [this]() { window()->showMinimized(); });
     connect(_maximizeButton, &QToolButton::clicked, this, [this]() {
         if (window()->isMaximized()) window()->showNormal();
@@ -85,23 +82,70 @@ TopBar::TopBar(QMdiArea* mdiArea, const QList<QMenu*>& menus, QWidget* parent) :
     _titleRow->hide();
 }
 
-QToolButton* TopBar::makeWindowButton(const QString& glyph, const QString& toolTip, bool isClose)
+QIcon TopBar::windowGlyph(Glyph glyph, bool isClose) const
+{
+    const auto draw = [&](const QColor& color) {
+        constexpr int size = 10;
+        const qreal ratio = devicePixelRatioF();
+        QPixmap pixmap(QSize(size, size) * ratio);
+        pixmap.setDevicePixelRatio(ratio);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing, false);
+        painter.setPen(QPen(color, 1));
+        switch (glyph) {
+        case Glyph::Minimize:
+            painter.drawLine(0, 5, 9, 5);
+            break;
+        case Glyph::Maximize:
+            painter.drawRect(0, 0, 9, 9);
+            break;
+        case Glyph::Restore:
+            painter.drawRect(0, 2, 7, 7);
+            painter.drawPolyline(QPolygon({ QPoint(2, 2), QPoint(2, 0), QPoint(9, 0), QPoint(9, 7), QPoint(7, 7) }));
+            break;
+        case Glyph::Close:
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.drawLine(QPointF(0.5, 0.5), QPointF(9.5, 9.5));
+            painter.drawLine(QPointF(9.5, 0.5), QPointF(0.5, 9.5));
+            break;
+        }
+        return pixmap;
+    };
+    const QColor normal = palette().color(QPalette::WindowText);
+    QIcon icon;
+    icon.addPixmap(draw(normal), QIcon::Normal);
+    icon.addPixmap(draw(isClose ? QColor(Qt::white) : normal), QIcon::Active); // the close button turns red under the pointer
+    return icon;
+}
+
+QToolButton* TopBar::makeWindowButton(Glyph glyph, const QString& toolTip, bool isClose)
 {
     auto* button = new QToolButton(_titleRow);
-    button->setText(glyph);
+    button->setIcon(windowGlyph(glyph, isClose));
+    button->setIconSize(QSize(10, 10));
     button->setToolTip(toolTip);
     button->setAccessibleName(toolTip);
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
     button->setFixedSize(46, 34);
-    QFont font(QStringLiteral("Segoe Fluent Icons"));
-    font.setFamilies({ QStringLiteral("Segoe Fluent Icons"), QStringLiteral("Segoe MDL2 Assets") });
-    font.setPixelSize(10);
-    button->setFont(font);
+
     button->setStyleSheet(isClose
         ? QStringLiteral("QToolButton { border: 0; border-radius: 0; padding: 0; } QToolButton:hover { background: #c42b1c; color: white; }")
         : QStringLiteral("QToolButton { border: 0; border-radius: 0; padding: 0; } QToolButton:hover { background: palette(midlight); }"));
     return button;
+}
+
+void TopBar::retranslate()
+{
+    setWindowTitle(tr("Documents"));
+    _menuButton->setToolTip(tr("Application menu"));
+    _menuButton->setAccessibleName(tr("Application menu"));
+    _minimizeButton->setToolTip(tr("Minimize"));
+    _minimizeButton->setAccessibleName(tr("Minimize"));
+    _closeButton->setToolTip(tr("Close"));
+    _closeButton->setAccessibleName(tr("Close"));
+    updateMaximizeButton();
 }
 
 void TopBar::syncDocuments()
@@ -118,11 +162,8 @@ void TopBar::setDocumentPresent(bool present)
 
 void TopBar::setDocumentsInTitleBar(bool inTitleBar)
 {
-    if (_titleBarAction) {
-        const QSignalBlocker blocker(_titleBarAction);
-        _titleBarAction->setChecked(inTitleBar);
-    }
     if (inTitleBar == _inTitleBar)
+
         return;
     _inTitleBar = inTitleBar;
     QTabBar* bar = _documentTabs->bar();
@@ -159,8 +200,9 @@ bool TopBar::isDragArea(const QPoint& position) const
 void TopBar::updateMaximizeButton()
 {
     const bool maximized = window()->isMaximized();
-    _maximizeButton->setText(QString(QChar(maximized ? 0xE923 : 0xE922)));
+    _maximizeButton->setIcon(windowGlyph(maximized ? Glyph::Restore : Glyph::Maximize, false));
     _maximizeButton->setToolTip(maximized ? tr("Restore Down") : tr("Maximize"));
+    _maximizeButton->setAccessibleName(maximized ? tr("Restore Down") : tr("Maximize"));
 }
 
 bool TopBar::eventFilter(QObject* watched, QEvent* event)

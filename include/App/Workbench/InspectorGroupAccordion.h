@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 
+#include <QList>
 #include <QObject>
 
 class QSplitter;
@@ -32,4 +33,5 @@ private:
 	QTabWidget* _groups[2] = { nullptr, nullptr };
 	QToolButton* _arrows[2] = { nullptr, nullptr };
 	int _folded = -1;
+	QList<int> _savedSizes; // the splitter division before a group was folded
 };

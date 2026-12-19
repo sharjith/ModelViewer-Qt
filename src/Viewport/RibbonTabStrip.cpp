@@ -105,4 +105,5 @@ void RibbonTabStrip::retranslate()
     _tabs->setTabToolTip(RibbonState::View, tr("Cameras, views, display modes and selection"));
     _tabs->setTabToolTip(RibbonState::Model, tr("Analyse and edit meshes"));
     _tabs->setTabToolTip(RibbonState::Visualize, tr("Ray tracing, simulation and plots"));
+    if (_pin) syncPin(); // the constructor translates the tabs before the pin exists
 }

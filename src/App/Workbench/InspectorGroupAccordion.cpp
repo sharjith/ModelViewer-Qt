@@ -1,4 +1,4 @@
-#include "Workbench/InspectorGroupAccordion.h"
+﻿#include "Workbench/InspectorGroupAccordion.h"
 
 #include <QDebug>
 #include <QSplitter>
@@ -43,7 +43,7 @@ void InspectorGroupAccordion::unfoldAll()
 		tabs->setMaximumHeight(QWIDGETSIZE_MAX);
 	}
 	_folded = -1;
-	_splitter->setSizes({ 1000, 1000 });
+	_splitter->setSizes(_savedSizes.size() == 2 && _savedSizes[0] > 0 && _savedSizes[1] > 0 ? _savedSizes : QList<int>{ 1000, 1000 });
 	updateArrows();
 }
 
@@ -53,6 +53,7 @@ void InspectorGroupAccordion::setFolded(int group, bool folded)
 		unfoldAll();
 		return;
 	}
+	if (_folded < 0) _savedSizes = _splitter->sizes(); // the division the user made, restored on unfolding
 	unfoldAll(); // at most one group is folded: the other one is shown whole
 	QTabWidget* tabs = _groups[group];
 	if (auto* stack = tabs->findChild<QStackedWidget*>(QStringLiteral("qt_tabwidget_stackedwidget")))

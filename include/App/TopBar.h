@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <QIcon>
 #include <QToolBar>
 
 class QAction;
@@ -28,20 +29,22 @@ public:
     void setDocumentPresent(bool present);
     // Document tabs and window buttons in the title row (true), or the tabs in the row of the menu button and groups (false).
     void setDocumentsInTitleBar(bool inTitleBar);
+    // Re-reads the strings of its own controls after a language change.
+    void retranslate();
     // True for an empty part of the title row (a point in this toolbar's coordinates): the window can be dragged from there.
     bool isDragArea(const QPoint& position) const;
 signals:
     // The mirrored strip changed (the document area may need to move).
     void documentTabsChanged();
-    // The menu item "Documents in the title bar" was toggled.
-    void documentsInTitleBarRequested(bool inTitleBar);
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 private:
     void updateMaximizeButton();
-    QToolButton* makeWindowButton(const QString& glyph, const QString& toolTip, bool isClose);
+    // The window buttons' symbols are drawn (not a symbol font, which a system may lack).
+    enum class Glyph { Minimize, Maximize, Restore, Close };
+    QIcon windowGlyph(Glyph glyph, bool isClose) const;
+    QToolButton* makeWindowButton(Glyph glyph, const QString& toolTip, bool isClose);
     QToolButton* _menuButton;
-    QAction* _titleBarAction = nullptr;
     RibbonTabStrip* _ribbonTabs;
     WorkbenchDocumentTabs* _documentTabs;
     QWidget* _titleRow;

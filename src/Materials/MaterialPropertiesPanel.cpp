@@ -1,4 +1,4 @@
-#include "InspectorDensity.h"
+﻿#include "InspectorDensity.h"
 #include "ChannelPackingEditorDialog.h"
 #include "Material.h"
 #include "LanguageManager.h"
@@ -699,7 +699,7 @@ void MaterialPropertiesPanel::arrangeWorkbenchLayout()
 		{ tr("Specular and anisotropy"), { "lblSpecular", "lblAnisotropy" }, false },
 		{ tr("Thin film"), { "lblIridescence" }, false },
 		{ tr("Transmission and refraction"), { "lblIor", "lblTransmission", "lblThickness", "lblAttenuation", "lblDispersion", "lblDiffuseTransmission", "lblDiffusetransmission" }, false } };
-	struct RowRecord { QList<QWidget*> widgets; QString text; int group = 0; };
+	struct RowRecord { QList<QWidget*> widgets; QLabel* label = nullptr; int group = 0; }; // the label is read when searching, so a language change is followed
 	QList<RowRecord> rows;
 	{
 		QMap<int, RowRecord> byRow;
@@ -711,7 +711,7 @@ void MaterialPropertiesPanel::arrangeWorkbenchLayout()
 				RowRecord& record = byRow[row];
 				record.widgets.prepend(widget);
 				if (auto* label = qobject_cast<QLabel*>(widget)) {
-					if (record.text.isEmpty()) record.text = label->text();
+					if (!record.label) record.label = label;
 					for (int g = 0; g < groups.size(); ++g)
 						for (const QString& marker : groups[g].markers)
 							if (widget->objectName().startsWith(marker)) record.group = g;
@@ -753,7 +753,7 @@ void MaterialPropertiesPanel::arrangeWorkbenchLayout()
 		const bool filtering = !text.trimmed().isEmpty();
 		QVector<bool> any(sectionWidgets.size(), false);
 		for (const RowRecord& record : rows) {
-			const bool match = !filtering || record.text.contains(text.trimmed(), Qt::CaseInsensitive);
+			const bool match = !filtering || (record.label && record.label->text().contains(text.trimmed(), Qt::CaseInsensitive));
 			for (QWidget* widget : record.widgets) widget->setVisible(match);
 			if (match) any[record.group] = true;
 		}

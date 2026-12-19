@@ -15,5 +15,5 @@ private:
     void syncOpenLook();
     void syncPin();
     QTabBar* _tabs;
-    class QToolButton* _pin;
+    class QToolButton* _pin = nullptr;
 };

@@ -301,6 +301,9 @@ private:
 	// The Comfortable / Compact choice and its stored settings.
 	WorkbenchDensity* _density = nullptr;
 	QToolBar* _workbenchHeader = nullptr;
+	QToolButton* _workbenchMenuButton = nullptr; // the header's application-menu button
+	QLabel* _workbenchHome = nullptr;            // the header's logo (opens the Start Page); a label, not a tool button
+	QAction* _workbenchSearchAction = nullptr;   // the header's command-palette search
 	QTabBar* _workbenchWorkspaces = nullptr;
 	QLabel* _workbenchDocumentName = nullptr;
 	QToolButton* _workbenchRailToggle = nullptr;
@@ -329,6 +332,7 @@ private:
 	WorkbenchDocumentTabs* _docTabs = nullptr;
 	QToolBar* _workbenchTabsRow = nullptr;
 	class TopBar* _topBar = nullptr; // Classic's top row: menu button, ribbon groups, document tabs
+	QAction* _titleBarAction = nullptr; // View > Documents in the Title Bar
 	class WindowChrome* _chrome = nullptr; // lets the top row act as the title bar (Windows, optional)
 	void applyTitleBarMode();
 	QWidget* _mdiClip = nullptr;

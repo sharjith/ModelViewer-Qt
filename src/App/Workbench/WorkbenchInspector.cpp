@@ -122,10 +122,16 @@ void WorkbenchInspector::buildHeader()
 	});
 
 	// Pin: docked (the viewport shrinks) instead of an auto-hide card over the viewport. Only in Compact mode.
-	_pin = _header->addAction(QString(QChar(0xD83D)) + QChar(0xDCCC));
+	// The same pin / unpin icons as the navigation tree, the timeline and the ribbon.
+	_pin = _header->addAction(QString());
 	_pin->setObjectName(QStringLiteral("workbenchPinAction"));
 	_pin->setCheckable(true);
 	_pin->setChecked(pinnedPreference());
+	const auto syncPinIcon = [this](bool pinned) {
+		_pin->setIcon(QIcon(pinned ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
+	};
+	syncPinIcon(_pin->isChecked());
+	connect(_pin, &QAction::toggled, this, syncPinIcon);
 	_pin->setVisible(WorkbenchSettings::inspectorOverlay());
 	_pin->setToolTip(tr("Pin the Inspector: dock it beside the model. Unpinned, it floats over the viewport and hides on a click in the viewport or Esc"));
 	connect(_pin, &QAction::toggled, this, [this](bool pinned) {
@@ -135,11 +141,11 @@ void WorkbenchInspector::buildHeader()
 		if (pinned) showDocked(_width);
 	});
 
-	auto* close = _header->addAction(tr("Close"));
-	close->setObjectName(QStringLiteral("workbenchCloseAction"));
-	close->setIcon(QIcon(QStringLiteral(":/icons/res/inspector_close.svg")));
-	close->setToolTip(tr("Close Inspector"));
-	connect(close, &QAction::triggered, _toggle, &QToolButton::click);
+	_close = _header->addAction(tr("Close"));
+	_close->setObjectName(QStringLiteral("workbenchCloseAction"));
+	_close->setIcon(QIcon(QStringLiteral(":/icons/res/inspector_close.svg")));
+	_close->setToolTip(tr("Close Inspector"));
+	connect(_close, &QAction::triggered, _toggle, &QToolButton::click);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -287,6 +293,10 @@ void WorkbenchInspector::retranslate()
 	const QStringList names { tr("Document"), tr("Materials"), tr("Transform"), tr("Environment") };
 	for (int i = 0; i < names.size(); ++i) _routes->setTabText(i, names[i]);
 	_toggle->setText(tr("Inspector"));
+	_expand->setText(tr("Expand"));
+	_expand->setToolTip(tr("Expand Inspector"));
+	_close->setText(tr("Close"));
+	_close->setToolTip(tr("Close Inspector"));
 }
 
 // The Inspector opens at the width the user left it at; the first time (or after a reset) at the Web 450 px.

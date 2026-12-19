@@ -1,4 +1,4 @@
-#include "ExplodedViewPanel.h"
+﻿#include "ExplodedViewPanel.h"
 
 #include "CapturedStepsTreeWidget.h"
 #include "MeshSelectionEditor.h"
@@ -13,6 +13,7 @@
 #include "RenderableMesh.h"
 #include "AssemblyRelationGraph.h"
 #include "ExplodedViewRuntimeController.h"
+#include "MainWindow.h"
 #include "SceneMesh.h"
 
 #include <QAbstractItemModel>
@@ -2120,7 +2121,35 @@ void ExplodedViewPanel::on_pushButtonMoveCaptureDown_clicked()
 void ExplodedViewPanel::on_pushButtonCapture_clicked()
 {
     stopDraftPreview();
-    createAnimationsFromCapturedSteps();
+    if (!_viewportWidget)
+        return;
+
+    QSet<QString> clipsBefore;
+    for (const auto& clip : _viewportWidget->exportableAnimations())
+        clipsBefore.insert(clip.sourceFile + QLatin1Char('#') + QString::number(clip.clipIndex));
+
+    const bool created = createAnimationsFromCapturedSteps();
+
+    QStringList newClips;
+    for (const auto& clip : _viewportWidget->exportableAnimations())
+        if (!clipsBefore.contains(clip.sourceFile + QLatin1Char('#') + QString::number(clip.clipIndex)))
+            newClips << clip.name;
+
+    if (!created || newClips.isEmpty())
+    {
+        const QString reason = activeCapturedSteps().isEmpty()
+            ? tr("There are no captured steps yet. Capture at least one explosion step first.")
+            : tr("No animation could be created from the captured steps (their targets are no longer in the scene).");
+        MainWindow::showStatusMessage(tr("No animation was created."), 6000);
+        QMessageBox::warning(window(), tr("Create Animation"), reason);
+        return;
+    }
+
+    MainWindow::showStatusMessage(tr("Created %n animation clip(s): %1. Use the animation controls to play it.", nullptr, static_cast<int>(newClips.size()))
+        .arg(newClips.join(QStringLiteral(", "))), 8000);
+    QMessageBox::information(window(), tr("Create Animation"),
+        tr("Created %n animation clip(s):", nullptr, static_cast<int>(newClips.size())) + QStringLiteral("\n\n") + newClips.join(QLatin1Char('\n'))
+        + QStringLiteral("\n\n") + tr("The first one is active. Use the animation controls to play it."));
 }
 
 bool ExplodedViewPanel::captureCurrentExplosionStep()
@@ -3978,6 +4007,34 @@ void ExplodedViewPanel::applyDraftPreviewPose(double timeSeconds)
     _draftPreviewPoseSignature = poseSignature;
     _draftPreviewPoseSignatureValid = true;
 
+    // Diagnostic (MODELVIEWER_EXPLODED_DIAGNOSTICS=1): what the preview samples, once per full pass. A capture whose tracks are missing
+    // from the sampled sets either has no track target in the scene graph or never reached this function.
+    static const bool diagnostics = qEnvironmentVariableIsSet("MODELVIEWER_EXPLODED_DIAGNOSTICS");
+    if (diagnostics && fullPass)
+    {
+        qInfo().noquote() << QStringLiteral("[ExplodedDiag] t=%1 mode=%2 steps=%3 sampledNodes=%4 sampledMeshes=%5 selectedRow=%6")
+            .arg(clampedTime, 0, 'f', 3).arg(static_cast<int>(mode)).arg(capturedSteps.size())
+            .arg(sampledByNode.size()).arg(sampledByMesh.size()).arg(currentCapturedStepRow());
+        int stepNumber = 0;
+        for (const CapturedExplosionStep& step : capturedSteps)
+        {
+            int sampled = 0, missingTarget = 0, startEqualsEnd = 0;
+            for (const CapturedTransformTrack& track : step.tracks)
+            {
+                const bool isMesh = track.targetKind == GltfAnimationBindingTargetKind::Mesh;
+                const QUuid target = isMesh ? track.meshUuid : track.ownerNodeUuid;
+                if (isMesh ? sampledByMesh.contains(target) : sampledByNode.contains(target))
+                    ++sampled;
+                if (!isMesh && !_sceneGraph->findNodeByUuid(track.ownerNodeUuid))
+                    ++missingTarget;
+                if ((track.endPosition - track.startPosition).lengthSquared() < 1.0e-10f
+                    && rotationsNearlyEqual(track.startRotation, track.endRotation))
+                    ++startEqualsEnd;
+            }
+            qInfo().noquote() << QStringLiteral("[ExplodedDiag]   step %1 '%2' group=%3 tracks=%4 sampled=%5 nodeMissing=%6 noMotion=%7")
+                .arg(stepNumber++).arg(step.name).arg(step.isGroup ? 1 : 0).arg(step.tracks.size()).arg(sampled).arg(missingTarget).arg(startEqualsEnd);
+        }
+    }
     for (const QString& sourceFile : std::as_const(_draftPreviewFiles))
     {
         SceneNode* fileNode = _sceneGraph->findFileNode(sourceFile);
