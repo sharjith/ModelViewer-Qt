@@ -34,6 +34,8 @@
 #include "PickingHelper.h"
 #include "MeasurementFormat.h"
 #include "RtSceneBuilder.h"
+#include "RtOfflineRenderer.h"
+#include "RtSessionSettings.h"
 #include <QtMath>
 #include "SelectionManager.h"
 #include "SurfaceAnalysisDialog.h"
@@ -398,7 +400,7 @@ _floorPlane(nullptr),
 		 });
 
 	 connect(_viewToolbar, &ViewToolbar::displayModeSelected, this, [this](const QString& type) {
-		 if (type == "Realistic") setRealismEnabled(!_realismEnabled);
+		 if (type == "Realistic") setRealismEnabled(!_display.realism());
 		 else if (type == "Shaded") setDisplayMode(DisplayMode::SHADED);
 		 else if (type == "HollowMesh") setDisplayMode(DisplayMode::HOLLOW_MESH);
 		 else if (type == "MeshEdges") setDisplayMode(DisplayMode::MESH_EDGES);
@@ -597,7 +599,6 @@ _floorPlane(nullptr),
 
 	_lightPosition = { 25.0f, 25.0f, 50.0f };
 
-	_displayMode = DisplayMode::SHADED;
 	_viewCtrl.setMultiViewActive(false);
 
 	_viewCtrl.setShowAxis(true);
@@ -607,7 +608,7 @@ _floorPlane(nullptr),
     _rubberBand = new QRubberBand(QRubberBand::Rectangle, this);
     _rubberBand->setStyle(QStyleFactory::create("Fusion"));
 
-    _lassoOverlay = new LassoOverlayWidget(this);
+    _lasso.setOverlay(new LassoOverlayWidget(this));
 
 
 	_viewCtrl.clearNavigationModes();
@@ -732,31 +733,21 @@ _floorPlane(nullptr),
 	connect(this, &QOpenGLWidget::frameSwapped, this, [this]() {
 		if (!_inertiaTimer || !_inertiaTimer->isActive())
 			return;
-		const qint64 sinceStepNs = _inertiaClockRunning ? _inertiaClock.nsecsElapsed() : qint64(1) << 40;
-		if (sinceStepNs < 8000000)
+		const InertiaPacer::FrameDecision decision = _inertia.onFrameSwapped();
+		if (decision.action == InertiaPacer::FrameAction::StepNow)
 		{
-			// The frame came right after a late step (measured in a log: a 27 ms step followed by a frame 6 ms later): do not drop
-			// the chain, which left the timer to take over 66 ms later (a visible hitch). Step a little later, and not faster than
-			// ~120 steps per second when vsync is off.
-			if (!_inertiaStepPending)
-			{
-				_inertiaStepPending = true;
-				const int waitMs = static_cast<int>((8000000 - sinceStepNs) / 1000000) + 1;
-				QTimer::singleShot(std::chrono::milliseconds(waitMs), Qt::PreciseTimer, this, [this]() {
-					_inertiaStepPending = false;
-					if (_inertiaTimer && _inertiaTimer->isActive())
-					{
-						_inertiaFrameStepped = true;
-						stepInertia();
-					}
-				});
-			}
-			return;
+			stepInertia();
 		}
-		_inertiaFrameStepped = true;
-		stepInertia();
-	});
-	_turntableTimer = new QTimer(this);
+		else if (decision.action == InertiaPacer::FrameAction::StepLater)
+		{
+			QTimer::singleShot(std::chrono::milliseconds(decision.waitMs), Qt::PreciseTimer, this, [this]() {
+				bool step = false;
+				_inertia.deferredStepDue(_inertiaTimer && _inertiaTimer->isActive(), step);
+				if (step)
+					stepInertia();
+			});
+		}
+	});	_turntableTimer = new QTimer(this);
 	_turntableTimer->setInterval(16); // ~60 FPS, same cadence as _inertiaTimer
 	connect(_turntableTimer, &QTimer::timeout, this, &ViewportWidget::onTurntableTimer);
 
@@ -808,8 +799,8 @@ _floorPlane(nullptr),
 		ptCallbacks.startSettledSessionImmediate = [this] { startRayTracedSession(); };
 		ptCallbacks.stopAllWorkerSessions = [this] { _rtSession.stop(); _ptOptixSession.stop(); };
 		ptCallbacks.isInteractiveSessionLive = [this] { return _rayTracedInteractiveActive; };
-		ptCallbacks.maxSamples = [this] { return std::max<uint32_t>(_ptMaxSamples, 1); };
-		ptCallbacks.maxBounces = [this] { return static_cast<unsigned int>(std::max(_ptMaxBounces, 1)); };
+		ptCallbacks.maxSamples = [this] { return std::max<uint32_t>(_ptParams.maxSamples(), 1); };
+		ptCallbacks.maxBounces = [this] { return static_cast<unsigned int>(std::max(_ptParams.maxBounces(), 1)); };
 		_rtInteractionCtrl = new RtInteractionController(_rtInteractiveRenderer, _rayTracedIdleTimer,
 			_rayTracedResumeWarmUpTimer, std::move(ptCallbacks));
 	}
@@ -819,7 +810,7 @@ _floorPlane(nullptr),
 	// which only runs if/when that dialog is actually opened. Since Path
 	// Tracing itself can be triggered by the idle timer without the dialog
 	// ever having been opened in the session, that left every PT setting
-	// silently pinned to its hardcoded default (e.g. _ptMaxSamples's 128)
+	// silently pinned to its hardcoded default (e.g. _ptParams.maxSamples()'s 128)
 	// until the user happened to open the dialog once - see
 	// loadRayTracingSettingsFromDisk()'s doc comment.
 	loadRayTracingSettingsFromDisk();
@@ -1118,12 +1109,7 @@ void ViewportWidget::deleteGpuOwnedObjects()
 	if (_axisCone) { delete _axisCone; _axisCone = nullptr; }
 	if (_viewCube) { delete _viewCube; _viewCube = nullptr; }
 	if (_skyBox) { delete _skyBox; _skyBox = nullptr; }
-	for (LightFixtureRenderable** fixture : { &_fixtureBulbGlass, &_fixtureBulbBase, &_fixtureBulbHalo, &_fixtureSpotBody, &_fixtureSpotLens,
-	                                          &_fixtureSunHead, &_fixtureBeamCone, &_fixtureBeamRim, &_fixtureBeamFill, &_fixtureLampShade })
-	{
-		delete *fixture;
-		*fixture = nullptr;
-	}
+	_fixtures.destroy();
 }
 
 void ViewportWidget::invalidateTextureCacheGpuResources()
@@ -1304,23 +1290,10 @@ QUuid ViewportWidget::getUuidByIndex(int index) const
 	return _sceneRuntime.getUuidByIndex(index);
 }
 
-// Map C++ DisplayMode enum to the integer values expected by main_scene.frag.
-// Shader: 0=shaded, 1=hollow/wireframe, 2=wireshaded.
-// Flat shading and realism are orthogonal uniforms (renderingMode==2 / realismEnabled).
-static int displayModeShaderInt(DisplayMode mode)
-{
-	switch (mode)
-	{
-		case DisplayMode::HOLLOW_MESH:       return 1;
-		case DisplayMode::MESH_EDGES:        return 2;
-		default:                             return 0; // SHADED, WIREFRAME, SHADED_WITH_EDGES
-	}
-}
-
 void ViewportWidget::initializeGL()
 {
 	_renderCtrl.setOpenGLInitialized(false);
-	_wireMaxLineWidth = 0.0f; // a recreated context may support other line widths; queried again on first use
+	_wireBg.forgetMaxLineWidth(); // a recreated context may support other line widths; queried again on first use
 
 	if (!QOpenGLContext::currentContext())
 	{
@@ -1655,10 +1628,10 @@ void ViewportWidget::initializeGL()
 	_renderCtrl.fgShader()->setUniformValue("transmissionDepthTexture", 33);
 	_renderCtrl.fgShader()->setUniformValue("sssDiffuseTexture", 37);
 	_renderCtrl.fgShader()->setUniformValue("sssDepthTexture", 38);
-	_renderCtrl.fgShader()->setUniformValue("displayMode", displayModeShaderInt(_displayMode));
+	_renderCtrl.fgShader()->setUniformValue("displayMode", _display.shaderMode());
 	_renderCtrl.fgShader()->setUniformValue("renderingMode", static_cast<int>(_renderCtrl.renderingMode()));
-	_renderCtrl.fgShader()->setUniformValue("realismEnabled", _realismEnabled);
-	_renderCtrl.fgShader()->setUniformValue("shadingNormalMode", static_cast<int>(_shadingNormalMode));
+	_renderCtrl.fgShader()->setUniformValue("realismEnabled", _display.realism());
+	_renderCtrl.fgShader()->setUniformValue("shadingNormalMode", static_cast<int>(_display.normalMode()));
 	_renderCtrl.fgShader()->setUniformValue("selectionHighlighting", _selectionHighlighting);
 
 	updateEnvMapRotationMatrix();
@@ -1850,7 +1823,7 @@ void ViewportWidget::paintGL()
 		if (_rtInteractiveRendererSnapshot)
 			_rtInteractiveRenderer.tick(_rtInteractiveRendererSnapshot->environment,
 				_rtInteractiveRendererSnapshot->shadowsEnabled, _rtInteractiveRendererSnapshot->selfShadowsEnabled,
-				_ptEnvImportanceSamplingEnabled);
+				_ptParams.envImportanceSampling());
 
 		int frameWidth = 0;
 		int frameHeight = 0;
@@ -1917,7 +1890,7 @@ void ViewportWidget::paintGL()
 		{
 			renderMultiView(topColor, botColor);
 		}
-		else if (_compareActive && _compareMeshes.size() >= 2)
+		else if (_compare.active() && _compare.meshes().size() >= 2)
 		{
 			renderComparePanes(topColor, botColor);
 		}
@@ -2023,12 +1996,12 @@ void ViewportWidget::paintGL()
 			}
 
 			// Light fixtures: same reason as the axes below - drawn in render() they are covered by the ray-traced frame.
-				if (_renderCtrl.showLights() && !_viewCtrl.multiViewActive() && !_compareActive
+				if (_renderCtrl.showLights() && !_viewCtrl.multiViewActive() && !_compare.active()
 				    && _rtInteractionCtrl->armed() && (_rayTracedInteractiveActive || !_rayTracedIdleTimer->isActive())
 				    && _rtPresenter.hasFrame())
 					drawLights(_primaryCamera);
 				// The selected light's gizmo goes on top of the fixtures and the ray-traced frame.
-				if (!_compareActive && !_viewCtrl.multiViewActive() && lightGizmoActive()
+				if (!_compare.active() && !_viewCtrl.multiViewActive() && lightGizmoActive()
 				    && _rtInteractionCtrl->armed() && (_rayTracedInteractiveActive || !_rayTracedIdleTimer->isActive())
 				    && _rtPresenter.hasFrame())
 					drawTransformGizmo(_primaryCamera);
@@ -2048,7 +2021,7 @@ void ViewportWidget::paintGL()
 			{
 				// Compare mode draws the centre trihedron once per pane (renderComparePanes()); drawn here it would be a
 				// single one at the middle of the window, between the panes. The corner trihedron stays single.
-				if (_viewCtrl.showAxis() && _viewCtrl.userShowAxisOverride() && !_compareActive)
+				if (_viewCtrl.showAxis() && _viewCtrl.userShowAxisOverride() && !_compare.active())
 					drawAxis(_primaryCamera, axisViewOverride);
 				if (_viewCtrl.userShowCornerAxisOverride())
 					drawCornerAxis(_viewCtrl.cornerAxisPosition(), axisViewOverride);
@@ -2486,8 +2459,8 @@ QString ViewportWidget::lightStateString() const
 		.arg(_renderCtrl.useDefaultLights() ? 1 : 0).arg(_renderCtrl.usePunctualLights() ? 1 : 0).arg(_renderCtrl.useIBL() ? 1 : 0)
 		.arg(_renderCtrl.showLights() ? 1 : 0).arg(_renderCtrl.shadowsEnabled() ? 1 : 0).arg(_renderCtrl.selfShadowsEnabled() ? 1 : 0)
 		.arg(_renderCtrl.shadowMapNeedsInitialization() ? 1 : 0)
-		.arg(v3(_shadowInputLight))
-		.arg(static_cast<double>(_shadowInputRadius), 0, 'f', 4)
+		.arg(v3(_shadowInputs.light()))
+		.arg(static_cast<double>(_shadowInputs.radius()), 0, 'f', 4)
 		.arg(static_cast<qulonglong>(_sceneRuntime.currentVisibleObjectIds().size()))
 		.arg(static_cast<qulonglong>(_sceneRuntime.meshStore().size()));
 }
@@ -2652,7 +2625,7 @@ void ViewportWidget::setCameraUpAxisZUp(bool zUp, bool syncToolbar)
 
 void ViewportWidget::setViewMode(ViewMode mode)
 {
-	resetComparePaneViews();
+	_compare.resetViews();
 	// Home / standard-view / axonometric changes are camera motion, but
 	// deliberately DON'T take the interactive-GPU-PT path
 	// (cameraInteracting=false instead of true) - unlike a live mouse drag
@@ -2776,7 +2749,7 @@ void ViewportWidget::updateViewSelectorState()
 
 void ViewportWidget::fitAll()
 {
-	resetComparePaneViews(); // compare mode: every pane back to the shared orientation, fitted to its own result
+	_compare.resetViews(); // compare mode: every pane back to the shared orientation, fitted to its own result
 	// Fit-to-view is a camera move, not a scene mutation, but (like
 	// setViewMode() above) deliberately does NOT take the interactive-GPU-PT
 	// path - see that method's doc comment for why: this animation's
@@ -2897,7 +2870,7 @@ void ViewportWidget::fitAll()
 
 void ViewportWidget::fitAllImmediate()
 {
-	resetComparePaneViews();
+	_compare.resetViews();
 	// See fitAll()'s identical guard for the full reasoning.
 	const std::vector<int>& visibleIds = _sceneRuntime.currentVisibleObjectIds();
 	const bool hasVisibleAnnotationContent =
@@ -4042,9 +4015,9 @@ void ViewportWidget::drawFloatingLabel(const QString& text, const QPoint& pixel,
 
 void ViewportWidget::drawPlaneGizmoDragLabel()
 {
-	if (!_activePlaneGizmoDrag)
+	if (!_planeGizmoUi.dragging())
 		return;
-	drawFloatingLabel(_planeGizmoDragLabelText, _planeGizmoDragLabelPixel, Qt::white);
+	drawFloatingLabel(_planeGizmoUi.readoutText(), _planeGizmoUi.readoutPixel(), Qt::white);
 }
 
 void ViewportWidget::drawSurfaceAnalysisHoverLabel()
@@ -4548,13 +4521,13 @@ void ViewportWidget::drawVertexMarkers()
 
 		// In compare mode the result is seen through the camera of its own pane.
 		QMatrix4x4 view = sharedView, projection = sharedProjection;
-		if (_compareActive)
+		if (_compare.active())
 		{
 			const int markerPane = comparePaneOfMesh(marker.meshUuid);
-			if (markerPane >= 0 && static_cast<std::size_t>(markerPane) < _comparePaneCameras.size())
+			if (markerPane >= 0 && static_cast<std::size_t>(markerPane) < _compare.cameras().size())
 			{
-				view = _comparePaneCameras[static_cast<std::size_t>(markerPane)].getViewMatrix();
-				projection = _comparePaneCameras[static_cast<std::size_t>(markerPane)].getProjectionMatrix();
+				view = _compare.cameras()[static_cast<std::size_t>(markerPane)].getViewMatrix();
+				projection = _compare.cameras()[static_cast<std::size_t>(markerPane)].getProjectionMatrix();
 			}
 		}
 
@@ -4570,13 +4543,13 @@ void ViewportWidget::drawVertexMarkers()
 			continue;
 		float x = projected.x();
 		float y = static_cast<float>(height()) - projected.y(); // top-down pixels, as the other labels
-		if (_compareActive)
+		if (_compare.active())
 		{
 			// The point is in the full-window view; the pane of its result shows that view shifted by toWindow.
 			const int pane = comparePaneOfMesh(marker.meshUuid);
-			if (pane < 0 || static_cast<std::size_t>(pane) >= _comparePanes.size())
+			if (pane < 0 || static_cast<std::size_t>(pane) >= _compare.panes().size())
 				continue;
-			const ComparePane& target = _comparePanes[static_cast<std::size_t>(pane)];
+			const ComparePane& target = _compare.panes()[static_cast<std::size_t>(pane)];
 			x -= static_cast<float>(target.toWindow.x());
 			y -= static_cast<float>(target.toWindow.y());
 			if (!target.rect.contains(QPoint(static_cast<int>(x), static_cast<int>(y))))
@@ -4608,25 +4581,24 @@ void ViewportWidget::updateSurfaceAnalysisHoverReadout(const QPoint& pixel)
 	// Compare mode: the result value under the cursor in the pane it is over. A pane is the full-window view shifted by
 	// `toWindow`, so the pick runs at the equivalent window pixel, restricted to that pane's mesh. (Surface Analysis and
 	// hover highlighting stay off while comparing.)
-	if (_compareActive)
+	if (_compare.active())
 	{
 		QString text;
 		QColor textColor = Qt::white;
 		// The panes of the last frame (they carry each pane's zoom); computed afresh before the first one is drawn.
-		const std::vector<ComparePane> panes = _comparePanes.size() == static_cast<std::size_t>(_compareMeshes.size())
-			? _comparePanes : computeComparePanes(width(), height(), static_cast<int>(_compareMeshes.size()), _compareArrangement);
+		const std::vector<ComparePane> panes = _compare.panesFor(size());
 		const int pane = comparePaneAt(panes, pixel);
-		if (pane >= 0 && _viewer && _viewer->hasSimulationResults() && pane < _compareMeshes.size())
+		if (pane >= 0 && _viewer && _viewer->hasSimulationResults() && pane < _compare.meshes().size())
 		{
 			// The pick runs through the camera of that pane (put back right after).
-			const bool ownCamera = static_cast<std::size_t>(pane) < _comparePaneCameras.size();
+			const bool ownCamera = static_cast<std::size_t>(pane) < _compare.cameras().size();
 			const Camera sharedCamera = *_primaryCamera;
 			if (ownCamera)
 			{
-				*_primaryCamera = _comparePaneCameras[static_cast<std::size_t>(pane)];
+				*_primaryCamera = _compare.cameras()[static_cast<std::size_t>(pane)];
 				_viewCtrl.syncMatricesFromCamera(*_primaryCamera);
 			}
-			_selectionManager->setPickOnlyMesh(_compareMeshes[pane]);
+			_selectionManager->setPickOnlyMesh(_compare.meshes()[pane]);
 			const MeshSurfaceAnchor anchor = _selectionManager->pickSurfaceAnchor(pixel + panes[static_cast<std::size_t>(pane)].toWindow);
 			_selectionManager->setPickOnlyMesh(QUuid());
 			if (ownCamera)
@@ -4697,158 +4669,50 @@ PlaneGizmo* ViewportWidget::hitTestPlaneGizmos(const QPoint& pixel)
 	QVector3D rayDir;
 	if (!ViewportInteractionController::convertPixelToRay(pixel, viewport, height(), camera->getViewMatrix(), camera->getProjectionMatrix(), rayOrigin, rayDir))
 		return nullptr;
-
-	// Test ALL visible gizmos and keep the closest hit along the ray - a
-	// screen-space-only test can't disambiguate when several large,
-	// translucent gizmo planes overlap on screen (e.g. multiple clipping
-	// axes enabled at once), always favoring whichever came first in this
-	// fixed iteration order regardless of which one the user meant to grab.
-	PlaneGizmo* closest = nullptr;
-	float closestDistance = std::numeric_limits<float>::max();
-	for (PlaneGizmo* gizmo : allPlaneGizmos())
-	{
-		float distance = 0.0f;
-		if (gizmo && gizmo->isVisible() && gizmo->hitTestRay(rayOrigin, rayDir, distance) && distance < closestDistance)
-		{
-			closestDistance = distance;
-			closest = gizmo;
-		}
-	}
-	return closest;
+	return PlaneGizmoInteraction::closestHit(allPlaneGizmos(), rayOrigin, rayDir);
 }
 
 bool ViewportWidget::beginPlaneGizmoDrag(PlaneGizmo* gizmo, const QPoint& pixel)
 {
-	if (!gizmo)
-		return false;
-	_activePlaneGizmoDrag = gizmo;
-	_planeGizmoDragStartPixel = pixel;
-	_planeGizmoDragStartPosition = gizmo->position();
-	gizmo->setDragging(true);
-	if (gizmo->onDragStarted)
-		gizmo->onDragStarted();
-	return true;
+	return _planeGizmoUi.beginDrag(gizmo, pixel);
 }
 
 void ViewportWidget::updatePlaneGizmoDrag(const QPoint& pixel)
 {
-	if (!_activePlaneGizmoDrag)
+	if (!_planeGizmoUi.dragging())
 		return;
-
 	const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
 	const Camera* camera = getCameraForPoint(pixel);
 	if (!camera)
 		return;
-
-	const QMatrix4x4 viewMatrix = camera->getViewMatrix();
-	const QMatrix4x4 projectionMatrix = camera->getProjectionMatrix();
-
-	// Same screen-space-axis-projection technique as
-	// updateTransformGizmoTranslationDrag() above (ViewportWidget.cpp) -
-	// project a pivot and a second point one dragScale further along the
-	// gizmo's own fixed axis, measure mouse movement as a scalar dot-
-	// product along that projected 2D line, convert back to world units by
-	// the same projection ratio. pivotWorld uses the gizmo's actual current
-	// center (not just axisDirection() * position()) so a bounding-box
-	// face whose center sits away from the origin on its other two axes -
-	// see PlaneGizmo::worldCenter()'s own doc comment - still projects
-	// correctly.
-	const QVector3D axisDir = _activePlaneGizmoDrag->axisDirection();
-	const QVector3D pivotWorld = _activePlaneGizmoDrag->worldCenter();
-	const float dragScale = std::max(_activePlaneGizmoDrag->dragScaleReference(), 1.0e-3f);
-	const QVector3D axisEndWorld = pivotWorld + axisDir * dragScale;
-
-	const QVector3D pivotScreen3 = pivotWorld.project(viewMatrix, projectionMatrix, viewport);
-	const QVector3D axisEndScreen3 = axisEndWorld.project(viewMatrix, projectionMatrix, viewport);
-
-	const QVector2D pivotScreen(pivotScreen3.x(), pivotScreen3.y());
-	const QVector2D axisScreen = QVector2D(axisEndScreen3.x(), axisEndScreen3.y()) - pivotScreen;
-	const float axisScreenLength = axisScreen.length();
-	if (axisScreenLength <= 1.0e-4f)
-		return;
-
-	const QVector2D axisScreenDir = axisScreen / axisScreenLength;
-	const QVector2D mouseDelta = QVector2D(pixel.x() - _planeGizmoDragStartPixel.x(),
-		_planeGizmoDragStartPixel.y() - pixel.y());
-	const float projectedPixels = QVector2D::dotProduct(mouseDelta, axisScreenDir);
-	const float worldDistance = (projectedPixels / axisScreenLength) * dragScale;
-
-	float newPosition = _planeGizmoDragStartPosition + worldDistance;
-
-	// Shift-to-snap: snap to exactly 0 (quick re-center) when already close,
-	// otherwise round to a fixed, scene-scale-independent precision. Simple
-	// and predictable rather than a "nice number" algorithm tuned to scene
-	// size - easy to adjust later if it feels wrong in practice.
-	if (QGuiApplication::queryKeyboardModifiers() & Qt::ShiftModifier)
-	{
-		constexpr float kSnapZeroTolerance = 0.05f;
-		constexpr float kSnapPrecision = 0.1f;
-		if (std::abs(newPosition) <= kSnapZeroTolerance)
-			newPosition = 0.0f;
-		else
-			newPosition = std::round(newPosition / kSnapPrecision) * kSnapPrecision;
-	}
-
-	if (_activePlaneGizmoDrag->onDragged)
-		_activePlaneGizmoDrag->onDragged(newPosition);
-
-	// Live numeric readout, drawn by drawPlaneGizmoDragLabel() - lets the
-	// user read the exact value they just set without looking away to the
-	// spin box, closing the gap between "gizmo is the primary manipulation
-	// mode" and "you can't tell what you did without the spin box".
-	const QString axisLetter = _activePlaneGizmoDrag->axis() == PlaneGizmo::Axis::X ? QStringLiteral("X")
-		: _activePlaneGizmoDrag->axis() == PlaneGizmo::Axis::Y ? QStringLiteral("Y") : QStringLiteral("Z");
-	_planeGizmoDragLabelText = QStringLiteral("%1: %2").arg(axisLetter).arg(MeasurementFormat::number(newPosition));
-	_planeGizmoDragLabelPixel = pixel;
-
-	update();
+	if (_planeGizmoUi.drag(pixel, camera->getViewMatrix(), camera->getProjectionMatrix(), viewport))
+		update();
 }
 
 void ViewportWidget::finishPlaneGizmoDrag()
 {
-	if (_activePlaneGizmoDrag)
-	{
-		_activePlaneGizmoDrag->setDragging(false);
-		if (_activePlaneGizmoDrag->onDragFinished)
-			_activePlaneGizmoDrag->onDragFinished();
-	}
-	_activePlaneGizmoDrag = nullptr;
+	_planeGizmoUi.finishDrag();
 }
 
 void ViewportWidget::updatePlaneGizmoHover(const QPoint& pixel)
 {
-	if (_activePlaneGizmoDrag)
+	if (_planeGizmoUi.dragging())
 		return; // dragging already forces its own state - don't fight it
-	const std::array<PlaneGizmo*, 15> gizmos = allPlaneGizmos();
-	const bool anyVisible = std::any_of(gizmos.begin(), gizmos.end(),
-		[](PlaneGizmo* g) { return g && g->isVisible(); });
-	if (!anyVisible && !_hoveredPlaneGizmo)
+	const bool anyVisible = PlaneGizmoInteraction::anyVisible(allPlaneGizmos());
+	if (!anyVisible && !_planeGizmoUi.hovered())
 		return;
 
 	PlaneGizmo* hit = anyVisible ? hitTestPlaneGizmos(pixel) : nullptr;
-	if (hit == _hoveredPlaneGizmo)
+	if (!_planeGizmoUi.setHovered(hit))
 		return;
-	if (_hoveredPlaneGizmo)
-		_hoveredPlaneGizmo->setHovered(false);
-	if (hit)
-		hit->setHovered(true);
-	_hoveredPlaneGizmo = hit;
-	// Leaving a gizmo must restore whatever cursor the CURRENT armed tool
-	// wants, not unconditionally the plain arrow - hardcoding arrow here
-	// clobbered the eyedropper/color-pick cursor if either was armed while
-	// hovering a clipping/bounding-box plane (confirmed real bug: hovering
-	// showed the pull cursor, leaving left the arrow, even though clicking
-	// still performed the armed tool's action). restoreArmedToolCursor()
-	// already exists for exactly this - see its own use in the
-	// rotate/pan/zoom-drag-end path for the identical "don't clobber an
-	// armed tool's cursor" reasoning.
+	// Leaving a gizmo must restore whatever cursor the CURRENT armed tool wants, not unconditionally the plain arrow: hardcoding the arrow
+	// clobbered the eyedropper / colour-pick cursor if either was armed while hovering a clipping or bounding-box plane.
 	if (hit)
 		setCursor(makeIconCursor(":/icons/res/pullcursor.png", 33, devicePixelRatioF()));
 	else
 		restoreArmedToolCursor();
 	update();
 }
-
 void ViewportWidget::showClippingPlaneEditor(bool show)
 {
     const auto notifyState = qScopeGuard([this] { emit viewStateChanged(); });
@@ -4988,208 +4852,54 @@ void ViewportWidget::updateExplosion()
     if (!_explodedViewPanel || !_explodedViewCtrl.explodedViewManager())
         return;
 
-    const QSet<QUuid>& assemblyUuids = _explodedViewPanel->assemblyUuids();
-    if (assemblyUuids.isEmpty()) {
-        _explodedViewCtrl.explodedViewManager()->reset();
-        _explosionLayoutKey.valid = false;
-        for (size_t i = 0; i < _sceneRuntime.meshStore().size(); ++i)
-        {
-            if (_sceneRuntime.meshAt(i))
-            {
-                _sceneRuntime.meshAt(i)->setExplosionOffset(QVector3D());
-                _sceneRuntime.meshAt(i)->setSceneRenderTransformFast(_sceneRuntime.meshAt(i)->getSceneRenderTransform());
-            }
-        }
-        _renderCtrl.setShadowMapNeedsInitialization(true);
-        update();
-        return;
-    }
+    ExplosionParams params;
+    params.assemblies = _explodedViewPanel->assemblyUuids();
+    params.anchor = _explodedViewPanel->anchorUuid();
+    params.mode = _explodedViewPanel->mode();
+    params.assemblyAwareStrategy = _explodedViewPanel->autoStrategy() == ExplodedViewPanel::AutoStrategy::AssemblyAware;
+    params.strategyKey = static_cast<int>(_explodedViewPanel->autoStrategy());
+    params.depth = _explodedViewPanel->explodeDepth();
+    params.vector = _explodedViewPanel->userVector();
+    params.factor = _explodedViewPanel->factor();
 
-    // Factor-only tick (the slider, or a step of the preview animation): the layout is the same as at the last update, so only
-    // the offsets are rescaled. Everything else, sorting parts into sectors and placing them, is skipped, and so is the pass
-    // that cleared and re-applied every mesh's offset to measure the unexploded boxes.
-    {
-        ExplodedViewManager* manager = _explodedViewCtrl.explodedViewManager();
-        const int modeKey = static_cast<int>(_explodedViewPanel->mode());
-        const int strategyKey = static_cast<int>(_explodedViewPanel->autoStrategy());
-        if (_explosionLayoutKey.valid && manager->hasLayout()
-            && _explosionLayoutKey.boundsRevision == RenderableMesh::currentRuntimeBoundsRevision()
-            && _explosionLayoutKey.mode == modeKey && _explosionLayoutKey.strategy == strategyKey
-            && _explosionLayoutKey.depth == _explodedViewPanel->explodeDepth()
-            && _explosionLayoutKey.anchor == _explodedViewPanel->anchorUuid()
-            && _explosionLayoutKey.vector == _explodedViewPanel->userVector()
-            && _explosionLayoutKey.assemblies == assemblyUuids)
-        {
-            manager->setFactor(_explodedViewPanel->factor());
-            for (const QUuid& uuid : assemblyUuids)
-            {
-                if (SceneMesh* mesh = getMeshByUuid(uuid))
-                {
-                    mesh->setExplosionOffset(manager->offsetForMesh(uuid));
-                    mesh->setSceneRenderTransformFast(mesh->getSceneRenderTransform());
-                }
-            }
-            _explosionLayoutKey.boundsRevision = RenderableMesh::currentRuntimeBoundsRevision();
-            _renderCtrl.setShadowMapNeedsInitialization(true);
-            noteExplosionMotion();
-            update();
-            return;
-        }
-    }
-
-    // Clear any previous offsets BEFORE building centroids so that getBoundingSphere()
-    // (used in the no-scene-graph fallback) returns the original non-exploded centers.
-    for (size_t i = 0; i < _sceneRuntime.meshStore().size(); ++i)
-    {
-        if (_sceneRuntime.meshAt(i))
-        {
-            _sceneRuntime.meshAt(i)->setExplosionOffset(QVector3D());
-            _sceneRuntime.meshAt(i)->setSceneRenderTransformFast(_sceneRuntime.meshAt(i)->getSceneRenderTransform());
-        }
-    }
-
-    // Build world-space centroids and AABBs for each assembly mesh.
-    // Offsets were cleared above, so getBoundingBox() returns the unmodified
-    // world-space AABB at the mesh's original (non-exploded) position.
-    QHash<QUuid, QVector3D>                          worldCentroids;
-    QHash<QUuid, QPair<QVector3D, QVector3D>>        worldBoxes;
-
-    SceneGraph* sg = (_viewer && _viewer->sceneGraph()) ? _viewer->sceneGraph() : nullptr;
-    if (sg)
-    {
-        const auto wt = sg->evaluateWorldTransforms();
-        for (const QUuid& uuid : assemblyUuids)
-        {
-            SceneMesh* mesh = getMeshByUuid(uuid);
-            if (!mesh) continue;
-
-            const BoundingBox bb = mesh->getBoundingBox();
-            const QVector3D bbMin(static_cast<float>(bb.xMin()),
-                                  static_cast<float>(bb.yMin()),
-                                  static_cast<float>(bb.zMin()));
-            const QVector3D bbMax(static_cast<float>(bb.xMax()),
-                                  static_cast<float>(bb.yMax()),
-                                  static_cast<float>(bb.zMax()));
-
-            // Centroid = midpoint of world-space AABB.
-            worldCentroids.insert(uuid, (bbMin + bbMax) * 0.5f);
-            worldBoxes.insert(uuid, {bbMin, bbMax});
-        }
-    }
-    else
-    {
-        // No scene graph — fall back to bounding sphere centres.
-        for (const QUuid& uuid : assemblyUuids)
-        {
-            SceneMesh* mesh = getMeshByUuid(uuid);
-            if (!mesh) continue;
-
-            const BoundingBox bb = mesh->getBoundingBox();
-            const QVector3D bbMin(static_cast<float>(bb.xMin()),
-                                  static_cast<float>(bb.yMin()),
-                                  static_cast<float>(bb.zMin()));
-            const QVector3D bbMax(static_cast<float>(bb.xMax()),
-                                  static_cast<float>(bb.yMax()),
-                                  static_cast<float>(bb.zMax()));
-
-            worldCentroids.insert(uuid, (bbMin + bbMax) * 0.5f);
-            worldBoxes.insert(uuid, {bbMin, bbMax});
-        }
-    }
-
-    const bool useAssemblyAwareAutoHints =
-        _explodedViewPanel->autoStrategy() == ExplodedViewPanel::AutoStrategy::AssemblyAware;
-
-    // Auto mode lays the assembly out level by level (ExplodedGroupTree): Assembly-aware follows the scene tree, Classic a spatial
-    // hierarchy over the part boxes. The other modes, and a missing scene graph for Assembly-aware, keep the flat layout.
-    // MODELVIEWER_EXPLODED_FLAT=1 forces the flat layout everywhere.
-    static const bool forceFlatExplosion = qEnvironmentVariableIntValue("MODELVIEWER_EXPLODED_FLAT") != 0;
-    const bool hierarchicalExplosion = !forceFlatExplosion
-        && (_explodedViewPanel->mode() == ExplodedViewManager::Mode::Auto
-            || _explodedViewPanel->mode() == ExplodedViewManager::Mode::AutoMating)
-        && (!useAssemblyAwareAutoHints || sg);
-    ExplodedGroupTree::Tree groupTree;
-    if (hierarchicalExplosion)
-    {
-        groupTree = useAssemblyAwareAutoHints
-            ? AssemblyRelationGraph::buildSceneGroupTree(assemblyUuids, sg)
-            : ExplodedGroupTree::fromBoxes(assemblyUuids, worldBoxes);
-    }
-
-    // Levels offers the depth of the hierarchy of the selected strategy.
-    if (hierarchicalExplosion)
-        _explodedViewPanel->setAvailableExplodeLevels(groupTree.levelCount());
-
-    // Rebuild the placement hints only when the assembly or anchor changes,
-    // not on every slider tick. Hierarchical layout computes them among siblings only (the flat set is O(n²) in the part count).
-    if (useAssemblyAwareAutoHints)
-    {
-        const QUuid anchorUuid = _explodedViewPanel->anchorUuid();
-        if (!_explodedViewCtrl.cachedHintsValid()
-            || _explodedViewCtrl.cachedHintsAssemblyUuids() != assemblyUuids
-            || _explodedViewCtrl.cachedHintsAnchorUuid()    != anchorUuid)
-        {
-            _explodedViewCtrl.setHintsCache(
-                assemblyUuids, anchorUuid,
-                hierarchicalExplosion
-                    ? AssemblyRelationGraph::buildSiblingPlacementHints(groupTree, this, sg)
-                    : AssemblyRelationGraph::buildAutoPlacementHints(assemblyUuids, this, sg));
-        }
-    }
-    else
-    {
-        _explodedViewCtrl.invalidateHintsCache();
-    }
-
-    if (hierarchicalExplosion)
-    {
-        _explodedViewCtrl.explodedViewManager()->recomputeHierarchical(
-            groupTree,
-            _explodedViewPanel->anchorUuid(),
-            _explodedViewPanel->factor(),
-            worldCentroids,
-            worldBoxes,
-            useAssemblyAwareAutoHints ? &_explodedViewCtrl.cachedAutoHints() : nullptr,
-            _explodedViewPanel->explodeDepth(),
-            _explodedViewPanel->mode());
-    }
-    else
-    _explodedViewCtrl.explodedViewManager()->recompute(
-        assemblyUuids,
-        _explodedViewPanel->anchorUuid(),
-        _explodedViewPanel->mode(),
-        _explodedViewPanel->userVector(),
-        _explodedViewPanel->factor(),
-        worldCentroids,
-        worldBoxes,
-        useAssemblyAwareAutoHints ? &_explodedViewCtrl.cachedAutoHints() : nullptr);
-
-    // Push computed offsets onto the meshes so combinedRenderTransform() returns
-    // the exploded position for every render path (main, selection, shadow, etc.).
-    for (const QUuid& uuid : assemblyUuids)
-    {
-        SceneMesh* mesh = getMeshByUuid(uuid);
-        if (mesh)
-        {
-            mesh->setExplosionOffset(_explodedViewCtrl.explodedViewManager()->offsetForMesh(uuid));
-            mesh->setSceneRenderTransformFast(mesh->getSceneRenderTransform());
-        }
-    }
-
-    _explosionLayoutKey.assemblies = assemblyUuids;
-    _explosionLayoutKey.anchor = _explodedViewPanel->anchorUuid();
-    _explosionLayoutKey.mode = static_cast<int>(_explodedViewPanel->mode());
-    _explosionLayoutKey.vector = _explodedViewPanel->userVector();
-    _explosionLayoutKey.strategy = static_cast<int>(_explodedViewPanel->autoStrategy());
-    _explosionLayoutKey.depth = _explodedViewPanel->explodeDepth();
-    _explosionLayoutKey.boundsRevision = RenderableMesh::currentRuntimeBoundsRevision();
-    _explosionLayoutKey.valid = true;
-
+    const ExplosionLayoutController::Result result = _explosion.update(params);
     _renderCtrl.setShadowMapNeedsInitialization(true);
-    noteExplosionMotion();
+    if (result != ExplosionLayoutController::Result::NothingToExplode)
+        noteExplosionMotion();
     update();
 }
 
+SceneGraph* ViewportWidget::explosionSceneGraph()
+{
+    return (_viewer && _viewer->sceneGraph()) ? _viewer->sceneGraph() : nullptr;
+}
+
+void ViewportWidget::explosionLevelsAvailable(int levels)
+{
+    if (_explodedViewPanel)
+        _explodedViewPanel->setAvailableExplodeLevels(levels);
+}
+
+void ViewportWidget::explosionClearOffsets()
+{
+    for (size_t i = 0; i < _sceneRuntime.meshStore().size(); ++i)
+    {
+        if (SceneMesh* mesh = _sceneRuntime.meshAt(i))
+        {
+            mesh->setExplosionOffset(QVector3D());
+            mesh->setSceneRenderTransformFast(mesh->getSceneRenderTransform());
+        }
+    }
+}
+
+AssemblyRelationGraph::AutoPlacementHints ViewportWidget::explosionBuildHints(bool hierarchical, const ExplodedGroupTree::Tree& tree,
+    const QSet<QUuid>& assemblies)
+{
+    SceneGraph* sg = explosionSceneGraph();
+    return hierarchical
+        ? AssemblyRelationGraph::buildSiblingPlacementHints(tree, this, sg)
+        : AssemblyRelationGraph::buildAutoPlacementHints(assemblies, this, sg);
+}
 void ViewportWidget::noteExplosionMotion()
 {
     if (!_explosionMotionTimer)
@@ -7247,26 +6957,10 @@ void ViewportWidget::updateClipBoxGizmos()
 
 void ViewportWidget::createLights()
 {
-	if (_fixtureBulbGlass == nullptr)
-	{
-		using Part = LightFixtureGeometry::Part;
-		const auto makeFixture = [this](LightFixtureRenderable*& slot, Part part) {
-			slot = new LightFixtureRenderable(_renderCtrl.lightFixtureShader(), part);
-			registerDecorationGpuResource(slot, [this] { return _renderCtrl.lightFixtureShader(); });
-		};
-		makeFixture(_fixtureBulbGlass, Part::BulbGlass);
-		makeFixture(_fixtureBulbBase, Part::BulbBase);
-		makeFixture(_fixtureBulbHalo, Part::BulbHalo);
-		makeFixture(_fixtureSpotBody, Part::SpotBody);
-		makeFixture(_fixtureSpotLens, Part::SpotLens);
-		makeFixture(_fixtureSunHead, Part::SunHead);
-		makeFixture(_fixtureBeamCone, Part::BeamCone);
-		makeFixture(_fixtureBeamRim, Part::BeamRim);
-		makeFixture(_fixtureBeamFill, Part::BeamFill);
-		makeFixture(_fixtureLampShade, Part::LampShade);
-	}
+	_fixtures.create(
+		_renderCtrl.lightFixtureShader(),
+		[this](RenderableMesh* part) { registerDecorationGpuResource(part, [this] { return _renderCtrl.lightFixtureShader(); }); });
 }
-
 void ViewportWidget::createFullscreenTriangle()
 {
 	_renderCtrl.initFullscreenTriangle();
@@ -7878,7 +7572,7 @@ GLuint ViewportWidget::getSheenPrefilterMap(int index, bool regenerate)
 bool ViewportWidget::canCaptureSheetImage() const
 {
 	return _renderCtrl.isOpenGLInitialized() && isValid() && _primaryCamera &&
-		!_viewCtrl.multiViewActive() && !_compareActive && !isRayTracedRenderingModeArmed() &&
+		!_viewCtrl.multiViewActive() && !_compare.active() && !isRayTracedRenderingModeArmed() &&
 		!interactionLowRes() && !sceneHasVisibleSSSMaterials() &&
 		!(_simulationVolumeController && _simulationVolumeController->hasVolumes()) &&
 		!(_renderCtrl.transmissionEnabled() && sceneHasVisibleTransmissionMaterials());
@@ -8022,7 +7716,7 @@ void ViewportWidget::renderSingleView(QColor& topColor, QColor& botColor)
 		glStencilMask(0xFF);
 		glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-		_wireBgTop = _wireBgBottom = QVector3D(1.0f, 1.0f, 1.0f); // the wire shader sees the white it is drawn over
+		_wireBg.setUniform(QVector3D(1.0f, 1.0f, 1.0f)); // the wire shader sees the white it is drawn over
 	}
 	else
 	{
@@ -8035,7 +7729,7 @@ void ViewportWidget::renderSingleView(QColor& topColor, QColor& botColor)
 	if (!_capturingCleanFrame)
 	{
 		// A selected light's gizmo is drawn by paintGL() after the ray-traced frame instead (the frame would cover it).
-		const bool lightGizmoAfterRayTrace = lightGizmoActive() && !_compareActive
+		const bool lightGizmoAfterRayTrace = lightGizmoActive() && !_compare.active()
 			&& _rtInteractionCtrl->armed() && (_rayTracedInteractiveActive || !_rayTracedIdleTimer->isActive())
 			&& _rtPresenter.hasFrame();
 		if (!lightGizmoAfterRayTrace)
@@ -8131,23 +7825,23 @@ void ViewportWidget::renderComparePanes(QColor& topColor, QColor& botColor)
 
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-	_comparePanes = computeComparePanes(width(), height(), static_cast<int>(_compareMeshes.size()), _compareArrangement);
-	updateComparePaneViews();
+	_compare.layout(size());
+	_compare.updateViews(*_primaryCamera, size(), [this](const QUuid& mesh) { return sampleMeshPoints(getMeshByUuid(mesh)); });
 	const Camera sharedCamera = *_primaryCamera; // put back after the panes: each pane draws with its own camera
 	glEnable(GL_SCISSOR_TEST);
-	for (std::size_t i = 0; i < _comparePanes.size() && i < static_cast<std::size_t>(_compareMeshes.size()); ++i)
+	for (std::size_t i = 0; i < _compare.panes().size() && i < static_cast<std::size_t>(_compare.meshes().size()); ++i)
 	{
-		const ComparePane& pane = _comparePanes[i];
+		const ComparePane& pane = _compare.panes()[i];
 		glScissor(pane.glScissor.x(), pane.glScissor.y(), pane.glScissor.width(), pane.glScissor.height());
 		// gradientBackground() resets the viewport to the whole window (it is a full-screen quad), so the pane's shifted
 		// viewport is set AFTER it - set before, every pane drew the unshifted view and only the scissor told them apart.
 		gradientBackground(topColor.redF(), topColor.greenF(), topColor.blueF(), topColor.alphaF(),
 			botColor.redF(), botColor.greenF(), botColor.blueF(), botColor.alphaF(), _renderCtrl.gradientStyle());
 		glViewport(pane.glViewport.x(), pane.glViewport.y(), pane.glViewport.width(), pane.glViewport.height());
-		const QSet<QUuid> onlyThisResult{ _compareMeshes[static_cast<int>(i)] };
+		const QSet<QUuid> onlyThisResult{ _compare.meshes()[static_cast<int>(i)] };
 		_paneMeshFilter = &onlyThisResult;
-		if (i < _comparePaneCameras.size())
-			*_primaryCamera = _comparePaneCameras[i];
+		if (i < _compare.cameras().size())
+			*_primaryCamera = _compare.cameras()[i];
 		render(_primaryCamera);
 		drawSimulationVolumes(_primaryCamera);
 		drawSimulationSlices(_primaryCamera); // this pane's result only (the filter is still set)
@@ -8156,7 +7850,7 @@ void ViewportWidget::renderComparePanes(QColor& topColor, QColor& botColor)
 		drawSimulationTensorGlyphs(_primaryCamera);
 		_paneMeshFilter = nullptr;
 	}
-	if (!_comparePaneCameras.empty())
+	if (!_compare.cameras().empty())
 	{
 		*_primaryCamera = sharedCamera;
 		_viewCtrl.syncMatricesFromCamera(*_primaryCamera);
@@ -8168,7 +7862,7 @@ void ViewportWidget::renderComparePanes(QColor& topColor, QColor& botColor)
 		glGetFloatv(GL_COLOR_CLEAR_VALUE, previousClear);
 		glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
 		std::set<int> columns, rows;
-		for (const ComparePane& pane : _comparePanes)
+		for (const ComparePane& pane : _compare.panes())
 		{
 			if (pane.rect.x() > 0)
 				columns.insert(pane.rect.x());
@@ -8198,11 +7892,7 @@ void ViewportWidget::renderComparePanes(QColor& topColor, QColor& botColor)
 
 void ViewportWidget::setCompareResults(const QVector<QUuid>& meshUuids, CompareArrangement arrangement)
 {
-	_compareMeshes = meshUuids;
-	_compareArrangement = arrangement;
-	_compareActive = _compareMeshes.size() >= 2;
-	resetComparePaneViews();
-	_comparePanes = computeComparePanes(width(), height(), static_cast<int>(_compareMeshes.size()), arrangement);
+	_compare.setResults(meshUuids, arrangement, size());
 	update();
 }
 
@@ -8229,154 +7919,18 @@ std::vector<QVector3D> ViewportWidget::sampleMeshPoints(const SceneMesh* mesh) c
 	return points;
 }
 
-// Back to the shared camera's orientation, every result fitted to its pane (done on the next frame: zoom 0 = not fitted).
-void ViewportWidget::resetComparePaneViews()
-{
-	_comparePaneViews.assign(_compareActive ? static_cast<std::size_t>(_compareMeshes.size()) : 0u, ComparePaneView());
-	_paneNav = PaneNavigation();
-}
-
-// Builds every pane's camera for this frame (see ComparePaneView) and fits the panes that have not been fitted yet. The
-// pane geometry itself stays the plain shifted full-window view (ComparePaneLayout.h): only the camera differs per pane.
-void ViewportWidget::updateComparePaneViews()
-{
-	_comparePaneCameras.clear();
-	const std::size_t count = _comparePanes.size();
-	if (count < 2 || static_cast<std::size_t>(_compareMeshes.size()) < count || _primaryCamera->getMode() != Camera::CameraMode::Orbit)
-		return;
-	if (_comparePaneViews.size() != count)
-		_comparePaneViews.assign(count, ComparePaneView());
-
-	const Camera base = *_primaryCamera;
-	const QVector3D ex = base.getRightVector().normalized();
-	const QVector3D ey = base.getUpVector().normalized();
-	const QVector3D ez = -base.getViewDir().normalized();
-	const double w = width(), h = height();
-	const QRect windowRect(0, 0, width(), height());
-
-	std::vector<Camera> cameras;
-	cameras.reserve(count);
-	for (std::size_t i = 0; i < count; ++i)
-	{
-		const std::vector<QVector3D> points = sampleMeshPoints(getMeshByUuid(_compareMeshes[static_cast<int>(i)]));
-		if (points.empty())
-			return; // a result that is gone: the shared camera draws
-		QVector3D lo = points.front(), hi = points.front();
-		for (const QVector3D& p : points)
-		{
-			lo = QVector3D(std::min(lo.x(), p.x()), std::min(lo.y(), p.y()), std::min(lo.z(), p.z()));
-			hi = QVector3D(std::max(hi.x(), p.x()), std::max(hi.y(), p.y()), std::max(hi.z(), p.z()));
-		}
-		const QVector3D pivot = (lo + hi) * 0.5f;
-
-		ComparePaneView& view = _comparePaneViews[i];
-		// The pane's axes in the world: the scene is turned by `rotation` in view space, so the camera axes turn the other way.
-		const QQuaternion inverse = view.rotation.inverted();
-		auto axisOf = [&](float ux, float uy, float uz) {
-			const QVector3D u = inverse.rotatedVector(QVector3D(ux, uy, uz));
-			return (ex * u.x() + ey * u.y() + ez * u.z()).normalized();
-		};
-		const QVector3D nx = axisOf(1, 0, 0), ny = axisOf(0, 1, 0), nz = axisOf(0, 0, 1);
-
-		// The camera at zoom 1 looking at the centre: what the fit and the pixel scale are measured on.
-		Camera camera = base;
-		camera.setView(pivot, -nz, ny, nx);
-		const QMatrix4x4 view1 = camera.getViewMatrix(), projection1 = camera.getProjectionMatrix();
-		const QVector3D origin = pivot.project(view1, projection1, windowRect);
-		const QVector3D unitX = (pivot + nx).project(view1, projection1, windowRect);
-		view.pixelsPerUnit = std::max(1.0e-6f, QVector2D(unitX.x() - origin.x(), unitX.y() - origin.y()).length());
-
-		const ComparePane& pane = _comparePanes[i];
-		if (view.zoom <= 0.0f || view.fittedPaneSize != pane.rect.size())
-		{
-			double minX = 1.0e30, maxX = -1.0e30, minY = 1.0e30, maxY = -1.0e30;
-			for (const QVector3D& p : points)
-			{
-				const QVector3D s = p.project(view1, projection1, windowRect);
-				if (!std::isfinite(s.x()) || !std::isfinite(s.y()))
-					continue;
-				minX = std::min(minX, static_cast<double>(s.x()));
-				maxX = std::max(maxX, static_cast<double>(s.x()));
-				minY = std::min(minY, h - s.y());
-				maxY = std::max(maxY, h - s.y());
-			}
-			if (maxX >= minX && maxY >= minY)
-			{
-				const double fitX = pane.rect.width() / (std::max(maxX - minX, 1.0) * 1.05);
-				const double fitY = pane.rect.height() / (std::max(maxY - minY, 1.0) * 1.05);
-				view.zoom = static_cast<float>(std::clamp(std::min(fitX, fitY), 1.0e-3, 1.0e4));
-				// Put the middle of what is seen (not just the box centre) on the pane's centre.
-				const double dx = (minX + maxX) * 0.5 - w * 0.5, dy = (minY + maxY) * 0.5 - h * 0.5;
-				view.offset = QPointF(dx / view.pixelsPerUnit, -dy / view.pixelsPerUnit);
-			}
-			else
-				view.zoom = 1.0f;
-			view.fittedPaneSize = pane.rect.size();
-		}
-
-		camera.setView(pivot + nx * static_cast<float>(view.offset.x()) + ny * static_cast<float>(view.offset.y()), -nz, ny, nx);
-		camera.setViewRange(base.getViewRange() / std::max(view.zoom, 1.0e-6f));
-		cameras.push_back(camera);
-	}
-	_comparePaneCameras = std::move(cameras);
-}
-
-// One navigation step in a pane (or in every pane when the cameras are linked). `delta` is in pixels; `anchorInPane` is the
-// cursor relative to the pane's centre (for zooming about the cursor).
+// One navigation step in a pane (or in every pane when the cameras are linked); see ComparePanes::navigate().
 void ViewportWidget::navigateComparePane(int pane, PaneNavigation::Mode mode, const QPointF& delta, const QPointF& anchorInPane,
                                          double wheelFactor)
 {
-	if (pane < 0 || static_cast<std::size_t>(pane) >= _comparePaneViews.size())
-		return;
-	auto step = [&](ComparePaneView& view) {
-		if (view.zoom <= 0.0f)
-			return; // not fitted yet (no frame drawn since the reset)
-		const double pixelsPerWorld = static_cast<double>(view.pixelsPerUnit) * view.zoom;
-		switch (mode)
-		{
-		case PaneNavigation::Mode::Rotate:
-		{
-			// Dragging right turns the front of the model right, dragging down turns it down.
-			const QQuaternion turnY = QQuaternion::fromAxisAndAngle(0.0f, 1.0f, 0.0f, static_cast<float>(delta.x() * 0.5));
-			const QQuaternion turnX = QQuaternion::fromAxisAndAngle(1.0f, 0.0f, 0.0f, static_cast<float>(delta.y() * 0.5));
-			view.rotation = (turnY * turnX * view.rotation).normalized();
-			break;
-		}
-		case PaneNavigation::Mode::Pan:
-			view.offset += QPointF(-delta.x() / pixelsPerWorld, delta.y() / pixelsPerWorld);
-			break;
-		case PaneNavigation::Mode::Zoom:
-		{
-			const double newZoom = std::clamp(static_cast<double>(view.zoom) * wheelFactor, 1.0e-3, 1.0e5);
-			// The point under the cursor stays under it.
-			const double shrink = 1.0 - view.zoom / newZoom;
-			view.offset += QPointF(anchorInPane.x() / pixelsPerWorld * shrink, -anchorInPane.y() / pixelsPerWorld * shrink);
-			view.zoom = static_cast<float>(newZoom);
-			break;
-		}
-		case PaneNavigation::Mode::None:
-			break;
-		}
-	};
-	if (_compareLinkCameras)
-		for (ComparePaneView& view : _comparePaneViews)
-			step(view);
-	else
-		step(_comparePaneViews[static_cast<std::size_t>(pane)]);
-	update();
+	if (_compare.navigate(pane, mode, delta, anchorInPane, wheelFactor))
+		update();
 }
-
-// The pane under `point`, from the panes of the last frame.
-static int comparePaneUnder(const std::vector<ComparePane>& panes, const QPoint& point)
-{
-	return comparePaneAt(panes, point);
-}
-
 bool ViewportWidget::comparePaneNavPress(QMouseEvent* e)
 {
-	if (!_compareActive || _comparePaneCameras.empty())
+	if (!_compare.active() || _compare.cameras().empty())
 		return false;
-	const int pane = comparePaneUnder(_comparePanes, e->pos());
+	const int pane = _compare.paneAt(e->pos());
 	if (pane < 0)
 		return false;
 	PaneNavigation::Mode mode = PaneNavigation::Mode::None;
@@ -8389,45 +7943,45 @@ bool ViewportWidget::comparePaneNavPress(QMouseEvent* e)
 	if (mode == PaneNavigation::Mode::None)
 		return false; // a plain left click and the like: not navigation
 	setFocus();
-	_paneNav.mode = mode;
-	_paneNav.pane = pane;
-	_paneNav.last = e->pos();
+	_compare.nav().mode = mode;
+	_compare.nav().pane = pane;
+	_compare.nav().last = e->pos();
 	return true;
 }
 
 bool ViewportWidget::comparePaneNavMove(QMouseEvent* e)
 {
-	if (_paneNav.mode == PaneNavigation::Mode::None || _paneNav.pane < 0)
+	if (_compare.nav().mode == PaneNavigation::Mode::None || _compare.nav().pane < 0)
 		return false;
-	const QPointF delta = QPointF(e->pos() - _paneNav.last);
-	_paneNav.last = e->pos();
+	const QPointF delta = QPointF(e->pos() - _compare.nav().last);
+	_compare.nav().last = e->pos();
 	if (delta.isNull())
 		return true;
-	const ComparePane& pane = _comparePanes[static_cast<std::size_t>(_paneNav.pane)];
+	const ComparePane& pane = _compare.panes()[static_cast<std::size_t>(_compare.nav().pane)];
 	const QPointF centre(pane.rect.x() + pane.rect.width() / 2.0, pane.rect.y() + pane.rect.height() / 2.0);
 	// Zoom by dragging: down zooms out, up zooms in.
-	navigateComparePane(_paneNav.pane, _paneNav.mode, delta, QPointF(e->pos()) - centre, std::exp(-delta.y() * 0.01));
+	navigateComparePane(_compare.nav().pane, _compare.nav().mode, delta, QPointF(e->pos()) - centre, std::exp(-delta.y() * 0.01));
 	return true;
 }
 
 bool ViewportWidget::comparePaneNavRelease(QMouseEvent* e)
 {
 	Q_UNUSED(e);
-	if (_paneNav.mode == PaneNavigation::Mode::None)
+	if (_compare.nav().mode == PaneNavigation::Mode::None)
 		return false;
-	_paneNav = PaneNavigation();
+	_compare.nav() = PaneNavigation();
 	return true;
 }
 
 bool ViewportWidget::comparePaneNavWheel(QWheelEvent* e)
 {
-	if (!_compareActive || _comparePaneCameras.empty() || e->angleDelta().y() == 0)
+	if (!_compare.active() || _compare.cameras().empty() || e->angleDelta().y() == 0)
 		return false;
 	const QPoint at = e->position().toPoint();
-	const int pane = comparePaneUnder(_comparePanes, at);
+	const int pane = _compare.paneAt(at);
 	if (pane < 0)
 		return false;
-	const ComparePane& target = _comparePanes[static_cast<std::size_t>(pane)];
+	const ComparePane& target = _compare.panes()[static_cast<std::size_t>(pane)];
 	const QPointF centre(target.rect.x() + target.rect.width() / 2.0, target.rect.y() + target.rect.height() / 2.0);
 	navigateComparePane(pane, PaneNavigation::Mode::Zoom, QPointF(), QPointF(at) - centre, std::pow(1.0015, static_cast<double>(e->angleDelta().y())));
 	return true;
@@ -8435,19 +7989,14 @@ bool ViewportWidget::comparePaneNavWheel(QWheelEvent* e)
 
 void ViewportWidget::clearCompare()
 {
-	_compareActive = false;
-	_compareMeshes.clear();
-	_comparePanes.clear();
-	_comparePaneViews.clear();
-	_comparePaneCameras.clear();
-	_paneNav = PaneNavigation();
+	_compare.clear();
 	_paneMeshFilter = nullptr;
 	update();
 }
 
 QSize ViewportWidget::fitViewportSize() const
 {
-	if (_compareActive && _compareMeshes.size() >= 2)
+	if (_compare.active() && _compare.meshes().size() >= 2)
 	{
 		const QSize pane = comparePaneRect(0).size();
 		if (pane.width() > 0 && pane.height() > 0)
@@ -8458,7 +8007,7 @@ QSize ViewportWidget::fitViewportSize() const
 
 float ViewportWidget::fitRangeCorrection() const
 {
-	if (!(_compareActive && _compareMeshes.size() >= 2))
+	if (!(_compare.active() && _compare.meshes().size() >= 2))
 		return 1.0f;
 	const QSize pane = fitViewportSize();
 	const int paneMin = std::min(pane.width(), pane.height());
@@ -8468,15 +8017,12 @@ float ViewportWidget::fitRangeCorrection() const
 
 int ViewportWidget::comparePaneOfMesh(const QUuid& meshUuid) const
 {
-	return _compareActive ? static_cast<int>(_compareMeshes.indexOf(meshUuid)) : -1;
+	return _compare.paneOfMesh(meshUuid);
 }
 
 QRect ViewportWidget::comparePaneRect(int paneIndex) const
 {
-	// Always computed from the current size: the legends ask for this on a resize, before the next paint.
-	if (!_compareActive || paneIndex < 0 || paneIndex >= _compareMeshes.size())
-		return QRect();
-	return computeComparePanes(width(), height(), static_cast<int>(_compareMeshes.size()), _compareArrangement)[static_cast<std::size_t>(paneIndex)].rect;
+	return _compare.paneRect(size(), paneIndex);
 }
 
 void ViewportWidget::renderMultiView(QColor& topColor, QColor& botColor)
@@ -8673,8 +8219,8 @@ void ViewportWidget::drawFloor(const bool& drawReflection)
 		const std::vector<int>& visibleIds = _sceneRuntime.currentVisibleObjectIds();
 		const bool anyClipping = _renderCtrl.yzClippingEnabled() || _renderCtrl.zxClippingEnabled()
 			|| _renderCtrl.xyClippingEnabled() || _renderCtrl.boxClippingEnabled();
-		if (_drawBatcher && _drawBatcher->hasBatches() && _displayMode == DisplayMode::SHADED
-			&& _shadingNormalMode != ShadingNormalMode::FLAT && !anyClipping)
+		if (_drawBatcher && _drawBatcher->hasBatches() && _display.mode() == DisplayMode::SHADED
+			&& !_display.flatNormals() && !anyClipping)
 		{
 			const DrawBatcher::Settings batchSettings = DrawBatcher::readSettings();
 			if (batchSettings.enabled && static_cast<int>(visibleIds.size()) >= batchSettings.minDisplayedMeshes)
@@ -8832,7 +8378,7 @@ void ViewportWidget::drawMeshSubset(QOpenGLShaderProgram* prog, const std::vecto
 {
 	QVector3D camPos = _primaryCamera->getRenderPosition();
 	setupClippingUniforms(prog, camPos);
-	if (_shadingNormalMode == ShadingNormalMode::FLAT &&
+	if (_display.flatNormals() &&
 		prog == _renderCtrl.fgShader() &&
 		_renderCtrl.fgFlatShader() && _renderCtrl.fgFlatShader()->isLinked())
 	{
@@ -8876,7 +8422,7 @@ void ViewportWidget::drawMeshSubset(QOpenGLShaderProgram* prog, const std::vecto
 		{
 			mesh->setProg(prog);
 			//mesh->render();             // render must NOT disable depth writes here
-			renderMeshExploded(mesh, _displayMode);
+			renderMeshExploded(mesh, _display.mode());
 		}
 	}
 
@@ -8895,7 +8441,7 @@ void ViewportWidget::drawMeshSubset(QOpenGLShaderProgram* prog, const std::vecto
 		{
 			mesh->setProg(prog);
 			//mesh->render();             // render must preserve writes-off for this pass
-			renderMeshExploded(mesh, _displayMode);
+			renderMeshExploded(mesh, _display.mode());
 		}
 	}
 
@@ -9086,7 +8632,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 	const int sssObjectIdLocation = prog->uniformLocation("sssObjectId");
 	QOpenGLShaderProgram* flatProg = nullptr;
 	int flatSssObjectIdLocation = -1;
-	if (_shadingNormalMode == ShadingNormalMode::FLAT &&
+	if (_display.flatNormals() &&
 		_renderCtrl.fgFlatShader() && _renderCtrl.fgFlatShader()->isLinked())
 	{
 		syncUniformsToFlatShader();
@@ -9180,7 +8726,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 		_renderCtrl.wireframeShader()->setUniformValue("selected", false);
 		return true;
 	};
-	if (_displayMode == DisplayMode::HOLLOW_MESH)
+	if (_display.mode() == DisplayMode::HOLLOW_MESH)
 	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 		glLineWidth(wireSingleSample ? 1.0f : 1.25f);
@@ -9256,7 +8802,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 		glLineWidth(1.0f);
 	}
-	else if (_displayMode == DisplayMode::MESH_EDGES)
+	else if (_display.mode() == DisplayMode::MESH_EDGES)
 	{
 		// Solid pass — bias fill depth slightly back so the line overlay can sit on top stably.
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -9367,7 +8913,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 		RenderableMesh::bindProgramCached(prog);
 		prog->setUniformValue("isWireframePass", false);
 	}
-	else if (_displayMode == DisplayMode::WIREFRAME && useWireShader)
+	else if (_display.mode() == DisplayMode::WIREFRAME && useWireShader)
 	{
 		// True feature-edge wireframe — draw only pre-computed crease/boundary edges via GL_LINES.
 		// No glPolygonMode needed; the feature-edge VAO draws GL_LINES primitives directly.
@@ -9410,7 +8956,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 		_renderCtrl.wireframeShader()->setUniformValue("selected", false);
 		glLineWidth(1.0f);
 	}
-	else if (_displayMode == DisplayMode::SHADED_WITH_EDGES && useWireShader)
+	else if (_display.mode() == DisplayMode::SHADED_WITH_EDGES && useWireShader)
 	{
 		// Shaded with feature edges — solid PBR pass (offset back), then feature-edge GL_LINES overlay.
 		// GL_POLYGON_OFFSET_FILL on the solid pass pushes polygon depth values slightly away from the
@@ -9483,7 +9029,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 		bool batchedPass = false;
 		const bool anyClipping = activeClipPlaneIndex >= 0 || _renderCtrl.yzClippingEnabled()
 			|| _renderCtrl.zxClippingEnabled() || _renderCtrl.xyClippingEnabled() || _renderCtrl.boxClippingEnabled();
-		if (_displayMode == DisplayMode::SHADED && !flatProg && !anyClipping)
+		if (_display.mode() == DisplayMode::SHADED && !flatProg && !anyClipping)
 		{
 			DrawBatcher::Settings batchSettings = DrawBatcher::readSettings();
 			// No import in progress: the scene is complete, so the first batches can be built before this frame is drawn.
@@ -9521,7 +9067,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 
 		// Plain shaded mode only needs the fill/line/offset state set once for the whole loop;
 		// renderMeshWithDisplayMode() set and reset it around every single mesh (six GL calls each).
-		const bool directShaded = (_displayMode == DisplayMode::SHADED);
+		const bool directShaded = (_display.mode() == DisplayMode::SHADED);
 		if (directShaded)
 		{
 			glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -9579,7 +9125,7 @@ void ViewportWidget::drawOpaqueMeshes(QOpenGLShaderProgram* prog, int activeClip
 					if (directShaded)
 						mesh->render();
 					else
-						renderMeshExploded(mesh, _displayMode);
+						renderMeshExploded(mesh, _display.mode());
 				}
 			}
 		}
@@ -9672,7 +9218,7 @@ void ViewportWidget::drawTransparentMeshes(QOpenGLShaderProgram* prog, int activ
 	const int sssObjectIdLocation = prog->uniformLocation("sssObjectId");
 	QOpenGLShaderProgram* flatProg = nullptr;
 	int flatSssObjectIdLocation = -1;
-	if (_shadingNormalMode == ShadingNormalMode::FLAT &&
+	if (_display.flatNormals() &&
 		_renderCtrl.fgFlatShader() && _renderCtrl.fgFlatShader()->isLinked())
 	{
 		syncUniformsToFlatShader();
@@ -9706,7 +9252,7 @@ void ViewportWidget::drawTransparentMeshes(QOpenGLShaderProgram* prog, int activ
 		_drawBatcher->drawTransparentSequence(_renderCtrl.wireframeShader(), orderedIds, hoveredForBatch, meshLookupW, individual, &wireDraw);
 		return true;
 	};
-	if (_displayMode == DisplayMode::HOLLOW_MESH)
+	if (_display.mode() == DisplayMode::HOLLOW_MESH)
 	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 		glLineWidth(wireSingleSampleT ? 1.0f : 1.25f);
@@ -9781,7 +9327,7 @@ void ViewportWidget::drawTransparentMeshes(QOpenGLShaderProgram* prog, int activ
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 		glLineWidth(1.0f);
 	}
-	else if (_displayMode == DisplayMode::MESH_EDGES)
+	else if (_display.mode() == DisplayMode::MESH_EDGES)
 	{
 		// Solid pass — bias fill depth slightly back so the line overlay can sit on top stably.
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -9877,7 +9423,7 @@ void ViewportWidget::drawTransparentMeshes(QOpenGLShaderProgram* prog, int activ
 		RenderableMesh::bindProgramCached(prog);
 		prog->setUniformValue("isWireframePass", false);
 	}
-	else if (_displayMode == DisplayMode::WIREFRAME && useWireShaderT)
+	else if (_display.mode() == DisplayMode::WIREFRAME && useWireShaderT)
 	{
 		glDisable(GL_POLYGON_OFFSET_FILL);
 		glLineWidth(OverlayLineWeights::wireframeOverlayLine);
@@ -9919,7 +9465,7 @@ void ViewportWidget::drawTransparentMeshes(QOpenGLShaderProgram* prog, int activ
 		_renderCtrl.wireframeShader()->setUniformValue("selected", false);
 		glLineWidth(1.0f);
 	}
-	else if (_displayMode == DisplayMode::SHADED_WITH_EDGES && useWireShaderT)
+	else if (_display.mode() == DisplayMode::SHADED_WITH_EDGES && useWireShaderT)
 	{
 		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 		glLineWidth(1.0f);
@@ -9996,14 +9542,14 @@ void ViewportWidget::drawTransparentMeshes(QOpenGLShaderProgram* prog, int activ
 					hoverHighlightingEnabledT && id == _selectionManager->getHoveredId());
 				if (activeSssObjectIdLocation >= 0)
 					activeProg->setUniformValue(activeSssObjectIdLocation, float(id + 1));
-				renderMeshExploded(mesh, _displayMode);
+				renderMeshExploded(mesh, _display.mode());
 			}
 		};
 
 		// Plain shaded mode on a large model: draw consecutive transparent meshes that share a batch with one
 		// multi-draw each, in exactly the sorted back-to-front order. Everything else goes through the lambda above.
 		bool batchedTransparent = false;
-		if (_displayMode == DisplayMode::SHADED && !flatProg && _drawBatcher && _drawBatcher->hasBatches())
+		if (_display.mode() == DisplayMode::SHADED && !flatProg && _drawBatcher && _drawBatcher->hasBatches())
 		{
 			const bool anyClippingT = activeClipPlaneIndex >= 0 || _renderCtrl.yzClippingEnabled()
 				|| _renderCtrl.zxClippingEnabled() || _renderCtrl.xyClippingEnabled() || _renderCtrl.boxClippingEnabled();
@@ -10438,7 +9984,7 @@ bool ViewportWidget::surfaceZoomApplies()
 {
 	return _primaryCamera && _primaryCamera->getMode() == Camera::CameraMode::Orbit
 		&& _primaryCamera->getProjectionType() == Camera::ProjectionType::PERSPECTIVE
-		&& !_viewCtrl.multiViewActive() && !_compareActive && width() > 0 && height() > 0;
+		&& !_viewCtrl.multiViewActive() && !_compare.active() && width() > 0 && height() > 0;
 }
 
 bool ViewportWidget::zoomTowardSurface(const QPoint& cursor, float factor, bool zoomIn)
@@ -10720,8 +10266,8 @@ void ViewportWidget::drawMeshesWithClipping(QOpenGLShaderProgram* prog,
 {
 	RenderableMesh::resetTextureBindingCacheForCurrentContext();
 
-	//glPolygonMode(GL_FRONT_AND_BACK, _displayMode == DisplayMode::HOLLOW_MESH ? GL_LINE : GL_FILL);
-	//glLineWidth(_displayMode == DisplayMode::HOLLOW_MESH ? 1.25 : 1.0);
+	//glPolygonMode(GL_FRONT_AND_BACK, _display.mode() == DisplayMode::HOLLOW_MESH ? GL_LINE : GL_FILL);
+	//glLineWidth(_display.mode() == DisplayMode::HOLLOW_MESH ? 1.25 : 1.0);
 
 	BoxDiscardGuard boxDiscardGuard(this);
 	for (const ClipPass& pass : currentClipPasses())
@@ -11647,25 +11193,18 @@ void ViewportWidget::clearPlot3DAxisLayout()
 
 void ViewportWidget::setPlot3DNotes(const QVector<Plot3DNote>& notes)
 {
-	_plot3DNotes = notes;
-	_plot3DNoteRects.clear();
-	if (_plot3DNoteDrag >= static_cast<int>(_plot3DNotes.size()))
-		_plot3DNoteDrag = -1;
+	_plot3DNotes.setNotes(notes);
 	update();
 }
 
 int ViewportWidget::plot3DNoteAt(const QPoint& pixel) const
 {
-	// Last drawn on top: search from the end. A note off screen has an empty rectangle.
-	for (int i = std::min<int>(_plot3DNoteRects.size(), _plot3DNotes.size()) - 1; i >= 0; --i)
-		if (!_plot3DNoteRects[i].isEmpty() && _plot3DNoteRects[i].contains(QPointF(pixel)))
-			return i;
-	return -1;
+	return _plot3DNotes.noteAt(pixel);
 }
 
 void ViewportWidget::setPlot3DNotePlacementArmed(bool armed)
 {
-	if (_plot3DNotePlaceArmed == armed)
+	if (_plot3DNotes.placementArmed() == armed)
 		return;
 	if (armed)
 	{
@@ -11686,7 +11225,7 @@ void ViewportWidget::setPlot3DNotePlacementArmed(bool armed)
 		setCursor(QCursor(Qt::ArrowCursor));
 		MainWindow::showStatusMessage(QString(), 1);
 	}
-	_plot3DNotePlaceArmed = armed;
+	_plot3DNotes.setPlacementArmed(armed);
 	emit plot3DNotePlacementChanged(armed);
 }
 
@@ -11807,136 +11346,51 @@ void ViewportWidget::setPlot3DAxisVisible(bool visible)
 
 void ViewportWidget::setPlot3DSectionProbeEnabled(const QUuid& meshUuid, bool enabled)
 {
-	if (enabled)
-		_sectionProbeMeshes.insert(meshUuid);
-	else
-	{
-		_sectionProbeMeshes.remove(meshUuid);
-		_sectionProbeCaches.remove(meshUuid);
-		if (_sectionProbeMesh == meshUuid)
-			clearPlot3DSectionProbe();
-	}
+	_sectionProbe.setEnabled(meshUuid, enabled);
 	update();
 }
 
 void ViewportWidget::setPlot3DSectionProbeAxes(const QUuid& meshUuid, const std::array<Plot3DAxisConfig, 3>& axes)
 {
-	_sectionProbeAxes.insert(meshUuid, axes);
-	if (_sectionProbeMesh == meshUuid)
-		clearPlot3DSectionProbe(); // its text was made with the previous axes; the next hover rebuilds it
+	_sectionProbe.setAxes(meshUuid, axes);
 }
 
 void ViewportWidget::clearPlot3DSectionProbe()
 {
-	if (_sectionProbeMesh.isNull() && _sectionProbeLines.empty())
-		return;
-	_sectionProbeMesh = QUuid();
-	_sectionProbeLines.clear();
-	_sectionProbeText.clear();
-	update();
+	if (_sectionProbe.clear())
+		update();
 }
 
 void ViewportWidget::updatePlot3DSectionProbe(const QPoint& pixel)
 {
 	// Single view only: the label and the pick assume the one full-window viewport.
-	if (_sectionProbeMeshes.isEmpty() || _viewCtrl.multiViewActive() || _compareActive)
+	if (!_sectionProbe.anyEnabled() || _viewCtrl.multiViewActive() || _compare.active())
 	{
 		clearPlot3DSectionProbe();
 		return;
 	}
 	const MeshSurfaceAnchor anchor = _selectionManager->pickSurfaceAnchor(pixel);
-	SceneMesh* mesh = anchor.isValid() && _sectionProbeMeshes.contains(anchor.meshUuid) ? getMeshByUuid(anchor.meshUuid) : nullptr;
-	if (!mesh)
-	{
-		clearPlot3DSectionProbe();
-		return;
-	}
-
-	SectionProbeCache& cache = _sectionProbeCaches[anchor.meshUuid];
-	if (cache.revision != mesh->geometryRevision())
-	{
-		const std::vector<Vertex> vertices = mesh->vertices();
-		cache.positions.resize(vertices.size() * 3);
-		for (std::size_t i = 0; i < vertices.size(); ++i)
-		{
-			cache.positions[i * 3] = vertices[i].Position.x;
-			cache.positions[i * 3 + 1] = vertices[i].Position.y;
-			cache.positions[i * 3 + 2] = vertices[i].Position.z;
-		}
-		cache.indices = mesh->indices();
-		cache.neighbours = plot3DTriangleNeighbours(cache.indices);
-		cache.revision = mesh->geometryRevision();
-	}
-	const std::size_t first = static_cast<std::size_t>(anchor.triangleIndex) * 3;
-	if (first + 2 >= cache.indices.size())
-	{
-		clearPlot3DSectionProbe();
-		return;
-	}
-	// The hovered point in the plot's own coordinates: the pick's barycentric weights over that triangle's vertices.
-	QVector3D point;
-	for (int c = 0; c < 3; ++c)
-	{
-		const std::size_t v = static_cast<std::size_t>(cache.indices[first + static_cast<std::size_t>(c)]) * 3;
-		if (v + 2 >= cache.positions.size())
-		{
-			clearPlot3DSectionProbe();
-			return;
-		}
-		const float weight = c == 0 ? anchor.barycentric.x() : (c == 1 ? anchor.barycentric.y() : anchor.barycentric.z());
-		point += QVector3D(cache.positions[v], cache.positions[v + 1], cache.positions[v + 2]) * weight;
-	}
-
-	if (anchor.meshUuid == _sectionProbeMesh && (point - _sectionProbePoint).lengthSquared() < 1.0e-12f && pixel == _sectionProbePixel)
-		return;
-	_sectionProbeMesh = anchor.meshUuid;
-	_sectionProbePoint = point;
-	_sectionProbePixel = pixel;
-	// The readout is the DATA value: on a log / symlog axis the mesh holds scaled coordinates, taken back through that axis's inverse.
-	double shown[3] = { static_cast<double>(point.x()), static_cast<double>(point.y()), static_cast<double>(point.z()) };
-	const auto axesIt = _sectionProbeAxes.constFind(anchor.meshUuid);
-	if (axesIt != _sectionProbeAxes.constEnd())
-		for (std::size_t axis = 0; axis < 3; ++axis)
-			shown[axis] = plot3DInverseAxisValue(shown[axis], axesIt.value()[axis]);
-	_sectionProbeText = QStringLiteral("X %1   Y %2   Z %3").arg(shown[0], 0, 'g', 5).arg(shown[1], 0, 'g', 5).arg(shown[2], 0, 'g', 5);
-
-	// One curve per axis, in that axis's own colour (the same red / green / blue as the axis labels).
-	_sectionProbeLines.clear();
-	const float colours[3][3] = { { 1.0f, 0.25f, 0.25f }, { 0.25f, 1.0f, 0.35f }, { 0.35f, 0.6f, 1.0f } };
-	for (int axis = 0; axis < 3; ++axis)
-	{
-		std::vector<float> segments;
-		// Only the connected curve through the hovered triangle, not the other branches / loops of the same cut.
-		plot3DSectionCurveThrough(cache.positions, cache.indices, cache.neighbours, anchor.triangleIndex, axis, point[axis], segments);
-		for (std::size_t i = 0; i + 2 < segments.size(); i += 3)
-		{
-			_sectionProbeLines.insert(_sectionProbeLines.end(), { segments[i], segments[i + 1], segments[i + 2] });
-			_sectionProbeLines.insert(_sectionProbeLines.end(), { colours[axis][0], colours[axis][1], colours[axis][2] });
-		}
-	}
-	update();
+	SceneMesh* mesh = anchor.isValid() && _sectionProbe.enabled(anchor.meshUuid) ? getMeshByUuid(anchor.meshUuid) : nullptr;
+	if (_sectionProbe.update(anchor, mesh, pixel))
+		update();
 }
 
 void ViewportWidget::setPlot3DPointOverlay(const QUuid& meshUuid, std::vector<float> positionsAndColours, float size)
 {
-	if (positionsAndColours.empty())
-		_plot3DPointOverlays.remove(meshUuid);
-	else
-		_plot3DPointOverlays.insert(meshUuid, Plot3DPointOverlay{ std::move(positionsAndColours), size });
+	_plot3DPointOverlays.set(meshUuid, std::move(positionsAndColours), size);
 	update();
 }
 
 void ViewportWidget::clearPlot3DPointOverlay(const QUuid& meshUuid)
 {
-	if (_plot3DPointOverlays.remove(meshUuid))
+	if (_plot3DPointOverlays.clear(meshUuid))
 		update();
 }
-
 void ViewportWidget::drawPlot3DPointOverlays(Camera* camera)
 {
 	if (!camera || _plot3DPointOverlays.isEmpty() || !_renderCtrl.axisShader())
 		return;
-	for (auto it = _plot3DPointOverlays.cbegin(); it != _plot3DPointOverlays.cend(); ++it)
+	for (auto it = _plot3DPointOverlays.overlays().cbegin(); it != _plot3DPointOverlays.overlays().cend(); ++it)
 	{
 		SceneMesh* mesh = getMeshByUuid(it.key());
 		if (!mesh || !isMeshDisplayed(it.key()) || it.value().data.empty())
@@ -11967,14 +11421,14 @@ void ViewportWidget::drawPlot3DPointOverlays(Camera* camera)
 
 void ViewportWidget::drawPlot3DSectionProbe(Camera* camera)
 {
-	if (!camera || _sectionProbeMesh.isNull() || _sectionProbeLines.empty() || !_renderCtrl.axisShader()
-		|| _viewCtrl.multiViewActive() || _compareActive)
+	if (!camera || _sectionProbe.mesh().isNull() || _sectionProbe.lines().empty() || !_renderCtrl.axisShader()
+		|| _viewCtrl.multiViewActive() || _compare.active())
 		return;
-	SceneMesh* mesh = getMeshByUuid(_sectionProbeMesh);
+	SceneMesh* mesh = getMeshByUuid(_sectionProbe.mesh());
 	if (!mesh)
 		return;
 
-	_renderCtrl.initPlot3DAxisOverlayGeometry(_sectionProbeLines);
+	_renderCtrl.initPlot3DAxisOverlayGeometry(_sectionProbe.lines());
 	glBindVertexArray(_renderCtrl.plot3DAxisOverlayVAO());
 	glBindBuffer(GL_ARRAY_BUFFER, _renderCtrl.plot3DAxisOverlayVBO());
 	glEnableVertexAttribArray(0);
@@ -11991,7 +11445,7 @@ void ViewportWidget::drawPlot3DSectionProbe(Camera* camera)
 	_renderCtrl.axisShader()->setUniformValue("renderCone", false);
 	_renderCtrl.axisShader()->setUniformValue("opacity", 1.0f);
 	glLineWidth(2.5f);
-	glDrawArrays(GL_LINES, 0, static_cast<GLsizei>(_sectionProbeLines.size() / 6));
+	glDrawArrays(GL_LINES, 0, static_cast<GLsizei>(_sectionProbe.lines().size() / 6));
 	glLineWidth(1.0f);
 	_renderCtrl.axisShader()->release();
 	if (depthWasEnabled)
@@ -11999,7 +11453,7 @@ void ViewportWidget::drawPlot3DSectionProbe(Camera* camera)
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
-	drawFloatingLabel(_sectionProbeText, _sectionProbePixel, QColor(Qt::white));
+	drawFloatingLabel(_sectionProbe.text(), _sectionProbe.pixel(), QColor(Qt::white));
 }
 
 void ViewportWidget::drawPlot3DAxisOverlay(Camera* camera)
@@ -12183,17 +11637,17 @@ void ViewportWidget::drawPlot3DAxisOverlay(Camera* camera)
 // own, so they stay when the axes box is hidden; where each landed is kept for hit-testing.
 void ViewportWidget::drawPlot3DNotes()
 {
-	_plot3DNoteRects.clear();
+	_plot3DNotes.beginFrame();
 	if (!_axisTextRenderer || _plot3DNotes.isEmpty())
 		return;
 	const QRect viewportRect(0, 0, width(), height());
 	const float lineHeight = static_cast<float>(_axisTextRenderer->fontSize());
-	for (const Plot3DNote& note : std::as_const(_plot3DNotes))
+	for (const Plot3DNote& note : _plot3DNotes.notes())
 	{
 		const QVector3D projected = note.position.project(_viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), viewportRect);
 		if (projected.z() < 0.0f || projected.z() > 1.0f || note.text.trimmed().isEmpty())
 		{
-			_plot3DNoteRects.push_back(QRectF()); // behind the camera, or nothing to show
+			_plot3DNotes.addRect(QRectF()); // behind the camera, or nothing to show
 			continue;
 		}
 		const float y = static_cast<float>(height()) - projected.y();
@@ -12207,7 +11661,7 @@ void ViewportWidget::drawPlot3DNotes()
 			_axisTextRenderer->RenderHaloText(text, projected.x() - width * 0.5f, y + static_cast<float>(line) * lineHeight, 1,
 				note.color, TextRenderer::VAlignment::VBOTTOM, TextRenderer::HAlignment::HLEFT);
 		}
-		_plot3DNoteRects.push_back(QRectF(projected.x() - widest * 0.5f - 4.0f, y - lineHeight - 2.0f, widest + 8.0f,
+		_plot3DNotes.addRect(QRectF(projected.x() - widest * 0.5f - 4.0f, y - lineHeight - 2.0f, widest + 8.0f,
 			lineHeight * static_cast<float>(lines.size()) + 6.0f));
 	}
 }
@@ -12467,10 +11921,8 @@ void ViewportWidget::syncTransformGizmoToSelection()
 		_transformGizmo->setRotateHandlesVisible(type != static_cast<int>(LightType::Point));
 		// The gizmo follows the light while it is dragged. Only while aiming does it stay where the drag began, because a sun's
 		// head moves as its direction turns and the rotation is measured around that fixed point.
-		const bool aiming = _lightDrag.active && (_lightDrag.handle == TransformGizmo::Handle::RotateXY
-		                                       || _lightDrag.handle == TransformGizmo::Handle::RotateYZ
-		                                       || _lightDrag.handle == TransformGizmo::Handle::RotateZX);
-		_transformGizmo->setPivot(aiming ? _lightDrag.pivot : lightFixturePosition(lightEntry.gpuLight));
+		const bool aiming = _lightDrag.aiming();
+		_transformGizmo->setPivot(aiming ? _lightDrag.pivot() : lightFixturePosition(lightEntry.gpuLight));
 		_transformGizmo->setVisible(true);
 		return;
 	}
@@ -12510,791 +11962,54 @@ void ViewportWidget::syncTransformGizmoToSelection()
 	_transformGizmo->setVisible(true);
 }
 
-bool ViewportWidget::beginTransformGizmoDrag(TransformGizmo::Handle handle, const QPoint& pixel)
+bool ViewportWidget::beginTransformGizmoDrag(TransformGizmo::Handle handle, const QPoint& pixel) { return _gizmoDrags.begin(handle, pixel); }
+bool ViewportWidget::beginTransformGizmoTranslationDrag(TransformGizmo::Handle handle, const QPoint& pixel) { return _gizmoDrags.beginTranslation(handle, pixel); }
+void ViewportWidget::updateTransformGizmoTranslationDrag(const QPoint& pixel) { _gizmoDrags.updateTranslation(pixel); }
+void ViewportWidget::finishTransformGizmoTranslationDrag(bool commit) { _gizmoDrags.finishTranslation(commit); }
+bool ViewportWidget::beginTransformGizmoScaleDrag(TransformGizmo::Handle handle, const QPoint& pixel, bool uniformScale) { return _gizmoDrags.beginScale(handle, pixel, uniformScale); }
+void ViewportWidget::updateTransformGizmoScaleDrag(const QPoint& pixel) { _gizmoDrags.updateScale(pixel); }
+void ViewportWidget::finishTransformGizmoScaleDrag(bool commit) { _gizmoDrags.finishScale(commit); }
+bool ViewportWidget::beginTransformGizmoRotationDrag(TransformGizmo::Handle handle, const QPoint& pixel) { return _gizmoDrags.beginRotation(handle, pixel); }
+void ViewportWidget::updateTransformGizmoRotationDrag(const QPoint& pixel) { _gizmoDrags.updateRotation(pixel); }
+void ViewportWidget::finishTransformGizmoRotationDrag(bool commit) { _gizmoDrags.finishRotation(commit); }
+
+QRect ViewportWidget::gizmoViewportAt(const QPoint& pixel) const
 {
-	switch (handle)
-	{
-	case TransformGizmo::Handle::TranslateX:
-	case TransformGizmo::Handle::TranslateY:
-	case TransformGizmo::Handle::TranslateZ:
-		return beginTransformGizmoTranslationDrag(handle, pixel);
-	case TransformGizmo::Handle::UniformScale:
-		return beginTransformGizmoScaleDrag(handle, pixel, true);
-	case TransformGizmo::Handle::ScaleX:
-	case TransformGizmo::Handle::ScaleY:
-	case TransformGizmo::Handle::ScaleZ:
-		return beginTransformGizmoScaleDrag(handle, pixel, false);
-	case TransformGizmo::Handle::RotateXY:
-	case TransformGizmo::Handle::RotateYZ:
-	case TransformGizmo::Handle::RotateZX:
-		return beginTransformGizmoRotationDrag(handle, pixel);
-	default:
-		return false;
-	}
+	return PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
 }
 
-bool ViewportWidget::beginTransformGizmoTranslationDrag(TransformGizmo::Handle handle, const QPoint& pixel)
+void ViewportWidget::gizmoShowTranslation(const QVector3D& value)
 {
-	if (!_viewCtrl.transformGizmoRequested() || !_transformGizmo || !_viewer)
-		return false;
-
-	QVector3D axis;
-	switch (handle)
-	{
-	case TransformGizmo::Handle::TranslateX:
-		axis = QVector3D(1.0f, 0.0f, 0.0f);
-		break;
-	case TransformGizmo::Handle::TranslateY:
-		axis = QVector3D(0.0f, 1.0f, 0.0f);
-		break;
-	case TransformGizmo::Handle::TranslateZ:
-		axis = QVector3D(0.0f, 0.0f, 1.0f);
-		break;
-	default:
-		return false;
-	}
-
-	_viewCtrl.setTransformGizmoMode(true, false, false, false);
-	_viewCtrl.setTransformGizmoDragStartPixel(pixel);
-	_viewCtrl.setTransformGizmoDragAxis(axis);
-	const BoundingSphere selectionSphere = computeTransformGizmoSelectionSphere();
-	_viewCtrl.setTransformGizmoStartPivot(selectionSphere.getCenter());
-	const float selectionRadius = selectionSphere.getRadius() > 0.0f
-		? selectionSphere.getRadius()
-		: _viewCtrl.boundingSphere().getRadius();
-	_viewCtrl.setTransformGizmoDragScale((std::max)(selectionRadius * 0.9f, 0.01f));
-	_viewCtrl.resetTransformGizmoDragSession();
-	if (_explodedViewCtrl.isManualPlacementActive())
-		_explodedViewCtrl.setManualDragStartTranslationDelta(_explodedViewCtrl.manualSessionTranslationDelta());
-
-	for (int id : activeTransformGizmoSelectionIds())
-	{
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-		{
-			_viewCtrl.transformGizmoStartStates()[id] = _explodedViewCtrl.isManualPlacementActive()
-				? ExplodedViewRuntimeController::explodedViewTransformState(mesh)
-				: TransformState(
-					mesh->getTranslation(),
-					mesh->getRotation(),
-					mesh->getScaling(),
-					mesh->getRotationQuaternion());
-			_viewCtrl.transformGizmoStartCenters()[id] = mesh->getBoundingSphere().getCenter();
-			_viewCtrl.transformGizmoStartMatrices()[id] = _explodedViewCtrl.isManualPlacementActive()
-				? ExplodedViewRuntimeController::explodedViewTransformMatrix(mesh)
-				: mesh->getTransformation();
-		}
-	}
-
-	if (_viewer->tabWidgetVizAttribs->currentIndex() == 1)
-	{
-		_viewer->objectTransformPanel->setTranslationValues(QVector3D(0.0f, 0.0f, 0.0f));
-	}
-
-	return !_viewCtrl.transformGizmoStartStates().isEmpty();
+	if (_viewer && _viewer->tabWidgetVizAttribs->currentIndex() == 1)
+		_viewer->objectTransformPanel->setTranslationValues(value);
 }
 
-void ViewportWidget::updateTransformGizmoTranslationDrag(const QPoint& pixel)
+void ViewportWidget::gizmoShowScale(const QVector3D& value)
 {
-	if (!_viewCtrl.transformGizmoTranslating() || !_viewer || _viewCtrl.transformGizmoStartStates().isEmpty())
-		return;
-
-	const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
-	const Camera* camera = getCameraForPoint(pixel);
-	if (!camera)
-		return;
-
-	const QMatrix4x4 viewMatrix = camera->getViewMatrix();
-	const QMatrix4x4 projectionMatrix = camera->getProjectionMatrix();
-	const QVector3D pivotScreen3 = _viewCtrl.transformGizmoStartPivot().project(viewMatrix, projectionMatrix, viewport);
-	const QVector3D axisEndWorld = _viewCtrl.transformGizmoStartPivot() +
-		(_viewCtrl.transformGizmoDragAxis() * _viewCtrl.transformGizmoDragScale());
-	const QVector3D axisEndScreen3 = axisEndWorld.project(viewMatrix, projectionMatrix, viewport);
-
-	const QVector2D pivotScreen(pivotScreen3.x(), pivotScreen3.y());
-	const QVector2D axisScreen = QVector2D(axisEndScreen3.x(), axisEndScreen3.y()) - pivotScreen;
-	const float axisScreenLength = axisScreen.length();
-	if (axisScreenLength <= 1.0e-4f)
-		return;
-
-	const QVector2D axisScreenDir = axisScreen / axisScreenLength;
-	const QVector2D mouseDelta = QVector2D(pixel.x() - _viewCtrl.transformGizmoDragStartPixel().x(),
-		_viewCtrl.transformGizmoDragStartPixel().y() - pixel.y());
-	const float projectedPixels = QVector2D::dotProduct(mouseDelta, axisScreenDir);
-	const float worldDistance = (projectedPixels / axisScreenLength) * _viewCtrl.transformGizmoDragScale();
-	_viewCtrl.setTransformGizmoCurrentTranslationDelta(_viewCtrl.transformGizmoDragAxis() * worldDistance);
-
-	for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-	{
-		const int id = it.key();
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-		{
-			const TransformState& startState = it.value();
-			// Use fast setters during drag — only updates AABB from 8 corners (O(1))
-			// instead of re-transforming all vertices (O(N)) for each mouse event.
-			if (_explodedViewCtrl.isManualPlacementActive())
-			{
-				mesh->setExplodedViewTranslationFast(startState.translation + _viewCtrl.transformGizmoCurrentTranslationDelta());
-				if (startState.hasExactRotation)
-					mesh->setExplodedViewRotationQuaternionFast(startState.rotationQuat, startState.rotation);
-				else
-					mesh->setExplodedViewRotationFast(startState.rotation);
-				mesh->setExplodedViewScalingFast(startState.scale);
-			}
-			else
-			{
-				mesh->setTranslationFast(startState.translation + _viewCtrl.transformGizmoCurrentTranslationDelta());
-				mesh->setRotationFast(startState.rotation);
-				mesh->setScalingFast(startState.scale);
-			}
-		}
-	}
-
-	if (_viewer->tabWidgetVizAttribs->currentIndex() == 1)
-	{
-		_viewer->objectTransformPanel->setTranslationValues(_viewCtrl.transformGizmoCurrentTranslationDelta());
-	}
-	if (_explodedViewCtrl.isManualPlacementActive())
-	{
-		_explodedViewCtrl.setManualSessionTranslationDelta(
-			_explodedViewCtrl.manualDragStartTranslationDelta() + _viewCtrl.transformGizmoCurrentTranslationDelta());
-		emit explodedViewManualPlacementChanged();
-	}
-
-	_renderCtrl.setShadowMapNeedsInitialization(true);
-	update();
+	if (_viewer && _viewer->tabWidgetVizAttribs->currentIndex() == 1)
+		_viewer->objectTransformPanel->setScaleValues(value);
 }
 
-void ViewportWidget::finishTransformGizmoTranslationDrag(bool commit)
+void ViewportWidget::gizmoShowRotation(const QVector3D& value)
 {
-	if (!_viewCtrl.transformGizmoTranslating())
-		return;
-
-	_viewCtrl.setTransformGizmoTranslating(false);
-
-	if (!_viewer || _viewCtrl.transformGizmoStartStates().isEmpty())
-		return;
-
-	QMap<QUuid, TransformState> oldStatesByUuid;
-	QMap<QUuid, TransformState> newStatesByUuid;
-
-	for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-	{
-		const int id = it.key();
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		SceneMesh* mesh = _sceneRuntime.meshAt(id);
-		if (!mesh)
-			continue;
-
-		const QUuid uuid = getUuidByIndex(id);
-		if (uuid.isNull())
-			continue;
-
-		oldStatesByUuid.insert(uuid, it.value());
-		newStatesByUuid.insert(uuid, _explodedViewCtrl.isManualPlacementActive()
-			? ExplodedViewRuntimeController::explodedViewTransformState(mesh)
-			: TransformState(
-				mesh->getTranslation(),
-				mesh->getRotation(),
-				mesh->getScaling(),
-				mesh->getRotationQuaternion()));
-	}
-
-	const bool moved = _viewCtrl.transformGizmoCurrentTranslationDelta().lengthSquared() > 1.0e-8f;
-
-	if (_explodedViewCtrl.isManualPlacementActive())
-	{
-		if (commit && moved && !oldStatesByUuid.isEmpty())
-		{
-			_viewer->getUndoStack()->push(new TransformCommand(
-				_viewer,
-				this,
-				oldStatesByUuid,
-				newStatesByUuid,
-				tr("Translate Exploded Placement"),
-				false,
-				TransformCommand::Target::ExplodedViewTransform));
-		}
-		else if (!commit)
-			_explodedViewCtrl.setManualSessionTranslationDelta(_explodedViewCtrl.manualDragStartTranslationDelta());
-		emit explodedViewManualPlacementChanged();
-		update();
-	}
-	else if (commit && moved && !oldStatesByUuid.isEmpty())
-	{
-		_viewer->getUndoStack()->push(new TransformCommand(
-			_viewer, this, oldStatesByUuid, newStatesByUuid, tr("Translate Selection"), false));
-	}
-	else
-	{
-		for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-		{
-			const int id = it.key();
-			if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-				continue;
-
-			if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-			{
-				const TransformState& startState = it.value();
-				if (_explodedViewCtrl.isManualPlacementActive())
-					ExplodedViewRuntimeController::applyExplodedViewTransformState(mesh, startState, false);
-				else
-				{
-					mesh->setTranslation(startState.translation);
-					if (startState.hasExactRotation)
-						mesh->setRotationQuaternion(startState.rotationQuat, startState.rotation);
-					else
-						mesh->setRotation(startState.rotation);
-					mesh->setScaling(startState.scale);
-				}
-			}
-		}
-		update();
-	}
-
-	_viewCtrl.resetTransformGizmoDragSession();
-	_viewer->updateTransformationValues();
+	if (_viewer && _viewer->tabWidgetVizAttribs->currentIndex() == 1)
+		_viewer->objectTransformPanel->setRotationValues(value);
 }
 
-bool ViewportWidget::beginTransformGizmoScaleDrag(TransformGizmo::Handle handle, const QPoint& pixel, bool uniformScale)
+void ViewportWidget::gizmoPushTransform(const QMap<QUuid, TransformState>& before, const QMap<QUuid, TransformState>& after, const QString& text, bool exploded)
 {
-	if (!_viewCtrl.transformGizmoRequested() || !_transformGizmo || !_viewer)
-		return false;
-	if (_explodedViewCtrl.isManualPlacementActive())
-		return false;
-
-	QVector3D axis;
-	switch (handle)
-	{
-	case TransformGizmo::Handle::TranslateX:
-	case TransformGizmo::Handle::ScaleX:
-		axis = QVector3D(1.0f, 0.0f, 0.0f);
-		break;
-	case TransformGizmo::Handle::TranslateY:
-	case TransformGizmo::Handle::ScaleY:
-		axis = QVector3D(0.0f, 1.0f, 0.0f);
-		break;
-	case TransformGizmo::Handle::TranslateZ:
-	case TransformGizmo::Handle::ScaleZ:
-		axis = QVector3D(0.0f, 0.0f, 1.0f);
-		break;
-	case TransformGizmo::Handle::UniformScale:
-		axis = QVector3D(1.0f, 1.0f, 1.0f).normalized();
-		break;
-	default:
-		return false;
-	}
-
-	_viewCtrl.setTransformGizmoMode(false, true, uniformScale, false);
-	_viewCtrl.setTransformGizmoDragStartPixel(pixel);
-	_viewCtrl.setTransformGizmoDragAxis(axis);
-	const BoundingSphere selectionSphere = computeTransformGizmoSelectionSphere();
-	_viewCtrl.setTransformGizmoStartPivot(selectionSphere.getCenter());
-	const float selectionRadius = selectionSphere.getRadius() > 0.0f
-		? selectionSphere.getRadius()
-		: _viewCtrl.boundingSphere().getRadius();
-	_viewCtrl.setTransformGizmoDragScale((std::max)(selectionRadius * 0.9f, 0.01f));
-	_viewCtrl.resetTransformGizmoDragSession();
-
-	for (int id : activeTransformGizmoSelectionIds())
-	{
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-		{
-			_viewCtrl.transformGizmoStartStates()[id] = _explodedViewCtrl.isManualPlacementActive()
-				? ExplodedViewRuntimeController::explodedViewTransformState(mesh)
-				: TransformState(
-					mesh->getTranslation(),
-					mesh->getRotation(),
-					mesh->getScaling(),
-					mesh->getRotationQuaternion());
-			_viewCtrl.transformGizmoStartCenters()[id] = mesh->getBoundingSphere().getCenter();
-			_viewCtrl.transformGizmoStartMatrices()[id] = _explodedViewCtrl.isManualPlacementActive()
-				? ExplodedViewRuntimeController::explodedViewTransformMatrix(mesh)
-				: mesh->getTransformation();
-		}
-	}
-
-	if (_viewer->tabWidgetVizAttribs->currentIndex() == 1)
-	{
-		_viewer->objectTransformPanel->setScaleValues(QVector3D(1.0f, 1.0f, 1.0f));
-	}
-
-	return !_viewCtrl.transformGizmoStartStates().isEmpty();
+	if (!_viewer)
+		return;
+	_viewer->getUndoStack()->push(exploded
+		? new TransformCommand(_viewer, this, before, after, text, false, TransformCommand::Target::ExplodedViewTransform)
+		: new TransformCommand(_viewer, this, before, after, text, false));
 }
 
-void ViewportWidget::updateTransformGizmoScaleDrag(const QPoint& pixel)
+void ViewportWidget::gizmoTransformValuesChanged()
 {
-	if (!_viewCtrl.transformGizmoScaling() || !_viewer || _viewCtrl.transformGizmoStartStates().isEmpty())
-		return;
-
-	const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
-	const Camera* camera = getCameraForPoint(pixel);
-	if (!camera)
-		return;
-
-	const QMatrix4x4 viewMatrix = camera->getViewMatrix();
-	const QMatrix4x4 projectionMatrix = camera->getProjectionMatrix();
-	const QVector3D pivotScreen3 = _viewCtrl.transformGizmoStartPivot().project(viewMatrix, projectionMatrix, viewport);
-	const QVector3D axisEndWorld = _viewCtrl.transformGizmoStartPivot() +
-		(_viewCtrl.transformGizmoDragAxis() * _viewCtrl.transformGizmoDragScale());
-	const QVector3D axisEndScreen3 = axisEndWorld.project(viewMatrix, projectionMatrix, viewport);
-
-	const QVector2D pivotScreen(pivotScreen3.x(), pivotScreen3.y());
-	const QVector2D axisScreen = QVector2D(axisEndScreen3.x(), axisEndScreen3.y()) - pivotScreen;
-	const float axisScreenLength = axisScreen.length();
-	if (axisScreenLength <= 1.0e-4f)
-		return;
-
-	const QVector2D axisScreenDir = axisScreen / axisScreenLength;
-	const QVector2D mouseDelta = QVector2D(pixel.x() - _viewCtrl.transformGizmoDragStartPixel().x(),
-		_viewCtrl.transformGizmoDragStartPixel().y() - pixel.y());
-	const float projectedPixels = QVector2D::dotProduct(mouseDelta, axisScreenDir);
-	const float uniformFactor = (std::max)(0.01f, 1.0f + (projectedPixels / axisScreenLength));
-
-	if (_viewCtrl.transformGizmoUniformScaling())
-	{
-		_viewCtrl.setTransformGizmoCurrentScaleDelta(QVector3D(uniformFactor, uniformFactor, uniformFactor));
-	}
-	else if (_viewCtrl.transformGizmoDragAxis().x() > 0.5f)
-	{
-		_viewCtrl.setTransformGizmoCurrentScaleDelta(QVector3D(uniformFactor, 1.0f, 1.0f));
-	}
-	else if (_viewCtrl.transformGizmoDragAxis().y() > 0.5f)
-	{
-		_viewCtrl.setTransformGizmoCurrentScaleDelta(QVector3D(1.0f, uniformFactor, 1.0f));
-	}
-	else
-	{
-		_viewCtrl.setTransformGizmoCurrentScaleDelta(QVector3D(1.0f, 1.0f, uniformFactor));
-	}
-
-	for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-	{
-		const int id = it.key();
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-		{
-			const TransformState& startState = it.value();
-			QVector3D scaledTranslation = startState.translation;
-			QVector3D scaledScale = startState.scale;
-
-			if (_viewCtrl.transformGizmoUniformScaling())
-			{
-				scaledTranslation = _viewCtrl.transformGizmoStartPivot() +
-					(startState.translation - _viewCtrl.transformGizmoStartPivot()) * uniformFactor;
-				scaledScale = startState.scale * uniformFactor;
-			}
-			else if (_viewCtrl.transformGizmoDragAxis().x() > 0.5f)
-			{
-				scaledTranslation.setX(_viewCtrl.transformGizmoStartPivot().x() +
-					(startState.translation.x() - _viewCtrl.transformGizmoStartPivot().x()) * uniformFactor);
-				scaledScale.setX(startState.scale.x() * uniformFactor);
-			}
-			else if (_viewCtrl.transformGizmoDragAxis().y() > 0.5f)
-			{
-				scaledTranslation.setY(_viewCtrl.transformGizmoStartPivot().y() +
-					(startState.translation.y() - _viewCtrl.transformGizmoStartPivot().y()) * uniformFactor);
-				scaledScale.setY(startState.scale.y() * uniformFactor);
-			}
-			else
-			{
-				scaledTranslation.setZ(_viewCtrl.transformGizmoStartPivot().z() +
-					(startState.translation.z() - _viewCtrl.transformGizmoStartPivot().z()) * uniformFactor);
-				scaledScale.setZ(startState.scale.z() * uniformFactor);
-			}
-
-			mesh->setTranslationFast(scaledTranslation);
-			if (startState.hasExactRotation)
-				mesh->setRotationQuaternionFast(startState.rotationQuat, startState.rotation);
-			else
-				mesh->setRotationFast(startState.rotation);
-			mesh->setScalingFast(scaledScale);
-		}
-	}
-
-	if (_viewer->tabWidgetVizAttribs->currentIndex() == 1)
-	{
-		_viewer->objectTransformPanel->setScaleValues(_viewCtrl.transformGizmoCurrentScaleDelta());
-	}
-
-	_renderCtrl.setShadowMapNeedsInitialization(true);
-	update();
+	if (_viewer)
+		_viewer->updateTransformationValues();
 }
-
-void ViewportWidget::finishTransformGizmoScaleDrag(bool commit)
-{
-	if (!_viewCtrl.transformGizmoScaling())
-		return;
-
-	_viewCtrl.setTransformGizmoScaling(false);
-	_viewCtrl.setTransformGizmoUniformScaling(false);
-
-	if (!_viewer || _viewCtrl.transformGizmoStartStates().isEmpty())
-		return;
-
-	QMap<QUuid, TransformState> oldStatesByUuid;
-	QMap<QUuid, TransformState> newStatesByUuid;
-
-	for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-	{
-		const int id = it.key();
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		SceneMesh* mesh = _sceneRuntime.meshAt(id);
-		if (!mesh)
-			continue;
-
-		const QUuid uuid = getUuidByIndex(id);
-		if (uuid.isNull())
-			continue;
-
-		oldStatesByUuid.insert(uuid, it.value());
-		newStatesByUuid.insert(uuid, TransformState(
-			mesh->getTranslation(),
-			mesh->getRotation(),
-			mesh->getScaling(),
-			mesh->getRotationQuaternion()));
-	}
-
-	const QVector3D scaleDelta = _viewCtrl.transformGizmoCurrentScaleDelta() - QVector3D(1.0f, 1.0f, 1.0f);
-	const bool scaled = scaleDelta.lengthSquared() > 1.0e-8f;
-
-	if (_explodedViewCtrl.isManualPlacementActive())
-	{
-		update();
-	}
-	else if (commit && scaled && !oldStatesByUuid.isEmpty())
-	{
-		_viewer->getUndoStack()->push(new TransformCommand(
-			_viewer, this, oldStatesByUuid, newStatesByUuid, tr("Scale Selection"), false));
-	}
-	else
-	{
-		for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-		{
-			const int id = it.key();
-			if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-				continue;
-
-			if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-			{
-				const TransformState& startState = it.value();
-				mesh->setTranslation(startState.translation);
-				if (startState.hasExactRotation)
-					mesh->setRotationQuaternion(startState.rotationQuat, startState.rotation);
-				else
-					mesh->setRotation(startState.rotation);
-				mesh->setScaling(startState.scale);
-			}
-		}
-		update();
-	}
-
-	_viewCtrl.resetTransformGizmoDragSession();
-	_viewer->updateTransformationValues();
-}
-
-bool ViewportWidget::beginTransformGizmoRotationDrag(TransformGizmo::Handle handle, const QPoint& pixel)
-{
-	if (!_viewCtrl.transformGizmoRequested() || !_transformGizmo || !_viewer)
-		return false;
-
-	QVector3D axis;
-	switch (handle)
-	{
-	case TransformGizmo::Handle::RotateXY:
-		axis = QVector3D(0.0f, 0.0f, 1.0f);
-		break;
-	case TransformGizmo::Handle::RotateYZ:
-		axis = QVector3D(1.0f, 0.0f, 0.0f);
-		break;
-	case TransformGizmo::Handle::RotateZX:
-		axis = QVector3D(0.0f, 1.0f, 0.0f);
-		break;
-	default:
-		return false;
-	}
-
-	const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
-	const Camera* camera = getCameraForPoint(pixel);
-	if (!camera)
-		return false;
-
-	QVector3D rayOrigin;
-	QVector3D rayDir;
-	if (!ViewportInteractionController::convertPixelToRay(pixel, viewport, height(), camera->getViewMatrix(), camera->getProjectionMatrix(), rayOrigin, rayDir))
-		return false;
-
-	const BoundingSphere selectionSphere = computeTransformGizmoSelectionSphere();
-	const QVector3D pivot = selectionSphere.getCenter();
-	QVector3D hitPoint;
-	if (!ViewportInteractionController::intersectRayPlane(rayOrigin, rayDir, pivot, axis, hitPoint))
-		return false;
-
-	QVector3D startVector = hitPoint - pivot;
-	if (startVector.lengthSquared() <= 1.0e-8f)
-		return false;
-	startVector.normalize();
-
-	_viewCtrl.setTransformGizmoMode(false, false, false, true);
-	_viewCtrl.setTransformGizmoDragStartPixel(pixel);
-	_viewCtrl.setTransformGizmoRotationPlaneNormal(axis);
-	_viewCtrl.setTransformGizmoRotationStartVector(startVector);
-	_viewCtrl.setTransformGizmoStartPivot(pivot);
-	_viewCtrl.resetTransformGizmoDragSession();
-	if (_explodedViewCtrl.isManualPlacementActive())
-	{
-		_explodedViewCtrl.setManualDragStartRotationQuat(_explodedViewCtrl.manualSessionRotationQuat());
-		_explodedViewCtrl.setManualDragStartRotationEuler(_explodedViewCtrl.manualSessionRotationEuler());
-	}
-
-	for (int id : activeTransformGizmoSelectionIds())
-	{
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-		{
-			_viewCtrl.transformGizmoStartStates()[id] = TransformState(
-				mesh->getTranslation(),
-				mesh->getRotation(),
-				mesh->getScaling(),
-				mesh->getRotationQuaternion());
-			_viewCtrl.transformGizmoStartCenters()[id] = mesh->getBoundingSphere().getCenter();
-			_viewCtrl.transformGizmoStartMatrices()[id] = mesh->getTransformation();
-		}
-	}
-
-	if (_viewer->tabWidgetVizAttribs->currentIndex() == 1)
-	{
-		_viewer->objectTransformPanel->setRotationValues(QVector3D(0.0f, 0.0f, 0.0f));
-	}
-
-	return !_viewCtrl.transformGizmoStartStates().isEmpty();
-}
-
-void ViewportWidget::updateTransformGizmoRotationDrag(const QPoint& pixel)
-{
-	if (!_viewCtrl.transformGizmoRotating() || !_viewer || _viewCtrl.transformGizmoStartStates().isEmpty())
-		return;
-
-	const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
-	const Camera* camera = getCameraForPoint(pixel);
-	if (!camera)
-		return;
-
-	QVector3D rayOrigin;
-	QVector3D rayDir;
-	if (!ViewportInteractionController::convertPixelToRay(pixel, viewport, height(), camera->getViewMatrix(), camera->getProjectionMatrix(), rayOrigin, rayDir))
-		return;
-
-	QVector3D hitPoint;
-	if (!ViewportInteractionController::intersectRayPlane(rayOrigin, rayDir, _viewCtrl.transformGizmoStartPivot(),
-		_viewCtrl.transformGizmoRotationPlaneNormal(), hitPoint))
-		return;
-
-	QVector3D currentVector = hitPoint - _viewCtrl.transformGizmoStartPivot();
-	if (currentVector.lengthSquared() <= 1.0e-8f)
-		return;
-	currentVector.normalize();
-
-	const QVector3D crossVec = QVector3D::crossProduct(_viewCtrl.transformGizmoRotationStartVector(), currentVector);
-	const float sinAngle = QVector3D::dotProduct(_viewCtrl.transformGizmoRotationPlaneNormal(), crossVec);
-	const float cosAngle = QVector3D::dotProduct(_viewCtrl.transformGizmoRotationStartVector(), currentVector);
-	const float angleDegrees = qRadiansToDegrees(std::atan2(sinAngle, cosAngle));
-
-	if (_viewCtrl.transformGizmoRotationPlaneNormal().x() > 0.5f)
-		_viewCtrl.setTransformGizmoCurrentRotationDelta(QVector3D(angleDegrees, 0.0f, 0.0f));
-	else if (_viewCtrl.transformGizmoRotationPlaneNormal().y() > 0.5f)
-		_viewCtrl.setTransformGizmoCurrentRotationDelta(QVector3D(0.0f, angleDegrees, 0.0f));
-	else
-		_viewCtrl.setTransformGizmoCurrentRotationDelta(QVector3D(0.0f, 0.0f, angleDegrees));
-
-	for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-	{
-		const int id = it.key();
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-		{
-			const TransformState& startState = it.value();
-			QMatrix4x4 deltaMatrix;
-			deltaMatrix.setToIdentity();
-			deltaMatrix.translate(_viewCtrl.transformGizmoStartPivot());
-			deltaMatrix.rotate(angleDegrees, _viewCtrl.transformGizmoRotationPlaneNormal());
-			deltaMatrix.translate(-_viewCtrl.transformGizmoStartPivot());
-
-			QMatrix4x4 rotationOnlyMatrix;
-			rotationOnlyMatrix.setToIdentity();
-			rotationOnlyMatrix.rotate(angleDegrees, _viewCtrl.transformGizmoRotationPlaneNormal());
-			const QMatrix4x4 startMatrix = _viewCtrl.transformGizmoStartMatrices().value(
-				id, _explodedViewCtrl.isManualPlacementActive() ? mesh->getExplodedViewTransformation() : mesh->getTransformation());
-			const QMatrix4x4 combinedMatrix = deltaMatrix * startMatrix;
-			const QVector3D exactTranslation(
-				combinedMatrix(0, 3),
-				combinedMatrix(1, 3),
-				combinedMatrix(2, 3));
-
-			const QQuaternion deltaQuat =
-				QQuaternion::fromRotationMatrix(rotationOnlyMatrix.toGenericMatrix<3, 3>()).normalized();
-			const QQuaternion exactRotationQuat = startState.hasExactRotation
-				? (deltaQuat * startState.rotationQuat).normalized()
-				: deltaQuat;
-			QMatrix4x4 displayRotationMatrix;
-			displayRotationMatrix.setToIdentity();
-			displayRotationMatrix.rotate(exactRotationQuat);
-			const QVector3D displayRotation = MeshMathUtils::extractMeshRotationFromMatrix(displayRotationMatrix);
-			if (_explodedViewCtrl.isManualPlacementActive())
-			{
-				mesh->setExplodedViewTranslationFast(exactTranslation);
-				mesh->setExplodedViewRotationQuaternionFast(exactRotationQuat, displayRotation);
-				mesh->setExplodedViewScalingFast(startState.scale);
-			}
-			else
-			{
-				mesh->setTranslationFast(exactTranslation);
-				mesh->setRotationQuaternionFast(exactRotationQuat, displayRotation);
-				mesh->setScalingFast(startState.scale);
-			}
-		}
-	}
-
-	if (_viewer->tabWidgetVizAttribs->currentIndex() == 1)
-	{
-		_viewer->objectTransformPanel->setRotationValues(_viewCtrl.transformGizmoCurrentRotationDelta());
-	}
-	if (_explodedViewCtrl.isManualPlacementActive())
-	{
-		QMatrix4x4 rotationOnlyMatrix;
-		rotationOnlyMatrix.setToIdentity();
-		rotationOnlyMatrix.rotate(angleDegrees, _viewCtrl.transformGizmoRotationPlaneNormal());
-		const QQuaternion deltaQuat =
-			QQuaternion::fromRotationMatrix(rotationOnlyMatrix.toGenericMatrix<3, 3>()).normalized();
-		_explodedViewCtrl.setManualSessionRotationQuat(
-			(deltaQuat * _explodedViewCtrl.manualDragStartRotationQuat()).normalized());
-
-		QMatrix4x4 sessionRotationMatrix;
-		sessionRotationMatrix.setToIdentity();
-		sessionRotationMatrix.rotate(_explodedViewCtrl.manualSessionRotationQuat());
-		_explodedViewCtrl.setManualSessionRotationEuler(
-			MeshMathUtils::extractMeshRotationFromMatrix(sessionRotationMatrix));
-		emit explodedViewManualPlacementChanged();
-	}
-
-	_renderCtrl.setShadowMapNeedsInitialization(true);
-	update();
-}
-
-void ViewportWidget::finishTransformGizmoRotationDrag(bool commit)
-{
-	if (!_viewCtrl.transformGizmoRotating())
-		return;
-
-	_viewCtrl.setTransformGizmoRotating(false);
-
-	if (!_viewer || _viewCtrl.transformGizmoStartStates().isEmpty())
-		return;
-
-	QMap<QUuid, TransformState> oldStatesByUuid;
-	QMap<QUuid, TransformState> newStatesByUuid;
-
-	for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-	{
-		const int id = it.key();
-		if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-			continue;
-
-		SceneMesh* mesh = _sceneRuntime.meshAt(id);
-		if (!mesh)
-			continue;
-
-		const QUuid uuid = getUuidByIndex(id);
-		if (uuid.isNull())
-			continue;
-
-		oldStatesByUuid.insert(uuid, it.value());
-		newStatesByUuid.insert(uuid, _explodedViewCtrl.isManualPlacementActive()
-			? ExplodedViewRuntimeController::explodedViewTransformState(mesh)
-			: TransformState(
-				mesh->getTranslation(),
-				mesh->getRotation(),
-				mesh->getScaling(),
-				mesh->getRotationQuaternion()));
-	}
-
-	const bool moved = _viewCtrl.transformGizmoCurrentRotationDelta().lengthSquared() > 1.0e-8f;
-
-	if (_explodedViewCtrl.isManualPlacementActive())
-	{
-		if (commit && moved && !oldStatesByUuid.isEmpty())
-		{
-			_viewer->getUndoStack()->push(new TransformCommand(
-				_viewer,
-				this,
-				oldStatesByUuid,
-				newStatesByUuid,
-				tr("Rotate Exploded Placement"),
-				false,
-				TransformCommand::Target::ExplodedViewTransform));
-		}
-		else if (!commit)
-		{
-			_explodedViewCtrl.setManualSessionRotationQuat(_explodedViewCtrl.manualDragStartRotationQuat());
-			_explodedViewCtrl.setManualSessionRotationEuler(_explodedViewCtrl.manualDragStartRotationEuler());
-		}
-		emit explodedViewManualPlacementChanged();
-		update();
-	}
-	else if (commit && moved && !oldStatesByUuid.isEmpty())
-	{
-		_viewer->getUndoStack()->push(new TransformCommand(
-			_viewer, this, oldStatesByUuid, newStatesByUuid, tr("Rotate Selection"), false));
-	}
-	else
-	{
-		for (auto it = _viewCtrl.transformGizmoStartStates().begin(); it != _viewCtrl.transformGizmoStartStates().end(); ++it)
-		{
-			const int id = it.key();
-			if (id < 0 || id >= static_cast<int>(_sceneRuntime.meshStore().size()))
-				continue;
-
-			if (SceneMesh* mesh = _sceneRuntime.meshAt(id))
-			{
-				const TransformState& startState = it.value();
-				if (_explodedViewCtrl.isManualPlacementActive())
-					ExplodedViewRuntimeController::applyExplodedViewTransformState(mesh, startState, false);
-				else
-				{
-					mesh->setTranslation(startState.translation);
-					if (startState.hasExactRotation)
-						mesh->setRotationQuaternion(startState.rotationQuat, startState.rotation);
-					else
-						mesh->setRotation(startState.rotation);
-					mesh->setScaling(startState.scale);
-				}
-			}
-		}
-		update();
-	}
-
-	_viewCtrl.resetTransformGizmoDragSession();
-	_viewer->updateTransformationValues();
-}
-
 void ViewportWidget::drawCornerAxis(CornerAxisPosition position, const QMatrix4x4* overrideRotationMatrix)
 {
 	const int axisSize = std::max(1, std::min(width(), height()) / 10);
@@ -13976,7 +12691,7 @@ void ViewportWidget::drawLights(Camera* camera)
 	std::vector<LightOrigin> gizmoOrigins;
 	const std::vector<GPULight> gizmoLights =
 	    _animCtrl.buildGizmoLights(_viewer ? _viewer->sceneGraph() : nullptr, &gizmoOrigins);
-	if (!camera || !_fixtureBulbGlass)
+	if (!camera || !_fixtures.bulbGlass())
 		return;
 
 	ShaderProgram* const fixtureShader = _renderCtrl.lightFixtureShader();
@@ -14040,8 +12755,8 @@ void ViewportWidget::drawLights(Camera* camera)
 		const float lampPeak = std::max({ lampColor.x(), lampColor.y(), lampColor.z(), 1e-3f });
 		const QVector3D lampGlow = lampColor / lampPeak * 0.95f;
 		const QMatrix4x4 lampFrame = fixtureFrame(lampPosition, -sceneUp, sceneUp, fixtureScale(lampPosition));
-		drawPart(_fixtureBulbGlass, lampFrame, 1, lampGlow);
-		drawPart(_fixtureBulbBase, lampFrame, 0, lampColor, housingColor);
+		drawPart(_fixtures.bulbGlass(), lampFrame, 1, lampGlow);
+		drawPart(_fixtures.bulbBase(), lampFrame, 0, lampColor, housingColor);
 		shades.push_back({ lampFrame, lampColor });
 		halos.push_back({ lampFrame, lampGlow });
 	}
@@ -14083,7 +12798,7 @@ void ViewportWidget::drawLights(Camera* camera)
 			// light comes from, so several directional lights do not collapse at the origin; its arrow points along the light.
 			const QVector3D markerPos = sceneCenter - dir * (sceneRadius * 1.3f);
 			const QMatrix4x4 frame = fixtureFrame(markerPos, dir, sceneUp, fixtureScale(markerPos));
-			drawPart(_fixtureSunHead, frame, 1, glowColor);
+			drawPart(_fixtures.sunHead(), frame, 1, glowColor);
 			// A glow around the head: the bulb halo sphere (radius 1), scaled up so it reaches past the rays.
 			QMatrix4x4 haloFrame = frame;
 			haloFrame.scale(1.44f);
@@ -14096,8 +12811,8 @@ void ViewportWidget::drawLights(Camera* camera)
 			const QVector3D position(light.position.x, light.position.y, light.position.z);
 			const float scale = fixtureScale(position);
 			const QMatrix4x4 frame = fixtureFrame(position, dir, sceneUp, scale);
-			drawPart(_fixtureSpotBody, frame, 0, emissiveColor, housing);
-			drawPart(_fixtureSpotLens, frame, 1, glowColor);
+			drawPart(_fixtures.spotBody(), frame, 0, emissiveColor, housing);
+			drawPart(_fixtures.spotLens(), frame, 1, glowColor);
 
 			// The beam is shown only while the spot is selected. It is drawn in world size, after the fixtures: its length is the
 			// light's range, limited to the scene.
@@ -14119,8 +12834,8 @@ void ViewportWidget::drawLights(Camera* camera)
 		{
 			const QVector3D position(light.position.x, light.position.y, light.position.z);
 			const QMatrix4x4 frame = fixtureFrame(position, sceneUp, sceneUp, fixtureScale(position));
-			drawPart(_fixtureBulbGlass, frame, 1, glowColor);
-			drawPart(_fixtureBulbBase, frame, 0, emissiveColor, housing);
+			drawPart(_fixtures.bulbGlass(), frame, 1, glowColor);
+			drawPart(_fixtures.bulbBase(), frame, 0, emissiveColor, housing);
 			halos.push_back({ frame, glowColor });
 			if (selected)
 				selectionRings.push_back({ position, fixtureScale(position) * 1.9f });
@@ -14135,7 +12850,7 @@ void ViewportWidget::drawLights(Camera* camera)
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glDepthMask(GL_FALSE);
 		for (const HaloDraw& shade : shades)
-			drawPart(_fixtureLampShade, shade.model, 5, shade.color, QVector3D(0.62f, 0.64f, 0.70f));
+			drawPart(_fixtures.lampShade(), shade.model, 5, shade.color, QVector3D(0.62f, 0.64f, 0.70f));
 		glDepthMask(GL_TRUE);
 		if (!blendWasEnabled)
 			glDisable(GL_BLEND);
@@ -14149,7 +12864,7 @@ void ViewportWidget::drawLights(Camera* camera)
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 		glDepthMask(GL_FALSE);
 		for (const HaloDraw& halo : halos)
-			drawPart(_fixtureBulbHalo, halo.model, 3, halo.color);
+			drawPart(_fixtures.bulbHalo(), halo.model, 3, halo.color);
 		glDepthMask(GL_TRUE);
 		if (!blendWasEnabled)
 			glDisable(GL_BLEND);
@@ -14158,8 +12873,8 @@ void ViewportWidget::drawLights(Camera* camera)
 	glLineWidth(1.0f);
 	for (const BeamDraw& beam : beams)
 	{
-		drawPart(_fixtureBeamCone, beam.outer, 2, beam.color);
-		drawPart(_fixtureBeamRim, beam.inner, 2, beam.color);
+		drawPart(_fixtures.beamCone(), beam.outer, 2, beam.color);
+		drawPart(_fixtures.beamRim(), beam.inner, 2, beam.color);
 	}
 
 	// The beam's glow: the outer cone as a translucent additive surface fading away from the lens, drawn after the lines.
@@ -14170,7 +12885,7 @@ void ViewportWidget::drawLights(Camera* camera)
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 		glDepthMask(GL_FALSE);
 		for (const BeamDraw& beam : beams)
-			drawPart(_fixtureBeamFill, beam.outer, 4, beam.color / 0.55f);
+			drawPart(_fixtures.beamFill(), beam.outer, 4, beam.color / 0.55f);
 		glDepthMask(GL_TRUE);
 		if (!blendWasEnabled)
 			glDisable(GL_BLEND);
@@ -14193,7 +12908,7 @@ void ViewportWidget::drawLights(Camera* camera)
 			frame.setColumn(1, QVector4D(up * ring.radius, 0.0f));
 			frame.setColumn(2, QVector4D(back * ring.radius, 0.0f));
 			frame.setColumn(3, QVector4D(ring.position - back * ring.radius, 1.0f));
-			drawPart(_fixtureBeamRim, frame, 2, QVector3D(0.35f, 0.75f, 1.0f));
+			drawPart(_fixtures.beamRim(), frame, 2, QVector3D(0.35f, 0.75f, 1.0f));
 		}
 		if (depthWasEnabled)
 			glEnable(GL_DEPTH_TEST);
@@ -14411,7 +13126,7 @@ void ViewportWidget::render(Camera* camera)
 
 	// --- 3) Ground ---
 	// Capping is a default preference; it must not hide ground without an active cut.
-	if (_realismEnabled &&
+	if (_display.realism() &&
 		_renderCtrl.groundMode() != GroundMode::None && !cappedClippingActive &&
 		!_sceneRuntime.meshStore().empty() &&
 		camera != _orthoViewsCamera)
@@ -14531,7 +13246,7 @@ void ViewportWidget::render(Camera* camera)
 		camera == _primaryCamera && _rtInteractionCtrl->armed()
 		&& (_rayTracedInteractiveActive || !_rayTracedIdleTimer->isActive())
 		&& _rtPresenter.hasFrame()
-		&& !_viewCtrl.multiViewActive() && !_compareActive;
+		&& !_viewCtrl.multiViewActive() && !_compare.active();
 	// Fixtures are editing aids: never in an exported image (offline render, report, sheet capture).
 	if (_renderCtrl.showLights() && !lightsDrawnAfterRayTrace && !_capturingCleanFrame) drawLights(camera);
 	if (profileRendering)
@@ -14787,16 +13502,7 @@ void ViewportWidget::beginFrameGpuTimer()
 	collectPassGpuTimers();
 	if (RenderableMesh::renderDiagnosticsEnabled())
 	{
-		const char* name = "other";
-		switch (_displayMode)
-		{
-		case DisplayMode::SHADED:            name = "Shaded"; break;
-		case DisplayMode::HOLLOW_MESH:       name = "HollowMesh"; break;
-		case DisplayMode::MESH_EDGES:        name = "MeshEdges"; break;
-		case DisplayMode::WIREFRAME:         name = "Wireframe"; break;
-		case DisplayMode::SHADED_WITH_EDGES: name = "ShadedWithEdges"; break;
-		default: break;
-		}
+		const char* name = _display.diagnosticName();
 		RenderableMesh::recordDisplayModeName(QString::fromLatin1(name));
 	}
 
@@ -14852,13 +13558,7 @@ void ViewportWidget::renderToShadowBuffer()
 	const bool flaggedBeforeCheck = _renderCtrl.shadowMapNeedsInitialization();
 	if (!_renderCtrl.shadowMapNeedsInitialization())
 	{
-		const auto differs = [](const QVector3D& a, const QVector3D& b, float scale) {
-			return (a - b).length() > 1e-4f * std::max(1.0f, scale);
-		};
-		if (_shadowInputRadius < 0.0f
-			|| differs(lightNow, _shadowInputLight, lightNow.length())
-			|| differs(centerNow, _shadowInputCenter, radiusNow)
-			|| std::fabs(radiusNow - _shadowInputRadius) > 1e-4f * std::max(1.0f, radiusNow))
+		if (_shadowInputs.stale(lightNow, centerNow, radiusNow))
 			_renderCtrl.setShadowMapNeedsInitialization(true);
 	}
 	if (!_renderCtrl.shadowMapNeedsInitialization())
@@ -14867,13 +13567,11 @@ void ViewportWidget::renderToShadowBuffer()
 	if (lightDiagnosticsEnabled())
 		qDebug().noquote() << QStringLiteral("[LightDiag] shadow pass (%1): previous inputs light=(%2, %3, %4) radius=%5, now light=(%6, %7, %8) radius=%9")
 			.arg(flaggedBeforeCheck ? QStringLiteral("flag was set") : QStringLiteral("inputs changed"))
-			.arg(_shadowInputLight.x(), 0, 'f', 4).arg(_shadowInputLight.y(), 0, 'f', 4).arg(_shadowInputLight.z(), 0, 'f', 4)
-			.arg(static_cast<double>(_shadowInputRadius), 0, 'f', 4)
+			.arg(_shadowInputs.light().x(), 0, 'f', 4).arg(_shadowInputs.light().y(), 0, 'f', 4).arg(_shadowInputs.light().z(), 0, 'f', 4)
+			.arg(static_cast<double>(_shadowInputs.radius()), 0, 'f', 4)
 			.arg(lightNow.x(), 0, 'f', 4).arg(lightNow.y(), 0, 'f', 4).arg(lightNow.z(), 0, 'f', 4)
 			.arg(static_cast<double>(radiusNow), 0, 'f', 4);
-	_shadowInputLight = lightNow;
-	_shadowInputCenter = centerNow;
-	_shadowInputRadius = radiusNow;
+	_shadowInputs.record(lightNow, centerNow, radiusNow);
 
 	// Restore the caller's target, which can be an offscreen sheet.
 	GLint drawFramebuffer = 0;
@@ -15105,7 +13803,7 @@ void ViewportWidget::renderMeshWithDisplayMode(SceneMesh* mesh, DisplayMode mode
 		// coming from the overlay, not from lighting. Zebra-stripe doesn't
 		// need this exclusion - it only reads pre-existing v_normal/v_position
 		// varyings both programs already carry, no new attribute involved.
-		if (_shadingNormalMode == ShadingNormalMode::FLAT &&
+		if (_display.flatNormals() &&
 			_renderCtrl.fgFlatShader() && _renderCtrl.fgFlatShader()->isLinked() &&
 			mesh->getPrimitiveMode() == GL_TRIANGLES &&
 			mesh->prog() == _renderCtrl.fgShader() &&
@@ -15197,34 +13895,29 @@ bool ViewportWidget::setWireBackgroundUniforms(bool enable)
 	}
 	// The background exactly as the last gradientBackground() call drew it (Solid, swapped visibility, white capture, the compare and
 	// multi-view panes all go through it), so the shader and the picture cannot disagree.
-	const auto luma = [](const QVector3D& c) { return 0.2126f * c.x() + 0.7152f * c.y() + 0.0722f * c.z(); };
-	const float lumTop = luma(_wireBgTop), lumBottom = luma(_wireBgBottom);
-	// A gradient that spans mid-grey (dark end below 0.35, light end above 0.65) leaves no single line colour that contrasts along
-	// the whole line: the caller draws a halo under the lines instead and the per-fragment push is off.
-	if (std::min(lumTop, lumBottom) < 0.35f && std::max(lumTop, lumBottom) > 0.65f)
+	// A gradient that spans mid-grey leaves no single line colour that contrasts along the whole line: the caller draws a halo under the
+	// lines instead and the per-fragment push is off.
+	if (_wireBg.spansMidGrey())
 	{
 		// The halo is a wider copy of each line; a context that only draws one-pixel lines cannot show it, so the per-fragment
 		// push below stays on as the fallback there (one side for the whole screen, with the faint zone where the gradient crosses).
-		if (_wireMaxLineWidth <= 0.0f)
+		if (!_wireBg.maxLineWidthKnown())
 		{
 			GLfloat range[2] = { 1.0f, 1.0f };
 			glGetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, range);
-			_wireMaxLineWidth = std::max(range[1], 1.0f);
+			_wireBg.setMaxLineWidth(range[1]);
 		}
-		if (_wireMaxLineWidth >= 3.0f)
+		if (_wireBg.canDrawHalo())
 		{
 			prog->setUniformValue("wireBgStyle", -1);
 			return true;
 		}
 	}
-	prog->setUniformValue("wireBgStyle", _wireBgStyle);
-	// One side for the whole screen. Lines are mostly darker than a mid-grey background, so those backgrounds push darker (the
-	// 0.4 limit; at exactly 0.5 the lines used to sit on the wrong side and stayed dull).
-	prog->setUniformValue("wireBgDarker", (lumTop + lumBottom) * 0.5f > 0.4f);
-	prog->setUniformValue("wireBgTop", _wireBgTop);
-	prog->setUniformValue("wireBgBottom", _wireBgBottom);
-	prog->setUniformValue("wireBgViewport", QVector2D(float(width()), float(height())));
-	return false;
+	prog->setUniformValue("wireBgStyle", _wireBg.style());
+	prog->setUniformValue("wireBgDarker", _wireBg.pushDarker());
+	prog->setUniformValue("wireBgTop", _wireBg.top());
+	prog->setUniformValue("wireBgBottom", _wireBg.bottom());
+	prog->setUniformValue("wireBgViewport", QVector2D(float(width()), float(height())));	return false;
 }
 
 void ViewportWidget::drawWireHalo(float lineWidth, const std::function<void()>& drawAll)
@@ -15261,9 +13954,7 @@ void ViewportWidget::drawWireHalo(float lineWidth, const std::function<void()>& 
 void ViewportWidget::gradientBackground(float top_r, float top_g, float top_b, float top_a,
 	float bot_r, float bot_g, float bot_b, float bot_a, int gradientStyle)
 {
-	_wireBgTop = QVector3D(top_r, top_g, top_b);
-	_wireBgBottom = QVector3D(bot_r, bot_g, bot_b);
-	_wireBgStyle = gradientStyle;
+	_wireBg.set(QVector3D(top_r, top_g, top_b), QVector3D(bot_r, bot_g, bot_b), gradientStyle);
 	glViewport(0, 0, width(), height());
 	if (!_renderCtrl.bgVAO().isCreated())
 	{
@@ -16083,7 +14774,7 @@ void ViewportWidget::setSeamMarkingToolArmed(bool armed)
 
 void ViewportWidget::setLassoToolArmed(bool armed)
 {
-	if (_lassoToolArmed == armed)
+	if (_lasso.armed() == armed)
 		return;
 
 	// Mutual exclusivity with the Measure/Annotate/Mark-Seams/Eyedropper
@@ -16101,15 +14792,8 @@ void ViewportWidget::setLassoToolArmed(bool armed)
 		setColorPickArmed(false);
 		setSimulationChartPickArmed(false);
 	}
-	else
-	{
-		_lassoPoints.clear();
-		_lassoDragging = false;
-		if (_lassoOverlay)
-			_lassoOverlay->hide();
-	}
 
-	_lassoToolArmed = armed;
+	_lasso.setArmed(armed);
 	emit lassoToolArmedChanged(armed);
 }
 
@@ -16117,7 +14801,7 @@ void ViewportWidget::setEyedropperArmed(bool armed)
 {
 	if (armed)
 	{
-		if (_eyedropperPhase != EyedropperPhase::Idle)
+		if (_eyedropper.phase() != EyedropperPhase::Idle)
 			return; // already armed, no-op
 
 		// Mutual exclusivity with the Measure/Annotate/Mark-Seams/Lasso
@@ -16135,25 +14819,22 @@ void ViewportWidget::setEyedropperArmed(bool armed)
 
 		if (_selectionManager)
 		{
-			_savedHoverHighlightModeBeforeEyedropper = _selectionManager->getHoverMode();
+			_eyedropper.setSavedHoverMode(_selectionManager->getHoverMode());
 			_selectionManager->setHoverHighlightMode(HoverHighlightMode::Disabled);
 		}
 
-		_eyedropperPhase = EyedropperPhase::AwaitingSample;
+		_eyedropper.arm();
 		setCursor(makeIconCursor(":/icons/res/eye_dropper.png", 48, devicePixelRatioF(), 12, 37));
 	}
 	else
 	{
-		if (_eyedropperPhase == EyedropperPhase::Idle)
+		if (_eyedropper.phase() == EyedropperPhase::Idle)
 			return;
 
 		if (_selectionManager)
-			_selectionManager->setHoverHighlightMode(_savedHoverHighlightModeBeforeEyedropper);
+			_selectionManager->setHoverHighlightMode(_eyedropper.savedHoverMode());
 
-		_eyedropperPhase = EyedropperPhase::Idle;
-		_eyedropperStrokeTargets.clear();
-		_eyedropperSampleMeshUuid = QUuid();
-		_eyedropperBrushGestureActive = false;
+		_eyedropper.disarm();
 		setCursor(QCursor(Qt::ArrowCursor));
 	}
 
@@ -16162,7 +14843,7 @@ void ViewportWidget::setEyedropperArmed(bool armed)
 
 void ViewportWidget::setColorPickArmed(bool armed)
 {
-	if (_colorPickArmed == armed)
+	if (_colorPick.armed() == armed)
 		return;
 
 	if (armed)
@@ -16182,7 +14863,7 @@ void ViewportWidget::setColorPickArmed(bool armed)
 
 		if (_selectionManager)
 		{
-			_savedHoverHighlightModeBeforeColorPick = _selectionManager->getHoverMode();
+			_colorPick.setSavedHoverMode(_selectionManager->getHoverMode());
 			_selectionManager->setHoverHighlightMode(HoverHighlightMode::Disabled);
 		}
 
@@ -16191,11 +14872,11 @@ void ViewportWidget::setColorPickArmed(bool armed)
 	else
 	{
 		if (_selectionManager)
-			_selectionManager->setHoverHighlightMode(_savedHoverHighlightModeBeforeColorPick);
+			_selectionManager->setHoverHighlightMode(_colorPick.savedHoverMode());
 		setCursor(QCursor(Qt::ArrowCursor));
 	}
 
-	_colorPickArmed = armed;
+	_colorPick.setArmed(armed);
 	emit colorPickArmedChanged(armed);
 }
 
@@ -16203,16 +14884,14 @@ void ViewportWidget::setSimulationChartPickArmed(bool armed, int pointsNeeded, s
 {
 	if (!armed)
 	{
-		if (!_simulationChartPickArmed)
+		if (!_chartPick.armed())
 			return;
-		_simulationChartPickedPoints.clear();
-		_simulationChartPickMeshFilter = {};
-		_simulationChartPickMeshUuid = QUuid();
+		_chartPick.clearRequest();
 		if (_selectionManager)
-			_selectionManager->setHoverHighlightMode(_savedHoverHighlightModeBeforeChartPick);
+			_selectionManager->setHoverHighlightMode(_chartPick.savedHoverMode());
 		setCursor(QCursor(Qt::ArrowCursor));
 		MainWindow::showStatusMessage(QString(), 1);
-		_simulationChartPickArmed = false;
+		_chartPick.setArmed(false);
 		emit simulationChartPickArmedChanged(false);
 		return;
 	}
@@ -16220,7 +14899,7 @@ void ViewportWidget::setSimulationChartPickArmed(bool armed, int pointsNeeded, s
 	// Entering the armed state (only once - re-arming below with new parameters while already armed does not repeat
 	// the mutual-exclusion clearing or the cursor/hover-mode save, which would otherwise save the WRONG "before"
 	// hover mode - this tool's own Disabled, not the real original).
-	if (!_simulationChartPickArmed)
+	if (!_chartPick.armed())
 	{
 		if (_measurementController)
 			_measurementController->setMeasurementTool(MeasurementTool::None, _selectionManager);
@@ -16233,22 +14912,21 @@ void ViewportWidget::setSimulationChartPickArmed(bool armed, int pointsNeeded, s
 		setColorPickArmed(false);
 		if (_selectionManager)
 		{
-			_savedHoverHighlightModeBeforeChartPick = _selectionManager->getHoverMode();
+			_chartPick.setSavedHoverMode(_selectionManager->getHoverMode());
 			_selectionManager->setHoverHighlightMode(HoverHighlightMode::Disabled);
 		}
 		setCursor(QCursor(Qt::CrossCursor));
 	}
 	// Re-arming (a caller switching targets, e.g. "plot over time" straight into "plot over line") resets these
 	// even if already armed: an old points-needed/filter/partially collected point must never leak into the new request.
-	_simulationChartPickPointsNeeded = std::max(1, pointsNeeded);
-	_simulationChartPickMeshFilter = std::move(meshFilter);
-	_simulationChartPickedPoints.clear();
-	_simulationChartPickMeshUuid = QUuid();
-	MainWindow::showStatusMessage(_simulationChartPickPointsNeeded == 1 ? tr("Click a point on the model to plot its value over time.")
+	_chartPick.setPointsNeeded(pointsNeeded);
+	_chartPick.setMeshFilter(std::move(meshFilter));
+	_chartPick.clearPick();
+	MainWindow::showStatusMessage(_chartPick.pointsNeeded() == 1 ? tr("Click a point on the model to plot its value over time.")
 	                                                                   : tr("Click the first of two points on the model to plot the field along a line."));
 
-	const bool wasArmed = _simulationChartPickArmed;
-	_simulationChartPickArmed = true;
+	const bool wasArmed = _chartPick.armed();
+	_chartPick.setArmed(true);
 	if (!wasArmed)
 		emit simulationChartPickArmedChanged(true);
 }
@@ -16257,11 +14935,11 @@ void ViewportWidget::plotOverTimeAt(const QPoint& pixel)
 {
 	// The armed click path with nothing armed: one point, no mesh filter (the caller already checked it is a result). It emits
 	// simulationChartPointsPicked() on a hit; a miss leaves nothing behind.
-	_simulationChartPickPointsNeeded = 1;
-	_simulationChartPickedPoints.clear();
-	_simulationChartPickMeshFilter = {};
+	_chartPick.setPointsNeeded(1);
+	_chartPick.clearPoints();
+	_chartPick.setMeshFilter({});
 	handleSimulationChartPickClick(pixel);
-	_simulationChartPickedPoints.clear();
+	_chartPick.clearPoints();
 }
 
 void ViewportWidget::handleSimulationChartPickClick(const QPoint& pixel)
@@ -16270,23 +14948,22 @@ void ViewportWidget::handleSimulationChartPickClick(const QPoint& pixel)
 		return;
 
 	MeshSurfaceAnchor anchor;
-	if (_compareActive)
+	if (_compare.active())
 	{
 		// Each compare pane is a shifted full-window view and can own a separate camera. Use the same coordinate and
 		// camera adjustment as compare-mode hover probing; an ordinary pick at `pixel` addresses the wrong ray here.
-		const std::vector<ComparePane> panes = _comparePanes.size() == static_cast<std::size_t>(_compareMeshes.size())
-			? _comparePanes : computeComparePanes(width(), height(), static_cast<int>(_compareMeshes.size()), _compareArrangement);
+		const std::vector<ComparePane> panes = _compare.panesFor(size());
 		const int pane = comparePaneAt(panes, pixel);
-		if (pane < 0 || pane >= _compareMeshes.size())
+		if (pane < 0 || pane >= _compare.meshes().size())
 			return;
-		const bool ownCamera = static_cast<std::size_t>(pane) < _comparePaneCameras.size();
+		const bool ownCamera = static_cast<std::size_t>(pane) < _compare.cameras().size();
 		const Camera savedCamera = *_primaryCamera;
 		if (ownCamera)
 		{
-			*_primaryCamera = _comparePaneCameras[static_cast<std::size_t>(pane)];
+			*_primaryCamera = _compare.cameras()[static_cast<std::size_t>(pane)];
 			_viewCtrl.syncMatricesFromCamera(*_primaryCamera);
 		}
-		_selectionManager->setPickOnlyMesh(_compareMeshes[pane]);
+		_selectionManager->setPickOnlyMesh(_compare.meshes()[pane]);
 		anchor = _selectionManager->pickSurfaceAnchor(pixel + panes[static_cast<std::size_t>(pane)].toWindow);
 		_selectionManager->setPickOnlyMesh(QUuid());
 		if (ownCamera)
@@ -16299,9 +14976,9 @@ void ViewportWidget::handleSimulationChartPickClick(const QPoint& pixel)
 		anchor = _selectionManager->pickSurfaceAnchor(pixel);
 	if (!anchor.isValid())
 		return; // missed - stay armed, let the user try again
-	if (_simulationChartPickMeshFilter && !_simulationChartPickMeshFilter(anchor.meshUuid))
+	if (!_chartPick.accepts(anchor.meshUuid))
 		return; // not the mesh this pick is for (a different model, or an unrelated simulation result) - stay armed
-	if (!_simulationChartPickedPoints.isEmpty() && anchor.meshUuid != _simulationChartPickMeshUuid)
+	if (!_chartPick.continuesPick(anchor.meshUuid))
 		return; // a second point landed on a different mesh than the first (the filter above would normally already
 		         // prevent this, since only one mesh can be "the active result"; guards a filter-less caller too)
 
@@ -16318,17 +14995,16 @@ void ViewportWidget::handleSimulationChartPickClick(const QPoint& pixel)
 	if (!invertible)
 		return;
 
-	_simulationChartPickMeshUuid = anchor.meshUuid;
-	_simulationChartPickedPoints.append(local.map(anchor.worldPosition));
-	if (_simulationChartPickedPoints.size() < _simulationChartPickPointsNeeded)
+	_chartPick.addPoint(anchor.meshUuid, local.map(anchor.worldPosition));
+	if (!_chartPick.complete())
 	{
 		MainWindow::showStatusMessage(tr("Click the second point to complete the line."));
 		return; // more points still needed
 	}
 	MainWindow::showStatusMessage(QString(), 1); // clear the hint (1 ms: any non-zero timeout replaces the default "stays until changed")
 
-	const QUuid meshUuid = _simulationChartPickMeshUuid;
-	const QVector<QVector3D> points = _simulationChartPickedPoints;
+	const QUuid meshUuid = _chartPick.mesh();
+	const QVector<QVector3D> points = _chartPick.points();
 	setSimulationChartPickArmed(false); // done: disarm before emitting, so a connected slot can re-arm for another pick
 	emit simulationChartPointsPicked(meshUuid, points);
 }
@@ -16351,17 +15027,17 @@ void ViewportWidget::handleColorPickClick(const QPoint& pixel)
 
 void ViewportWidget::restoreArmedToolCursor()
 {
-	if (_colorPickArmed)
+	if (_colorPick.armed())
 	{
 		setCursor(makeIconCursor(":/icons/res/eye_dropper.png", 48, devicePixelRatioF(), 12, 37));
 		return;
 	}
-	if (_plot3DNotePlaceArmed)
+	if (_plot3DNotes.placementArmed())
 	{
 		setCursor(QCursor(Qt::CrossCursor));
 		return;
 	}
-	if (_simulationChartPickArmed)
+	if (_chartPick.armed())
 	{
 		// Same bug class as the gizmo-hover/drag-end comments above: this switch did not know about chart picking at
 		// all, so any of the several call sites that "restore whichever cursor the current armed tool wants" fell
@@ -16371,7 +15047,7 @@ void ViewportWidget::restoreArmedToolCursor()
 		return;
 	}
 
-	switch (_eyedropperPhase)
+	switch (_eyedropper.phase())
 	{
 	case EyedropperPhase::AwaitingSample:
 		setCursor(makeIconCursor(":/icons/res/eye_dropper.png", 48, devicePixelRatioF(), 12, 37));
@@ -16398,14 +15074,10 @@ void ViewportWidget::handleEyedropperSampleClick(const QPoint& pixel)
 	if (!mesh)
 		return;
 
-	_eyedropperMaterial = mesh->getMaterial();
-	_eyedropperSampleMeshUuid = anchor.meshUuid;
-	_eyedropperPhase = EyedropperPhase::Brushing;
-	_eyedropperStrokeTargets.clear();
-	_eyedropperBrushGestureActive = false; // painting starts on the NEXT press, not this one's own trailing motion
+	_eyedropper.startBrushing(mesh->getMaterial(), anchor.meshUuid); // painting starts on the NEXT press, not this one's own trailing motion
 	setCursor(makeIconCursor(":/icons/res/paint_brush.png", 48, devicePixelRatioF(), 6, 40));
 
-	emit eyedropperMaterialSampled(_eyedropperMaterial, mesh->getName());
+	emit eyedropperMaterialSampled(_eyedropper.material(), mesh->getName());
 }
 
 void ViewportWidget::eyedropperBrushAt(const QPoint& pixel)
@@ -16416,10 +15088,9 @@ void ViewportWidget::eyedropperBrushAt(const QPoint& pixel)
 	const MeshSurfaceAnchor anchor = _selectionManager->pickSurfaceAnchor(pixel);
 	if (!anchor.isValid())
 		return;
-	if (anchor.meshUuid == _eyedropperSampleMeshUuid)
+	if (anchor.meshUuid == _eyedropper.sampleMesh())
 		return; // never re-apply the sampled mesh's own material to itself
-	if (!_eyedropperStrokeTargets.contains(anchor.meshUuid))
-		_eyedropperStrokeTargets.append(anchor.meshUuid);
+	_eyedropper.addStrokeTarget(anchor.meshUuid);
 }
 
 void ViewportWidget::clearSeamMarks()
@@ -17817,7 +16488,7 @@ void ViewportWidget::renderToTransmissionBuffer(Camera* camera, const QColor& to
 	}
 
 	// --- RENDER 4: GROUND ---
-	if (_realismEnabled &&
+	if (_display.realism() &&
 		_renderCtrl.groundMode() != GroundMode::None && !cappedClippingActive &&
 		!_sceneRuntime.meshStore().empty() &&
 		camera != _orthoViewsCamera)
@@ -18037,10 +16708,7 @@ void ViewportWidget::resizeEvent(QResizeEvent* event)
 {
 	if (_tabbedToolbar)
         _tabbedToolbar->reposition();
-	if (_lassoOverlay)
-	{
-		_lassoOverlay->setGeometry(rect());
-	}
+	_lasso.resizeOverlay(rect());
 	QOpenGLWidget::resizeEvent(event);
 	if (_viewer)
 	{
@@ -18131,7 +16799,7 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 		// entirely so it never falls through to gizmo/view-cube/mesh-
 		// selection handling. Stays armed after a hit (see
 		// setColorPickArmed()'s doc comment).
-		if (_colorPickArmed
+		if (_colorPick.armed()
 			&& !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating()
 			&& !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
@@ -18141,7 +16809,7 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 		}
 
 		// Plot3D note placement armed: same nav-gate, consumes the click entirely.
-		if (_plot3DNotePlaceArmed
+		if (_plot3DNotes.placementArmed()
 			&& !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating()
 			&& !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
@@ -18151,24 +16819,22 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 		}
 
 		// Pressing a Plot3D note (no tool armed) starts dragging it; it slides in the plane of the view.
-		if (!_plot3DNotePlaceArmed && !_plot3DNotes.isEmpty() && !_compareActive
+		if (!_plot3DNotes.placementArmed() && !_plot3DNotes.isEmpty() && !_compare.active()
 			&& _measurementController->measurementTool() == MeasurementTool::None && !_annotationController->annotationToolArmed()
-			&& !_simulationChartPickArmed && _eyedropperPhase == EyedropperPhase::Idle && !_colorPickArmed
+			&& !_chartPick.armed() && _eyedropper.phase() == EyedropperPhase::Idle && !_colorPick.armed()
 			&& !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating() && !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
 		{
 			const int hit = plot3DNoteAt(clickPoint);
 			if (hit >= 0)
 			{
-				_plot3DNoteDrag = hit;
-				_plot3DNoteDragMoved = false;
-				_plot3DNoteDragDepth = _plot3DNotes[hit].position.project(_viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), QRect(0, 0, width(), height())).z();
+				_plot3DNotes.beginDrag(hit, _plot3DNotes.note(hit).position.project(_viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), QRect(0, 0, width(), height())).z());
 				return;
 			}
 		}
 
 		// Simulation chart point picking armed: same nav-gate, consumes the click entirely.
-		if (_simulationChartPickArmed
+		if (_chartPick.armed()
 			&& !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating()
 			&& !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
@@ -18181,14 +16847,14 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 		// tools below - a plain click samples (AwaitingSample) or brushes
 		// (Brushing), consuming the click entirely so it never falls through
 		// to gizmo/view-cube/mesh-selection handling.
-		if (_eyedropperPhase != EyedropperPhase::Idle
+		if (_eyedropper.phase() != EyedropperPhase::Idle
 			&& !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating()
 			&& !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
 		{
-			if (_eyedropperPhase == EyedropperPhase::AwaitingSample)
+			if (_eyedropper.phase() == EyedropperPhase::AwaitingSample)
 			{
-				// Deliberately does NOT arm _eyedropperBrushGestureActive -
+				// Deliberately does NOT arm _eyedropper.gestureActive() -
 				// if the user's hand moves before releasing this same press
 				// (ordinary mouse jitter during any click), mouseMoveEvent
 				// must NOT treat that trailing motion as a brush stroke.
@@ -18198,7 +16864,7 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 			}
 			else
 			{
-				_eyedropperBrushGestureActive = true;
+				_eyedropper.setGestureActive(true);
 				eyedropperBrushAt(clickPoint);
 			}
 			return;
@@ -18328,7 +16994,7 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 
 		// Lights: a handle of the selected scene light's gizmo, or a light fixture under the cursor. Both are small and sit on top of
 		// the scene, so they win over mesh selection.
-		if (!(e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && !_compareActive && !_lassoToolArmed
+		if (!(e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && !_compare.active() && !_lasso.armed()
 			&& handleLightPress(clickPoint))
 		{
 			update();
@@ -18362,7 +17028,7 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 		// stayed live there anyway - an enabled clipping/bounding-box face
 		// became an invisible region that still intercepted clicks and
 		// started drags in every sub-view (confirmed real bug).
-		if (!(e->modifiers() & Qt::ControlModifier) && !_viewCtrl.multiViewActive() && !_compareActive)
+		if (!(e->modifiers() & Qt::ControlModifier) && !_viewCtrl.multiViewActive() && !_compare.active())
 		{
 			if (PlaneGizmo* hitGizmo = hitTestPlaneGizmos(clickPoint))
 			{
@@ -18397,7 +17063,7 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 				PickingHelper::clientRectForPoint(e->pos(), width(), height(), _viewCtrl.multiViewActive()));
 		}
 
-		if (!_compareActive && !_lassoToolArmed && !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
+		if (!_compare.active() && !_lasso.armed() && !(e->modifiers() & Qt::ControlModifier) && !(e->modifiers() & Qt::ShiftModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating() && !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
 		{
 			// Selection
@@ -18411,19 +17077,10 @@ void ViewportWidget::mousePressEvent(QMouseEvent* e)
 		// arming (Ctrl is excluded since it already means something else for
 		// camera nav elsewhere; Shift is NOT excluded, since it's meaningful
 		// here too - additive lasso, same as Shift-drag rectangle select).
-		if (_lassoToolArmed && !(e->modifiers() & Qt::ControlModifier)
+		if (_lasso.armed() && !(e->modifiers() & Qt::ControlModifier)
 			&& !_viewCtrl.windowZoomActive() && !_viewCtrl.viewRotating() && !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
 		{
-			_lassoPoints.clear();
-			_lassoPoints << clickPoint;
-			_lassoDragging = true;
-			if (_lassoOverlay)
-			{
-				_lassoOverlay->setGeometry(rect());
-				_lassoOverlay->setPoints(_lassoPoints);
-				_lassoOverlay->show();
-				_lassoOverlay->raise();
-			}
+			_lasso.begin(clickPoint, rect());
 		}
 		else
 		{
@@ -18457,12 +17114,12 @@ void ViewportWidget::mouseReleaseEvent(QMouseEvent* e)
 {
 	if (comparePaneNavRelease(e))
 		return;
-	if ((e->button() & Qt::LeftButton) && _plot3DNoteDrag >= 0)
+	if ((e->button() & Qt::LeftButton) && _plot3DNotes.dragging())
 	{
-		const int index = _plot3DNoteDrag;
-		_plot3DNoteDrag = -1;
-		if (_plot3DNoteDragMoved && index < _plot3DNotes.size())
-			emit plot3DNoteMoved(_plot3DNotes[index].plot, _plot3DNotes[index].index, _plot3DNotes[index].position);
+		const int index = _plot3DNotes.dragIndex();
+		_plot3DNotes.endDrag();
+		if (_plot3DNotes.dragMoved() && index < _plot3DNotes.size())
+			emit plot3DNoteMoved(_plot3DNotes.note(index).plot, _plot3DNotes.note(index).index, _plot3DNotes.note(index).position);
 		update();
 		return;
 	}
@@ -18471,7 +17128,7 @@ void ViewportWidget::mouseReleaseEvent(QMouseEvent* e)
 		_lightDragCancelled = false;   // the press that started the cancelled drag ends here, with no other effect
 		return;
 	}
-	if ((e->button() & Qt::LeftButton) && _lightDrag.active)
+	if ((e->button() & Qt::LeftButton) && _lightDrag.active())
 	{
 		finishLightGizmoDrag(true);
 		update();
@@ -18495,7 +17152,7 @@ void ViewportWidget::mouseReleaseEvent(QMouseEvent* e)
 		update();
 		return;
 	}
-	if ((e->button() & Qt::LeftButton) && _activePlaneGizmoDrag)
+	if ((e->button() & Qt::LeftButton) && _planeGizmoUi.dragging())
 	{
 		finishPlaneGizmoDrag();
 		update();
@@ -18604,29 +17261,23 @@ void ViewportWidget::mouseReleaseEvent(QMouseEvent* e)
 		{
 			performWindowZoom();
 		}
-		else if (_lassoDragging)
+		else if (_lasso.dragging())
 		{
 			lassoSelect(combineMode);
-			_lassoDragging = false;
-			_lassoPoints.clear();
-			if (_lassoOverlay)
-			{
-				_lassoOverlay->setPoints(_lassoPoints);
-				_lassoOverlay->hide();
-			}
+			_lasso.end();
 		}
-		else if (_eyedropperPhase != EyedropperPhase::Idle)
+		else if (_eyedropper.phase() != EyedropperPhase::Idle)
 		{
 			// Covers both sub-cases without falling through to sweep select
 			// below: a bare sample click (AwaitingSample -> Brushing, nothing
 			// accumulated yet - this release is its own, separate no-op, tool
 			// stays armed so the very next click can be the brush target) and
 			// a real brush stroke (Brushing with accumulated targets).
-			_eyedropperBrushGestureActive = false;
-			if (_eyedropperPhase == EyedropperPhase::Brushing && !_eyedropperStrokeTargets.isEmpty())
+			_eyedropper.setGestureActive(false);
+			if (_eyedropper.phase() == EyedropperPhase::Brushing && !_eyedropper.strokeTargets().isEmpty())
 			{
-				emit eyedropperStrokeFinished(_eyedropperStrokeTargets, _eyedropperMaterial);
-				_eyedropperStrokeTargets.clear();
+				emit eyedropperStrokeFinished(_eyedropper.strokeTargets(), _eyedropper.material());
+				_eyedropper.clearStroke();
 
 				// Auto-disarm once a stroke actually applies - staying armed
 				// here silently swallowed every subsequent click as another
@@ -18759,12 +17410,12 @@ void ViewportWidget::mouseDoubleClickEvent(QMouseEvent* e)
 		return;
 
 	const QPoint clickPoint(e->position().x(), e->position().y());
-	if (!_plot3DNotePlaceArmed && !_plot3DNotes.isEmpty())
+	if (!_plot3DNotes.placementArmed() && !_plot3DNotes.isEmpty())
 	{
 		const int hit = plot3DNoteAt(clickPoint);
 		if (hit >= 0)
 		{
-			emit plot3DNoteEditRequested(_plot3DNotes[hit].plot, _plot3DNotes[hit].index);
+			emit plot3DNoteEditRequested(_plot3DNotes.note(hit).plot, _plot3DNotes.note(hit).index);
 			return;
 		}
 	}
@@ -18794,12 +17445,11 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 {
 	if (comparePaneNavMove(e))
 		return;
-	if (_plot3DNoteDrag >= 0 && (e->buttons() & Qt::LeftButton) && _plot3DNoteDrag < _plot3DNotes.size())
+	if (_plot3DNotes.dragging() && (e->buttons() & Qt::LeftButton) && _plot3DNotes.dragIndex() < _plot3DNotes.size())
 	{
 		// The note follows the cursor at its own depth.
-		const QVector3D window(static_cast<float>(e->position().x()), static_cast<float>(height()) - static_cast<float>(e->position().y()), _plot3DNoteDragDepth);
-		_plot3DNotes[_plot3DNoteDrag].position = PickingHelper::unproject(window, _viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), QRect(0, 0, width(), height()));
-		_plot3DNoteDragMoved = true;
+		const QVector3D window(static_cast<float>(e->position().x()), static_cast<float>(height()) - static_cast<float>(e->position().y()), _plot3DNotes.dragDepth());
+		_plot3DNotes.moveDragged(PickingHelper::unproject(window, _viewCtrl.viewMatrix(), _viewCtrl.projectionMatrix(), QRect(0, 0, width(), height())));
 		update();
 		return;
 	}
@@ -18854,7 +17504,7 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 
 	if (_lightDragCancelled && (e->buttons() & Qt::LeftButton))
 		return;   // the drag was cancelled with Escape; ignore the rest of the gesture
-	if (_lightDrag.active && (e->buttons() & Qt::LeftButton))
+	if (_lightDrag.active() && (e->buttons() & Qt::LeftButton))
 	{
 		updateLightGizmoDrag(e->pos());
 		_viewCtrl.setLastMousePos(currentPos);
@@ -18885,7 +17535,7 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 		_viewCtrl.setLastMouseTime(currentTime);
 		return;
 	}
-	if (_activePlaneGizmoDrag && (e->buttons() & Qt::LeftButton))
+	if (_planeGizmoUi.dragging() && (e->buttons() & Qt::LeftButton))
 	{
 		updatePlaneGizmoDrag(e->pos());
 		_viewCtrl.setLastMousePos(currentPos);
@@ -18900,7 +17550,7 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 	// no longer does - see that guard's own comment.
 	if (e->buttons() == Qt::NoButton)
 	{
-		if (!_viewCtrl.multiViewActive() && !_compareActive)
+		if (!_viewCtrl.multiViewActive() && !_compare.active())
 			updatePlaneGizmoHover(e->pos());
 		updateSurfaceAnalysisHoverReadout(e->pos());
 		updatePlot3DSectionProbe(e->pos());
@@ -18910,10 +17560,8 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 	{
 		if (!(e->modifiers() & Qt::ControlModifier) && !_viewCtrl.viewRotating() && !_viewCtrl.viewPanning() && !_viewCtrl.viewZooming())
 		{
-			if (_lassoDragging)
+			if (_lasso.dragging())
 			{
-				_lassoPoints << e->pos();
-				if (_lassoOverlay)
 				{
 					// Use the same current-modifier plus press-time-latch rule
 					// as mouseReleaseEvent, so the preview cannot turn orange
@@ -18921,11 +17569,10 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 					const bool subtractPreview =
 						((e->modifiers() & (Qt::AltModifier | Qt::ShiftModifier)) == (Qt::AltModifier | Qt::ShiftModifier))
 						|| _viewCtrl.altShiftDragActive();
-					_lassoOverlay->setSubtractMode(subtractPreview);
-					_lassoOverlay->setPoints(_lassoPoints);
+					_lasso.extend(e->pos(), subtractPreview);
 				}
 			}
-			else if (_eyedropperPhase == EyedropperPhase::Brushing && _eyedropperBrushGestureActive)
+			else if (_eyedropper.phase() == EyedropperPhase::Brushing && _eyedropper.gestureActive())
 			{
 				eyedropperBrushAt(e->pos());
 			}
@@ -18997,15 +17644,10 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 			// per-tick units the coast steps in (one tick = 1/60 s, degrees per tick = velocity / 2), with the same sensitivity and
 			// Y direction as the drag itself.
 			const float maxInertiaVelocity = 10.0f; // Adjust as needed
-			if (!_rotateSamples.isEmpty() && currentTime - _rotateSamples.last().second > 100)
-				_rotateSamples.clear();   // a new drag
-			_rotateSamples.append({ currentPos, currentTime });
-			while (_rotateSamples.size() > 2 && currentTime - _rotateSamples.first().second > 80)
-				_rotateSamples.removeFirst();
-			const qint64 spanMs = _rotateSamples.last().second - _rotateSamples.first().second;
-			if (_rotateSamples.size() >= 2 && spanMs >= 4)
+			QPoint moved;
+			qint64 spanMs = 0;
+			if (_inertia.addRotateSample(currentPos, currentTime, moved, spanMs))
 			{
-				const QPoint moved = _rotateSamples.last().first - _rotateSamples.first().first;
 				const float k = (_primaryCamera->getMode() == Camera::CameraMode::Orbit ? 1.0f : 0.4f) * _mouseSensitivity;
 				const float perTick = (1000.0f / 60.0f) / static_cast<float>(spanMs);
 				QVector2D velocity(-moved.x() * perTick * k, -moved.y() * perTick * k * (_invertYAxis ? -1.0f : 1.0f));
@@ -19209,7 +17851,7 @@ void ViewportWidget::mouseMoveEvent(QMouseEvent* e)
 	}
 
 	// Hover highlight feedback (visual preview, independent of actual selection)
-	if (e->buttons() == Qt::NoButton && !_compareActive && _selectionManager->getHoverMode() != HoverHighlightMode::Disabled)
+	if (e->buttons() == Qt::NoButton && !_compare.active() && _selectionManager->getHoverMode() != HoverHighlightMode::Disabled)
 	{
 		if (!gizmoHovered && (!_viewCtrl.showViewCubeOverride() || !viewCubeScreenRect().contains(e->pos())))
 		{
@@ -19440,7 +18082,7 @@ void ViewportWidget::keyPressEvent(QKeyEvent* event)
 	const auto key = event->key();
 
 	// Escape cancels a light drag in progress: the light goes back to where it was. The rest of that mouse gesture is ignored.
-	if (key == Qt::Key_Escape && _lightDrag.active)
+	if (key == Qt::Key_Escape && _lightDrag.active())
 	{
 		finishLightGizmoDrag(false);
 		_lightDragCancelled = true;
@@ -19448,7 +18090,7 @@ void ViewportWidget::keyPressEvent(QKeyEvent* event)
 		return;
 	}
 
-	if (key == Qt::Key_Escape && _plot3DNotePlaceArmed)
+	if (key == Qt::Key_Escape && _plot3DNotes.placementArmed())
 	{
 		setPlot3DNotePlacementArmed(false);
 		return;
@@ -19981,10 +18623,8 @@ bool ViewportWidget::cameraInteractionLowRes() const
 void ViewportWidget::onInertiaTimer()
 {
 	// While frames drive the coast the timer only steps when frames stopped arriving (a hidden or stalled window).
-	if (_inertiaFrameStepped && _inertiaClockRunning && _inertiaClock.nsecsElapsed() < 50000000)
-		return;
-	_inertiaFrameStepped = false;
-	stepInertia();
+	if (_inertia.timerMayStep())
+		stepInertia();
 }
 
 void ViewportWidget::stepInertia()
@@ -19995,22 +18635,7 @@ void ViewportWidget::stepInertia()
 
 	bool active = false;
 
-	// Time since the previous tick, in units of the nominal 16.67 ms tick. The first tick of a coast (and the first after a pause
-	// longer than 100 ms, i.e. a restart) counts as one nominal tick; a very slow frame counts at most three.
-	constexpr float kNominalTickMs = 1000.0f / 60.0f;
-	float tickScale = 1.0f;
-	if (_inertiaClockRunning)
-	{
-		const float gapMs = static_cast<float>(_inertiaClock.nsecsElapsed()) / 1.0e6f;
-		if (gapMs <= 100.0f)
-			tickScale = std::clamp(gapMs, 1.0f, 50.0f) / kNominalTickMs;
-		else
-			_inertiaPanRemainder = QPointF();
-	}
-	else
-		_inertiaPanRemainder = QPointF();
-	_inertiaClock.restart();
-	_inertiaClockRunning = true;
+	const float tickScale = _inertia.beginStep();
 	// The per-tick damping, applied over the elapsed time.
 	const float damping = std::pow(_viewCtrl.inertiaDamping(), tickScale);
 
@@ -20018,10 +18643,10 @@ void ViewportWidget::stepInertia()
 	if (_viewCtrl.inertiaPanVelocity().lengthSquared() > 0.01f) {
 		// Apply pan inertia from the last pan point, in the same way as interactive panning. The pixel remainder is carried to the
 		// next tick, so the tail of the coast moves smoothly instead of in whole-pixel steps that end while the velocity is still > 0.
-		const QPointF panDelta(-_viewCtrl.inertiaPanVelocity().x() * tickScale + _inertiaPanRemainder.x(),
-		                       -_viewCtrl.inertiaPanVelocity().y() * tickScale + _inertiaPanRemainder.y());
+		const QPointF panDelta(-_viewCtrl.inertiaPanVelocity().x() * tickScale + _inertia.panRemainder().x(),
+		                       -_viewCtrl.inertiaPanVelocity().y() * tickScale + _inertia.panRemainder().y());
 		const QPoint whole(qRound(panDelta.x()), qRound(panDelta.y()));
-		_inertiaPanRemainder = panDelta - QPointF(whole);
+		_inertia.panRemainder() = panDelta - QPointF(whole);
 		if (!whole.isNull())
 		{
 			QPoint newPanPoint = _viewCtrl.lastPanPoint() + whole;
@@ -20102,9 +18727,7 @@ void ViewportWidget::stepInertia()
 
 	if (!active) {
 		_inertiaTimer->stop();
-		_inertiaClockRunning = false;
-		_inertiaFrameStepped = false;
-		_inertiaPanRemainder = QPointF();
+		_inertia.reset();
 		_viewCtrl.clearInertiaState();
 		QTimer::singleShot(100, this, &ViewportWidget::disableSectionCapsInteractionSuppression);
 	}
@@ -20475,7 +19098,7 @@ unsigned int ViewportWidget::loadTextureFromFile(
 
 QList<int> ViewportWidget::sweepSelect(const QPoint& pixel, SelectionCombineMode mode)
 {
-	if (!_selectionManager || _compareActive || !_rubberBand || _rubberBand->geometry().isNull())
+	if (!_selectionManager || _compare.active() || !_rubberBand || _rubberBand->geometry().isNull())
 		return _selectionManager ? _selectionManager->getSelectedIds() : QList<int>{};
 
 	const QList<int> selectedIds = _selectionManager->sweepSelect(_viewCtrl.leftButtonPoint(), pixel, mode);
@@ -20486,10 +19109,10 @@ QList<int> ViewportWidget::sweepSelect(const QPoint& pixel, SelectionCombineMode
 
 QList<int> ViewportWidget::lassoSelect(SelectionCombineMode mode)
 {
-	if (!_selectionManager || _compareActive || _lassoPoints.size() < 3)
+	if (!_selectionManager || _compare.active() || _lasso.points().size() < 3)
 		return _selectionManager ? _selectionManager->getSelectedIds() : QList<int>{};
 
-	const QList<int> selectedIds = _selectionManager->lassoSelect(_lassoPoints, mode);
+	const QList<int> selectedIds = _selectionManager->lassoSelect(_lasso.points(), mode);
 	emit selectionChanged(selectedIds);
 	emit sweepSelectionDone(selectedIds); // reuse - same "a multi-select gesture just completed" meaning as sweepSelect()'s own emit
 	return selectedIds;
@@ -21406,148 +20029,25 @@ bool ViewportWidget::handleLightPress(const QPoint& pixel)
 	return true;
 }
 
-bool ViewportWidget::beginLightGizmoDrag(TransformGizmo::Handle handle, const QPoint& pixel)
+bool ViewportWidget::beginLightGizmoDrag(TransformGizmo::Handle handle, const QPoint& pixel) { return _lightDrag.begin(handle, pixel); }
+void ViewportWidget::updateLightGizmoDrag(const QPoint& pixel) { _lightDrag.update(pixel); }
+void ViewportWidget::finishLightGizmoDrag(bool commit) { _lightDrag.finish(commit); }
+
+void ViewportWidget::lightApply(const GltfLightEntry& entry)
 {
-	GltfLightEntry entry;
-	if (!selectedSceneLight(entry))
-		return false;
-
-	QVector3D axis;
-	bool rotating = false;
-	switch (handle)
-	{
-	case TransformGizmo::Handle::TranslateX: axis = QVector3D(1.0f, 0.0f, 0.0f); break;
-	case TransformGizmo::Handle::TranslateY: axis = QVector3D(0.0f, 1.0f, 0.0f); break;
-	case TransformGizmo::Handle::TranslateZ: axis = QVector3D(0.0f, 0.0f, 1.0f); break;
-	case TransformGizmo::Handle::RotateXY:   axis = QVector3D(0.0f, 0.0f, 1.0f); rotating = true; break;
-	case TransformGizmo::Handle::RotateYZ:   axis = QVector3D(1.0f, 0.0f, 0.0f); rotating = true; break;
-	case TransformGizmo::Handle::RotateZX:   axis = QVector3D(0.0f, 1.0f, 0.0f); rotating = true; break;
-	default:
-		return false;
-	}
-
-	LightGizmoDrag drag;
-	drag.handle = handle;
-	drag.startPixel = pixel;
-	drag.axis = axis;
-	drag.pivot = lightFixturePosition(entry.gpuLight);
-	drag.dragScale = std::max(_viewCtrl.boundingSphere().getRadius() * 0.9f, 0.01f);
-	drag.startEntry = entry;
-	drag.currentEntry = entry;
-
-	if (rotating)
-	{
-		// The aim turns by the angle the cursor sweeps around the pivot, measured in the plane of the handle's arc.
-		const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
-		const Camera* camera = getCameraForPoint(pixel);
-		if (!camera)
-			return false;
-		QVector3D rayOrigin, rayDir, hitPoint;
-		if (!ViewportInteractionController::convertPixelToRay(pixel, viewport, height(), camera->getViewMatrix(), camera->getProjectionMatrix(), rayOrigin, rayDir)
-			|| !ViewportInteractionController::intersectRayPlane(rayOrigin, rayDir, drag.pivot, axis, hitPoint))
-			return false;
-		drag.startVector = hitPoint - drag.pivot;
-		if (drag.startVector.lengthSquared() <= 1.0e-8f)
-			return false;
-		drag.startVector.normalize();
-	}
-
-	drag.active = true;
-	_lightDrag = drag;
-	return true;
-}
-
-void ViewportWidget::updateLightGizmoDrag(const QPoint& pixel)
-{
-	if (!_lightDrag.active || !_viewer || !_viewer->sceneGraph())
+	if (!_viewer || !_viewer->sceneGraph())
 		return;
-
-	const QRect viewport = PickingHelper::viewportRectForPoint(pixel, width(), height(), _viewCtrl.multiViewActive());
-	const Camera* camera = getCameraForPoint(pixel);
-	if (!camera)
-		return;
-
-	GltfLightEntry entry = _lightDrag.startEntry;
-	const bool rotating = _lightDrag.handle == TransformGizmo::Handle::RotateXY
-	                   || _lightDrag.handle == TransformGizmo::Handle::RotateYZ
-	                   || _lightDrag.handle == TransformGizmo::Handle::RotateZX;
-
-	if (!rotating)
-	{
-		// The same mapping the mesh gizmo uses: mouse motion along the axis' on-screen direction, scaled to world distance.
-		const QMatrix4x4 viewMatrix = camera->getViewMatrix();
-		const QMatrix4x4 projectionMatrix = camera->getProjectionMatrix();
-		const QVector3D pivotScreen3 = _lightDrag.pivot.project(viewMatrix, projectionMatrix, viewport);
-		const QVector3D axisEndScreen3 = (_lightDrag.pivot + _lightDrag.axis * _lightDrag.dragScale).project(viewMatrix, projectionMatrix, viewport);
-		const QVector2D axisScreen = QVector2D(axisEndScreen3.x(), axisEndScreen3.y()) - QVector2D(pivotScreen3.x(), pivotScreen3.y());
-		const float axisScreenLength = axisScreen.length();
-		if (axisScreenLength <= 1.0e-4f)
-			return;
-		const QVector2D mouseDelta(pixel.x() - _lightDrag.startPixel.x(), _lightDrag.startPixel.y() - pixel.y());
-		const float projectedPixels = QVector2D::dotProduct(mouseDelta, axisScreen / axisScreenLength);
-		const float worldDistance = (projectedPixels / axisScreenLength) * _lightDrag.dragScale;
-		const QVector3D moved = QVector3D(entry.gpuLight.position.x, entry.gpuLight.position.y, entry.gpuLight.position.z)
-		                      + _lightDrag.axis * worldDistance;
-		entry.gpuLight.position = glm::vec3(moved.x(), moved.y(), moved.z());
-	}
-	else
-	{
-		QVector3D rayOrigin, rayDir, hitPoint;
-		if (!ViewportInteractionController::convertPixelToRay(pixel, viewport, height(), camera->getViewMatrix(), camera->getProjectionMatrix(), rayOrigin, rayDir)
-			|| !ViewportInteractionController::intersectRayPlane(rayOrigin, rayDir, _lightDrag.pivot, _lightDrag.axis, hitPoint))
-			return;
-		QVector3D current = hitPoint - _lightDrag.pivot;
-		if (current.lengthSquared() <= 1.0e-8f)
-			return;
-		current.normalize();
-		const QVector3D crossVec = QVector3D::crossProduct(_lightDrag.startVector, current);
-		const float angleDegrees = qRadiansToDegrees(std::atan2(QVector3D::dotProduct(_lightDrag.axis, crossVec),
-		                                                         QVector3D::dotProduct(_lightDrag.startVector, current)));
-		const QVector3D startDir(entry.gpuLight.direction.x, entry.gpuLight.direction.y, entry.gpuLight.direction.z);
-		const QVector3D turned = QQuaternion::fromAxisAndAngle(_lightDrag.axis, angleDegrees).rotatedVector(startDir).normalized();
-		entry.gpuLight.direction = glm::vec3(turned.x(), turned.y(), turned.z());
-	}
-
-	_lightDrag.currentEntry = entry;
-	// Shown live without an undo step each mouse move; one command is pushed when the drag ends.
 	_viewer->sceneGraph()->replaceUserLight(_selectedLightIndex, entry);
 	userLightsChanged();
 }
 
-void ViewportWidget::finishLightGizmoDrag(bool commit)
+void ViewportWidget::lightPushEdit(bool aim, const GltfLightEntry& before, const GltfLightEntry& after, const QString& text)
 {
-	if (!_lightDrag.active)
-		return;
-	const LightGizmoDrag drag = _lightDrag;
-	_lightDrag = LightGizmoDrag();
-	if (_transformGizmo)
-		_transformGizmo->clearInteraction();
-	if (!_viewer || !_viewer->sceneGraph())
-		return;
-
-	const GPULight& a = drag.startEntry.gpuLight;
-	const GPULight& b = drag.currentEntry.gpuLight;
-	const bool rotating = drag.handle == TransformGizmo::Handle::RotateXY
-	                   || drag.handle == TransformGizmo::Handle::RotateYZ
-	                   || drag.handle == TransformGizmo::Handle::RotateZX;
-	const bool changed = rotating
-		? (QVector3D(a.direction.x, a.direction.y, a.direction.z) - QVector3D(b.direction.x, b.direction.y, b.direction.z)).lengthSquared() > 1.0e-10f
-		: (QVector3D(a.position.x, a.position.y, a.position.z) - QVector3D(b.position.x, b.position.y, b.position.z)).lengthSquared() > 1.0e-10f;
-
-	if (!commit || !changed)
-	{
-		// Cancelled or not moved: put the light back exactly as it was.
-		_viewer->sceneGraph()->replaceUserLight(_selectedLightIndex, drag.startEntry);
-		userLightsChanged();
-		return;
-	}
-
 	_viewer->getUndoStack()->push(new EditUserLightCommand(
 		_viewer, this, _selectedLightIndex,
-		rotating ? EditUserLightCommand::Field::Direction : EditUserLightCommand::Field::Position,
-		drag.startEntry, drag.currentEntry, rotating ? tr("Aim Light") : tr("Move Light")));
+		aim ? EditUserLightCommand::Field::Direction : EditUserLightCommand::Field::Position,
+		before, after, text));
 }
-
 void ViewportWidget::setRenderingMode(const RenderingMode& renderingMode)
 {
 	_renderCtrl.setRenderingMode(renderingMode);
@@ -21575,34 +20075,9 @@ void ViewportWidget::setRenderingMode(const RenderingMode& renderingMode)
 
 void ViewportWidget::loadRayTracingSettingsFromDisk()
 {
-	// Stored values (with the old "pathtracing/*" migration) come from RayTracingSettings; anything not stored keeps
-	// the current member value.
-	RayTracingSettings::Values cur;
-	cur.maxSamples = _ptMaxSamples;
-	cur.maxBounces = _ptMaxBounces;
-	cur.denoiserEnabled = _ptDenoiserEnabled;
-	cur.fireflyClamp = _ptFireflyClampThreshold;
-	cur.maxTransmissionBounces = _ptMaxTransmissionBounces;
-	cur.russianRouletteDepth = _ptRussianRouletteStartDepth;
-	cur.maxVolumeScatterBounces = _ptMaxVolumeScatterBounces;
-	cur.maxShadowRayHits = _ptMaxShadowRayHits;
-	cur.envImportanceSampling = _ptEnvImportanceSamplingEnabled;
-	cur.denoiserDevicePreference = static_cast<int>(_ptDenoiserDevicePreference);
-	cur.enginePreference = static_cast<int>(_ptEnginePreference);
-
-	const RayTracingSettings::Values v = RayTracingSettings::load(cur);
-	_ptMaxSamples = v.maxSamples;
-	_ptMaxBounces = v.maxBounces;
-	_ptDenoiserEnabled = v.denoiserEnabled;
-	_ptFireflyClampThreshold = v.fireflyClamp;
-	_ptMaxTransmissionBounces = v.maxTransmissionBounces;
-	_ptRussianRouletteStartDepth = v.russianRouletteDepth;
-	_ptMaxVolumeScatterBounces = v.maxVolumeScatterBounces;
-	_ptMaxShadowRayHits = v.maxShadowRayHits;
-	_ptEnvImportanceSamplingEnabled = v.envImportanceSampling;
-	_ptDenoiserDevicePreference = static_cast<DenoiserDevicePreference>(v.denoiserDevicePreference);
-	_ptEnginePreference = static_cast<RtRayTracingEnginePreference>(v.enginePreference);
+	_ptParams.loadStored();
 }
+
 void ViewportWidget::armRayTracedRenderingMode(bool startInteractiveSessionNow)
 {
 	// RtInteractionController::arm() reproduces this method's
@@ -21625,7 +20100,7 @@ void ViewportWidget::warmUpInteractiveRayTracedGpuSession()
 	// see this method's header doc comment.
 	_rtInteractiveRenderer.tick(_rtInteractiveRendererSnapshot->environment,
 		_rtInteractiveRendererSnapshot->shadowsEnabled, _rtInteractiveRendererSnapshot->selfShadowsEnabled,
-		_ptEnvImportanceSamplingEnabled);
+		_ptParams.envImportanceSampling());
 
 	// Bounded busy-wait (mirrors RtInteractiveRenderer::drainSlot()'s own
 	// pattern/bound) - reached once per slow-path rebuild (see this method's
@@ -21655,7 +20130,7 @@ void ViewportWidget::warmUpInteractiveRayTracedGpuSession()
 	// no in-flight launch left to lag behind.
 	_rtInteractiveRenderer.tick(_rtInteractiveRendererSnapshot->environment,
 		_rtInteractiveRendererSnapshot->shadowsEnabled, _rtInteractiveRendererSnapshot->selfShadowsEnabled,
-		_ptEnvImportanceSamplingEnabled);
+		_ptParams.envImportanceSampling());
 }
 
 void ViewportWidget::notifyRayTracedSceneMutated()
@@ -21961,25 +20436,7 @@ void ViewportWidget::startRayTracedSession()
 		return;
 
 	_rtSession.setResolution(fbWidth, fbHeight);
-	_rtSession.setMaxSamples(_ptMaxSamples);
-	_rtSession.setDenoiserEnabled(_ptDenoiserEnabled);
-	// Forwarded as-is, including OptiX: RtDenoiser owns its own standalone
-	// OptixDeviceContext (see RtDenoiser.cpp's Impl::optixContext doc
-	// comment), so the native OptiX denoiser works regardless of which
-	// render engine (this CPU/Embree session or the GPU/OptiX one) actually
-	// produced the frame being denoised.
-	_rtSession.setDenoiserDevicePreference(_ptDenoiserDevicePreference);
-	{
-		CpuPathTracer::Settings settings = _rtSession.tracerSettings();
-		settings.maxBounces                        = _ptMaxBounces;
-		settings.fireflyClampThreshold              = _ptFireflyClampThreshold;
-		settings.maxTransmissionBounces             = _ptMaxTransmissionBounces;
-		settings.russianRouletteStartDepth          = _ptRussianRouletteStartDepth;
-		settings.enableEnvironmentImportanceSampling = _ptEnvImportanceSamplingEnabled;
-		settings.maxShadowRayHits                   = _ptMaxShadowRayHits;
-		settings.maxVolumeScatterBounces             = _ptMaxVolumeScatterBounces;
-		_rtSession.setTracerSettings(settings);
-	}
+	RtSessionSettings::applyTo(_rtSession, _ptParams);
 	if (!_preservePtPresenterOnNextStart)
 		_rtPresenter.invalidate(); // suppress the (now stale) previous frame until the first new pass publishes
 	_rtSession.start(snapshot);
@@ -22059,28 +20516,8 @@ void ViewportWidget::startOptixTestRayTracedSession(int fbWidth, int fbHeight)
 	// re-renders through the new camera, matching RtEmbreeScene's own
 	// rebuild-on-revision-change contract.
 	_ptOptixSession.setResolution(fbWidth, fbHeight);
-	_ptOptixSession.setMaxSamples(_ptMaxSamples);
-	// Small chunk size (the class's own default - see setSamplesPerChunk()'s
-	// doc comment) for genuine per-chunk progress-bar/preview updates. This
-	// used to be forced to _ptMaxSamples (one giant chunk covering the whole
-	// budget) back when _ptOptixSession also doubled as the interactive-
-	// settle handoff target - minimizing chunk count avoided a late "pop"
-	// once the final chunk's denoise landed, well after the camera had
-	// already visually stopped (see git history for the measurements). That
-	// handoff no longer exists (see RtInteractiveRenderer/Phase 4's continuous
-	// accumulator, which replaced it) - this session is now reached ONLY via
-	// RtRenderDialog's Render button, where the one-giant-chunk behavior
-	// instead meant currentSampleCount() stayed 0 the whole render and jumped
-	// straight to the target at the very end, defeating the dialog's progress
-	// bar entirely.
-	_ptOptixSession.setMaxBounces(static_cast<uint32_t>(std::max(_ptMaxBounces, 1)));
-	_ptOptixSession.setEnvironmentImportanceSamplingEnabled(_ptEnvImportanceSamplingEnabled);
-	_ptOptixSession.setMaxTransmissionBounces(static_cast<uint32_t>(std::max(_ptMaxTransmissionBounces, 1)));
-	_ptOptixSession.setFireflyClampThreshold(_ptFireflyClampThreshold);
-	_ptOptixSession.setRussianRouletteStartDepth(static_cast<uint32_t>(std::max(_ptRussianRouletteStartDepth, 1)));
-	_ptOptixSession.setMaxVolumeScatterBounces(static_cast<uint32_t>(std::max(_ptMaxVolumeScatterBounces, 1)));
-	_ptOptixSession.setDenoiserEnabled(_ptDenoiserEnabled);
-	_ptOptixSession.setDenoiserDevicePreference(_ptDenoiserDevicePreference);
+	// Small chunk size (the class's own default) so the render dialog's progress bar updates per chunk.
+	RtSessionSettings::applyTo(_ptOptixSession, _ptParams);
 	if (!_ptOptixSession.start(snapshot))
 	{
 		qWarning() << "startOptixTestRayTracedSession: RtOptixRayTracingSession::start() failed.";
@@ -22210,7 +20647,7 @@ void ViewportWidget::startInteractiveRayTracedGpuSession(bool forceSceneRefresh)
 		{
 			_rtInteractiveRenderer.tick(_rtInteractiveRendererSnapshot->environment,
 				_rtInteractiveRendererSnapshot->shadowsEnabled, _rtInteractiveRendererSnapshot->selfShadowsEnabled,
-				_ptEnvImportanceSamplingEnabled);
+				_ptParams.envImportanceSampling());
 		}
 		return;
 	}
@@ -22284,16 +20721,7 @@ void ViewportWidget::startInteractiveRayTracedGpuSession(bool forceSceneRefresh)
 	// still owned by the controller (via setInteractiveBudget()); the
 	// transmission/volume-scatter/firefly/Russian-roulette settings below
 	// aren't part of that invariant and are refreshed unconditionally here.
-	_rtInteractiveRenderer.setMaxTransmissionBounces(static_cast<uint32_t>(std::max(_ptMaxTransmissionBounces, 1)));
-	_rtInteractiveRenderer.setFireflyClampThreshold(_ptFireflyClampThreshold);
-	_rtInteractiveRenderer.setRussianRouletteStartDepth(static_cast<uint32_t>(std::max(_ptRussianRouletteStartDepth, 1)));
-	_rtInteractiveRenderer.setMaxVolumeScatterBounces(static_cast<uint32_t>(std::max(_ptMaxVolumeScatterBounces, 1)));
-	// Same PT-dialog-backed denoiser settings the settled/manual sessions use
-	// (_rtSession/_ptOptixSession) - see RtInteractiveRenderer::
-	// setDenoiserEnabled()'s doc comment for why this is its own RtDenoiser
-	// instance rather than a shared one.
-	_rtInteractiveRenderer.setDenoiserEnabled(_ptDenoiserEnabled);
-	_rtInteractiveRenderer.setDenoiserDevicePreference(_ptDenoiserDevicePreference);
+	RtSessionSettings::applyTo(_rtInteractiveRenderer, _ptParams);
 
 	// Retained so paintGL()'s tick() call can keep supplying
 	// environment/shadow-setting parameters without rebuilding - see
@@ -22322,7 +20750,7 @@ void ViewportWidget::startInteractiveRayTracedGpuSession(bool forceSceneRefresh)
 	else if (_rtInteractiveRendererSnapshot)
 		_rtInteractiveRenderer.tick(_rtInteractiveRendererSnapshot->environment,
 			_rtInteractiveRendererSnapshot->shadowsEnabled, _rtInteractiveRendererSnapshot->selfShadowsEnabled,
-			_ptEnvImportanceSamplingEnabled);
+			_ptParams.envImportanceSampling());
 }
 
 bool ViewportWidget::renderRayTracedOffline(int width, int height,
@@ -22387,197 +20815,15 @@ bool ViewportWidget::renderRayTracedOffline(int width, int height,
 	if (effectiveRayTracingEnginePreference() == RtRayTracingEnginePreference::GPU)
 		return renderRayTracedOfflineGpu(width, height, *snapshot, onProgress, outLinearRgb, outCancelled);
 
-	// A fresh, independent BVH/environment-sampler/accumulator - entirely
-	// separate from _rtSession/_embreeScene (whatever the interactive
-	// viewport is doing, if anything, keeps running completely undisturbed
-	// by this call).
-	RtEmbreeScene embreeScene;
-	embreeScene.build(snapshot);
-
-	RtEnvironmentSampler envSampler;
-	envSampler.build(snapshot->environment);
-
-	CpuPathTracer tracer;
-	CpuPathTracer::Settings settings;
-	settings.maxBounces                         = _ptMaxBounces;
-	settings.fireflyClampThreshold               = _ptFireflyClampThreshold;
-	settings.maxTransmissionBounces              = _ptMaxTransmissionBounces;
-	settings.russianRouletteStartDepth           = _ptRussianRouletteStartDepth;
-	settings.enableEnvironmentImportanceSampling = _ptEnvImportanceSamplingEnabled;
-	settings.maxShadowRayHits                    = _ptMaxShadowRayHits;
-	settings.maxVolumeScatterBounces              = _ptMaxVolumeScatterBounces;
-	tracer.setSettings(settings);
-
-	RtFrameAccumulator accumulator;
-	accumulator.resize(width, height);
-	accumulator.reset();
-
-	for (uint32_t sample = 0; sample < _ptMaxSamples; ++sample)
-	{
-		if (_ptOfflineCancelRequested.load(std::memory_order_acquire))
-		{
-			if (outCancelled) *outCancelled = true;
-			return false;
-		}
-
-		std::vector<glm::vec3> passResult;
-		std::vector<float> hitMask;
-		std::vector<glm::vec3> albedoResult, normalResult;
-		tracer.renderPass(embreeScene, *snapshot, envSampler, width, height, sample, passResult,
-			&_ptOfflineCancelRequested, &hitMask, &albedoResult, &normalResult);
-		if (_ptOfflineCancelRequested.load(std::memory_order_acquire))
-		{
-			// passResult may only be partially filled - see renderPass()'s
-			// own cancelFlag doc comment - must be discarded, not accumulated.
-			if (outCancelled) *outCancelled = true;
-			return false;
-		}
-		accumulator.accumulate(passResult, &hitMask, &albedoResult, &normalResult);
-
-		if (onProgress)
-			onProgress(sample + 1, _ptMaxSamples);
-	}
-
-	std::vector<glm::vec3> resolved = accumulator.resolve();
-	outLinearRgb = resolved;
-
-	if (_ptDenoiserEnabled)
-	{
-		// Forwarded as-is (see startRayTracedSession()'s identical comment) -
-		// the native OptiX denoiser works regardless of which engine rendered
-		// this frame, since RtDenoiser owns its own standalone
-		// OptixDeviceContext rather than reusing the path tracer's.
-		RtDenoiser denoiser(_ptDenoiserDevicePreference);
-		std::vector<glm::vec3> denoised;
-		const std::vector<glm::vec3> albedo = accumulator.resolveAlbedo();
-		const std::vector<glm::vec3> normal = accumulator.resolveNormal();
-		denoiser.denoise(resolved, width, height, denoised, _ptMaxSamples, &albedo, &normal);
-
-		// Restore the raw (undenoised) value for pixels whose primary ray
-		// never hit geometry - matches RtRayTracingSession::publishLatest()'s
-		// exact same reasoning (OIDN has no guide data to work from for a
-		// pure environment-miss pixel, so left to its own devices it
-		// over-smooths sharp background/skybox detail into a blurred
-		// prefilter-map look).
-		const std::vector<float>& hitCounts = accumulator.hitCounts();
-		if (hitCounts.size() == denoised.size())
-		{
-			for (size_t i = 0; i < denoised.size(); ++i)
-				if (hitCounts[i] <= 0.0f)
-					denoised[i] = resolved[i];
-		}
-
-		outLinearRgb = std::move(denoised);
-	}
-
-	return true;
+	return RtOfflineRenderer::renderCpu(snapshot, width, height, _ptParams, _ptOfflineCancelRequested, onProgress, outLinearRgb, outCancelled);
 }
 
 bool ViewportWidget::renderRayTracedOfflineGpu(int width, int height, const RtSceneSnapshot& snapshot,
 	const std::function<void(uint32_t currentSample, uint32_t maxSamples)>& onProgress,
 	std::vector<glm::vec3>& outLinearRgb, bool* outCancelled)
 {
-	// A fresh, independent tracer/GAS-IAS build - entirely separate from
-	// _ptOptixSession (whatever the interactive GPU session, if any, keeps
-	// running completely undisturbed by this call) - mirrors the CPU path's
-	// identical fresh-RtEmbreeScene rationale above.
-	RtOptixSceneTracer tracer;
-	if (!tracer.isAvailable())
-		return false;
-	// An empty scene is a valid, benign state, not a failure - see
-	// startOptixTestRayTracedSession()'s identical check for the full
-	// write-up (this call site doesn't add its own qWarning() on top, but
-	// skipping the call entirely still avoids buildScene()'s own).
-	if (snapshot.instances.empty())
-		return false;
-	if (!tracer.buildScene(snapshot))
-		return false;
-
-	const size_t pixelCount = static_cast<size_t>(width) * static_cast<size_t>(height);
-	const uint32_t maxSamples = std::max<uint32_t>(_ptMaxSamples, 1);
-
-	// Running means in double precision, accumulated across chunks - same
-	// numerically-steadier-than-fp32 rationale as RtOptixRayTracingSession::
-	// workerLoop(), which this loop otherwise mirrors exactly (just as a
-	// plain blocking loop instead of a background worker - see this
-	// function's own doc comment in ViewportWidget.h).
-	std::vector<glm::dvec3> runningMean(pixelCount, glm::dvec3(0.0));
-	std::vector<glm::dvec3> runningMeanAlbedo(pixelCount, glm::dvec3(0.0));
-	std::vector<glm::dvec3> runningMeanNormal(pixelCount, glm::dvec3(0.0));
-	std::vector<double>     runningMeanAlpha(pixelCount, 0.0);
-	uint32_t sampleCount = 0;
-
-	// Chunk size of 1 keeps onProgress's documented "once per completed
-	// sample" contract identical to the CPU path above, rather than only
-	// updating once per (potentially large) GPU launch chunk.
-	while (sampleCount < maxSamples)
-	{
-		if (_ptOfflineCancelRequested.load(std::memory_order_acquire))
-		{
-			if (outCancelled) *outCancelled = true;
-			return false;
-		}
-
-		std::vector<glm::vec3> chunkFrame, chunkAlbedo, chunkNormal;
-		std::vector<float> chunkAlpha;
-		if (!tracer.renderScene(snapshot.camera, snapshot.environment, width, height, 1, sampleCount,
-			static_cast<unsigned int>(std::max(_ptMaxBounces, 1)),
-			snapshot.shadowsEnabled, snapshot.selfShadowsEnabled, _ptEnvImportanceSamplingEnabled,
-			static_cast<unsigned int>(std::max(_ptMaxTransmissionBounces, 1)), _ptFireflyClampThreshold,
-			static_cast<unsigned int>(std::max(_ptRussianRouletteStartDepth, 1)),
-			static_cast<unsigned int>(std::max(_ptMaxVolumeScatterBounces, 1)),
-			chunkFrame, chunkAlbedo, chunkNormal, chunkAlpha))
-			return false;
-		if (chunkFrame.size() != pixelCount)
-			return false;
-
-		const uint32_t newSampleCount = sampleCount + 1;
-		const double chunkWeight = 1.0 / static_cast<double>(newSampleCount);
-		for (size_t i = 0; i < pixelCount; ++i)
-		{
-			runningMean[i]       += (glm::dvec3(chunkFrame[i])  - runningMean[i])       * chunkWeight;
-			runningMeanAlbedo[i] += (glm::dvec3(chunkAlbedo[i]) - runningMeanAlbedo[i]) * chunkWeight;
-			runningMeanNormal[i] += (glm::dvec3(chunkNormal[i]) - runningMeanNormal[i]) * chunkWeight;
-			runningMeanAlpha[i]  += (static_cast<double>(chunkAlpha[i]) - runningMeanAlpha[i]) * chunkWeight;
-		}
-		sampleCount = newSampleCount;
-
-		if (onProgress)
-			onProgress(sampleCount, maxSamples);
-	}
-
-	std::vector<glm::vec3> resolved(pixelCount);
-	for (size_t i = 0; i < pixelCount; ++i)
-		resolved[i] = glm::vec3(runningMean[i]);
-	outLinearRgb = resolved;
-
-	if (_ptDenoiserEnabled)
-	{
-		std::vector<glm::vec3> resolvedAlbedo(pixelCount), resolvedNormal(pixelCount);
-		for (size_t i = 0; i < pixelCount; ++i)
-		{
-			resolvedAlbedo[i] = glm::vec3(runningMeanAlbedo[i]);
-			resolvedNormal[i] = glm::vec3(runningMeanNormal[i]);
-		}
-
-		RtDenoiser denoiser(_ptDenoiserDevicePreference);
-		std::vector<glm::vec3> denoised;
-		denoiser.denoise(resolved, width, height, denoised, maxSamples, &resolvedAlbedo, &resolvedNormal);
-
-		// Pure-background pixels (no primary ray ever hit geometry) keep the
-		// raw accumulated value - OIDN over-smooths a sharp traced background
-		// it has no guide values for - matches RtOptixRayTracingSession::
-		// workerLoop()'s identical restoration exactly.
-		for (size_t i = 0; i < pixelCount; ++i)
-			if (runningMeanAlpha[i] <= 0.0)
-				denoised[i] = resolved[i];
-
-		outLinearRgb = std::move(denoised);
-	}
-
-	return true;
+	return RtOfflineRenderer::renderGpu(snapshot, width, height, _ptParams, _ptOfflineCancelRequested, onProgress, outLinearRgb, outCancelled);
 }
-
 void ViewportWidget::onRayTracedRefreshTimer()
 {
 	if (!_rtInteractionCtrl->armed())
@@ -22954,43 +21200,43 @@ void ViewportWidget::setDebugOverlayAvailability(bool boundingBox, bool vertexNo
 
 bool ViewportWidget::isShaded() const
 {
-	return _displayMode == DisplayMode::SHADED;
+	return _display.mode() == DisplayMode::SHADED;
 }
 
 DisplayMode ViewportWidget::getDisplayMode() const
 {
-	return _displayMode;
+	return _display.mode();
 }
 
 void ViewportWidget::setDisplayMode(DisplayMode mode)
 {
-	_displayMode = mode;
+	_display.setMode(mode);
 
 	if (_viewToolbar)
-		_viewToolbar->setDefaultDisplayModeAction(static_cast<DisplayModeActions>(_displayMode));
+		_viewToolbar->setDefaultDisplayModeAction(static_cast<DisplayModeActions>(_display.mode()));
 
 	_renderCtrl.fgShader()->bind();
-	_renderCtrl.fgShader()->setUniformValue("displayMode", displayModeShaderInt(_displayMode));
+	_renderCtrl.fgShader()->setUniformValue("displayMode", _display.shaderMode());
 	_renderCtrl.fgShader()->release();
-	emit displayModeChanged(static_cast<int>(_displayMode));
+	emit displayModeChanged(static_cast<int>(_display.mode()));
 }
 
 void ViewportWidget::setRealismEnabled(bool enabled)
 {
-	_realismEnabled = enabled;
+	_display.setRealism(enabled);
 	_renderCtrl.fgShader()->bind();
 	_renderCtrl.fgShader()->setUniformValue("realismEnabled", enabled);
 	_renderCtrl.fgShader()->release();
 	if (_viewToolbar)
 		_viewToolbar->setRealisticChecked(enabled);
-	emit displayModeChanged(static_cast<int>(_displayMode));
+	emit displayModeChanged(static_cast<int>(_display.mode()));
 	update();
 }
 
 void ViewportWidget::setShadingNormalMode(ShadingNormalMode mode)
 {
     const auto notifyState = qScopeGuard([this] { emit viewStateChanged(); });
-	_shadingNormalMode = mode;
+	_display.setNormalMode(mode);
 	_renderCtrl.fgShader()->bind();
 	_renderCtrl.fgShader()->setUniformValue("shadingNormalMode", static_cast<int>(mode));
 	_renderCtrl.fgShader()->release();
@@ -23020,11 +21266,11 @@ void ViewportWidget::showContextMenu(const QPoint& pos)
 		SceneTreeWidget* treeWidgetModel = _viewer->getTreeModel();
 
 		// Over a Plot3D note: edit or delete it.
-		const int noteHit = _compareActive ? -1 : plot3DNoteAt(pos);
+		const int noteHit = _compare.active() ? -1 : plot3DNoteAt(pos);
 		if (noteHit >= 0)
 		{
-			const QUuid notePlot = _plot3DNotes[noteHit].plot;
-			const int noteIndex = _plot3DNotes[noteHit].index;
+			const QUuid notePlot = _plot3DNotes.note(noteHit).plot;
+			const int noteIndex = _plot3DNotes.note(noteHit).index;
 			contextMenu.addAction(tr("Edit Note..."), this, [this, notePlot, noteIndex]() { emit plot3DNoteEditRequested(notePlot, noteIndex); });
 			contextMenu.addAction(QIcon(":/icons/res/delete.png"), tr("Delete Note"), this, [this, notePlot, noteIndex]() { emit plot3DNoteDeleteRequested(notePlot, noteIndex); });
 			contextMenu.addSeparator();
@@ -23032,7 +21278,7 @@ void ViewportWidget::showContextMenu(const QPoint& pos)
 
 		// Over a Simulation result: its point history in one step (the same chart as Plot Over Time, without arming the tool first). Not in
 		// Compare mode, whose panes need their own picking.
-		if (_selectionManager && !_compareActive)
+		if (_selectionManager && !_compare.active())
 		{
 			const MeshSurfaceAnchor probe = _selectionManager->pickSurfaceAnchor(pos);
 			if (probe.isValid() && _viewer->isSimulationResultMesh(probe.meshUuid))

@@ -13,6 +13,13 @@ class ToolsToolbar;
 
 #include "AdaptiveShadowMapper.h"
 #include "ClippingState.h"
+#include "ComparePanes.h"
+#include "Plot3DNotes.h"
+#include "PlaneGizmoInteraction.h"
+#include "LightingResources.h"
+#include "ViewportPickTools.h"
+#include "Plot3DSectionProbe.h"
+#include "RayTracingParameters.h"
 #include "OverlayGraphic.h"
 #include "AnimationRuntimeController.h"
 #include "VisibilityComputationHelper.h"
@@ -62,6 +69,12 @@ class ToolsToolbar;
 #include <QRubberBand>
 #include <QPolygon>
 #include "LassoOverlayWidget.h"
+#include "LassoTool.h"
+#include "InertiaPacer.h"
+#include "DisplayState.h"
+#include "TransformGizmoDragController.h"
+#include "LightGizmoDragController.h"
+#include "ExplosionLayoutController.h"
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QString>
@@ -105,22 +118,7 @@ class ModelViewer;
 
 // ViewMode, ViewProjection, CornerAxisPosition, RenderingMode,
 // ClippingPlaneHatchMode, HatchPattern â†’ RenderEnums.h (Phase 11/12)
-enum class DisplayMode { SHADED, HOLLOW_MESH, MESH_EDGES, WIREFRAME, SHADED_WITH_EDGES };
 
-// User-facing ray-tracing render-engine choice (PT settings dropdown) -
-// mirrors DenoiserDevicePreference's placement/style in RtDenoiser.h,
-// including the Auto option. Auto resolves to a concrete CPU/GPU choice via
-// ViewportWidget::effectiveRayTracingEnginePreference() - see that
-// function's doc comment for how (a cheap check, not a new probe). Every
-// render-path branch reads the EFFECTIVE preference, never this raw one
-// directly, so Auto never needs handling at individual call sites - CPU and
-// GPU remain the only two real backends as far as rendering code is concerned.
-enum class RtRayTracingEnginePreference
-{
-	Auto,
-	CPU,
-	GPU
-};
 
 // ---------------------------------------------------------------------------
 // TextureSlotInfo
@@ -141,7 +139,7 @@ struct TextureSlotInfo
 };
 Q_DECLARE_METATYPE(QVector<TextureSlotInfo>)
 
-class ViewportWidget : public QOpenGLWidget, QOpenGLFunctions_4_5_Core
+class ViewportWidget : public QOpenGLWidget, QOpenGLFunctions_4_5_Core, private ITransformGizmoHost, private ILightGizmoHost, private IExplosionHost
 {
 	Q_OBJECT
 public:
@@ -533,7 +531,7 @@ public:
 	// armed across multiple drags until toggled off again, unlike Window
 	// Zoom's one-shot gesture.
 	void setLassoToolArmed(bool armed);
-	bool lassoToolArmed() const { return _lassoToolArmed; }
+	bool lassoToolArmed() const { return _lasso.armed(); }
 
 	// ---- Material eyedropper/brush ------------------------------------------
 	// Two-phase tool armed from MaterialPropertiesPanel's eyeDropper button:
@@ -549,9 +547,9 @@ public:
 	// setEyedropperArmed(false) call right after eyedropperStrokeFinished).
 	// Mutually exclusive with Measure/Annotate/Mark-Seams/Lasso above, same
 	// cross-clearing shape.
-	enum class EyedropperPhase { Idle, AwaitingSample, Brushing };
+	using EyedropperPhase = EyedropperTool::Phase;
 	void setEyedropperArmed(bool armed);
-	bool eyedropperArmed() const { return _eyedropperPhase != EyedropperPhase::Idle; }
+	bool eyedropperArmed() const { return _eyedropper.armed(); }
 
 	// ---- Color eyedropper (Filter by Color's "pick from mesh") -------------
 	// Single-phase sibling of the material eyedropper above: armed from
@@ -564,7 +562,7 @@ public:
 	// Lasso. Mutually exclusive with Measure/Annotate/Mark-Seams/Lasso/
 	// Eyedropper above, same cross-clearing shape.
 	void setColorPickArmed(bool armed);
-	bool colorPickArmed() const { return _colorPickArmed; }
+	bool colorPickArmed() const { return _colorPick.armed(); }
 
 	// ---- Simulation chart point picking (plot over time / plot over line) --
 	// Same single-phase armed-tool shape as the colour eyedropper above: arm with the number of points the caller
@@ -583,7 +581,7 @@ public:
 	void setSimulationChartPickArmed(bool armed, int pointsNeeded = 1, std::function<bool(const QUuid&)> meshFilter = {});
 	// One-shot, no arming: the point history of whatever result lies under `pixel` (the right-click menu's "Plot Over Time Here").
 	void plotOverTimeAt(const QPoint& pixel);
-	bool simulationChartPickArmed() const { return _simulationChartPickArmed; }
+	bool simulationChartPickArmed() const { return _chartPick.armed(); }
 
 	// ---- Fill Holes dialog's detected-hole-loop overlay --------------------
 	// Thin forwards to _fillHolesController - see FillHolesController.h. No tool-armed state
@@ -635,9 +633,9 @@ public:
 	bool isShaded() const;
 	DisplayMode getDisplayMode() const;
 	void setDisplayMode(DisplayMode mode);
-	bool isRealismEnabled() const { return _realismEnabled; }
+	bool isRealismEnabled() const { return _display.realism(); }
 	void setRealismEnabled(bool enabled);
-	ShadingNormalMode shadingNormalMode() const { return _shadingNormalMode; }
+	ShadingNormalMode shadingNormalMode() const { return _display.normalMode(); }
 	void setShadingNormalMode(ShadingNormalMode mode);
 
 	bool isVertexNormalsShown() const { return _renderCtrl.debugOverlayEnabled() && _renderCtrl.debugOverlayMode() == DebugOverlayMode::VertexNormals; }
@@ -776,16 +774,16 @@ public:
 	// they survive across arm/disarm and apply to the NEXT
 	// startRayTracedSession() call, same lifecycle as every other snapshot
 	// input it already reads fresh from _renderCtrl/_viewCtrl each call.
-	void setRayTracingMaxSamples(uint32_t maxSamples) { _ptMaxSamples = maxSamples > 0 ? maxSamples : 1; }
-	void setRayTracingMaxBounces(int maxBounces) { _ptMaxBounces = std::max(1, maxBounces); }
-	uint32_t rayTracingMaxSamples() const { return _ptMaxSamples; }
-	int rayTracingMaxBounces() const { return _ptMaxBounces; }
+	void setRayTracingMaxSamples(uint32_t maxSamples) { _ptParams.setMaxSamples(maxSamples); }
+	void setRayTracingMaxBounces(int maxBounces) { _ptParams.setMaxBounces(maxBounces); }
+	uint32_t rayTracingMaxSamples() const { return _ptParams.maxSamples(); }
+	int rayTracingMaxBounces() const { return _ptParams.maxBounces(); }
 
 	// Advanced settings - see CpuPathTracer::Settings/RtRayTracingSession
 	// for what each one actually controls.
-	void setRayTracingDenoiserEnabled(bool enabled) { _ptDenoiserEnabled = enabled; }
-	void setRayTracingDenoiserDevicePreference(DenoiserDevicePreference preference) { _ptDenoiserDevicePreference = preference; }
-	DenoiserDevicePreference rayTracingDenoiserDevicePreference() const { return _ptDenoiserDevicePreference; }
+	void setRayTracingDenoiserEnabled(bool enabled) { _ptParams.setDenoiserEnabled(enabled); }
+	void setRayTracingDenoiserDevicePreference(DenoiserDevicePreference preference) { _ptParams.setDenoiserDevice(preference); }
+	DenoiserDevicePreference rayTracingDenoiserDevicePreference() const { return _ptParams.denoiserDevice(); }
 	// Switching engines mid-session used to leave the OLD engine's already-
 	// converged (and now stale) frame on screen - this setter used to be a
 	// plain field assignment, never stopping the old session/invalidating
@@ -802,15 +800,15 @@ public:
 	// for rapid camera interaction, not a single explicit menu choice).
 	void setRayTracingEnginePreference(RtRayTracingEnginePreference preference)
 	{
-		if (_ptEnginePreference == preference)
+		if (_ptParams.enginePreference() == preference)
 			return;
-		_ptEnginePreference = preference;
+		_ptParams.setEnginePreference(preference);
 		if (!_rtInteractionCtrl->armed())
 			return; // not in ray-traced mode right now - just remember the preference for next time
 		_rtInteractionCtrl->notifyEngineSwitch();
 		update();
 	}
-	RtRayTracingEnginePreference rayTracingEnginePreference() const { return _ptEnginePreference; }
+	RtRayTracingEnginePreference rayTracingEnginePreference() const { return _ptParams.enginePreference(); }
 	// Resolves Auto to a concrete CPU/GPU choice - GPU if this document's
 	// OptiX tracer initialized successfully, CPU otherwise. Cheap: _ptOptixSession's
 	// RtOptixSceneTracer already ran the real cudaFree(0)/optixInit()/device-
@@ -818,7 +816,7 @@ public:
 	// moment this ViewportWidget was created (see RtOptixSceneTracer's own
 	// constructor), so isAvailable() here is just reading an already-computed
 	// bool, not probing anything new. Every render-path branch below reads
-	// THIS, never _ptEnginePreference directly, so Auto never needs handling
+	// THIS, never _ptParams.enginePreference() directly, so Auto never needs handling
 	// at individual call sites - CPU and GPU remain the only two real
 	// backends as far as rendering code is concerned. rayTracingEnginePreference()
 	// above still returns the RAW (possibly Auto) preference, since
@@ -828,33 +826,33 @@ public:
 	// NOT the reference point for DenoiserDevicePreference::OptiX - unlike the
 	// render engine choice above, the native OptiX denoiser (RtDenoiser) owns
 	// its own standalone OptixDeviceContext and works regardless of which
-	// engine actually produced the frame, so _ptDenoiserDevicePreference is
+	// engine actually produced the frame, so _ptParams.denoiserDevice() is
 	// forwarded to both _rtSession and _ptOptixSession as-is (see the
 	// setDenoiserDevicePreference() call sites in ViewportWidget.cpp).
 	RtRayTracingEnginePreference effectiveRayTracingEnginePreference() const
 	{
-		if (_ptEnginePreference == RtRayTracingEnginePreference::Auto)
+		if (_ptParams.enginePreference() == RtRayTracingEnginePreference::Auto)
 			return _ptOptixSession.isAvailable() ? RtRayTracingEnginePreference::GPU : RtRayTracingEnginePreference::CPU;
-		return _ptEnginePreference;
+		return _ptParams.enginePreference();
 	}
-	void setRayTracingEnvImportanceSamplingEnabled(bool enabled) { _ptEnvImportanceSamplingEnabled = enabled; }
-	void setRayTracingFireflyClampThreshold(float threshold) { _ptFireflyClampThreshold = std::max(0.01f, threshold); }
-	void setRayTracingMaxTransmissionBounces(int maxBounces) { _ptMaxTransmissionBounces = std::max(1, maxBounces); }
-	void setRayTracingRussianRouletteStartDepth(int depth) { _ptRussianRouletteStartDepth = std::max(1, depth); }
+	void setRayTracingEnvImportanceSamplingEnabled(bool enabled) { _ptParams.setEnvImportanceSampling(enabled); }
+	void setRayTracingFireflyClampThreshold(float threshold) { _ptParams.setFireflyClamp(threshold); }
+	void setRayTracingMaxTransmissionBounces(int maxBounces) { _ptParams.setMaxTransmissionBounces(maxBounces); }
+	void setRayTracingRussianRouletteStartDepth(int depth) { _ptParams.setRussianRouletteStartDepth(depth); }
 	// KHR_materials_volume_scatter's free-flight random walk's own, separate
 	// scatter-event budget - see CpuPathTracer::Settings::maxVolumeScatterBounces's
 	// doc comment.
-	void setRayTracingMaxVolumeScatterBounces(int maxBounces) { _ptMaxVolumeScatterBounces = std::max(1, maxBounces); }
+	void setRayTracingMaxVolumeScatterBounces(int maxBounces) { _ptParams.setMaxVolumeScatterBounces(maxBounces); }
 	// CPU (Embree) only - see CpuPathTracer::Settings::maxShadowRayHits' doc
 	// comment for why GPU (OptiX) has no equivalent setting.
-	void setRayTracingMaxShadowRayHits(int hits) { _ptMaxShadowRayHits = std::max(1, hits); }
-	bool rayTracingDenoiserEnabled() const { return _ptDenoiserEnabled; }
-	bool rayTracingEnvImportanceSamplingEnabled() const { return _ptEnvImportanceSamplingEnabled; }
-	float rayTracingFireflyClampThreshold() const { return _ptFireflyClampThreshold; }
-	int rayTracingMaxTransmissionBounces() const { return _ptMaxTransmissionBounces; }
-	int rayTracingRussianRouletteStartDepth() const { return _ptRussianRouletteStartDepth; }
-	int rayTracingMaxShadowRayHits() const { return _ptMaxShadowRayHits; }
-	int rayTracingMaxVolumeScatterBounces() const { return _ptMaxVolumeScatterBounces; }
+	void setRayTracingMaxShadowRayHits(int hits) { _ptParams.setMaxShadowRayHits(hits); }
+	bool rayTracingDenoiserEnabled() const { return _ptParams.denoiserEnabled(); }
+	bool rayTracingEnvImportanceSamplingEnabled() const { return _ptParams.envImportanceSampling(); }
+	float rayTracingFireflyClampThreshold() const { return _ptParams.fireflyClamp(); }
+	int rayTracingMaxTransmissionBounces() const { return _ptParams.maxTransmissionBounces(); }
+	int rayTracingRussianRouletteStartDepth() const { return _ptParams.russianRouletteStartDepth(); }
+	int rayTracingMaxShadowRayHits() const { return _ptParams.maxShadowRayHits(); }
+	int rayTracingMaxVolumeScatterBounces() const { return _ptParams.maxVolumeScatterBounces(); }
 
 	// Applies the user's persisted PT settings (QSettings "raytracing/*"
 	// keys - same keys RtRenderDialog::saveSettings() writes) on top of
@@ -865,7 +863,7 @@ public:
 	// made outside it) - because Ray Tracing can trigger via the idle timer
 	// without the dialog ever having been opened in the session, which
 	// previously left every setting pinned to its hardcoded default (e.g.
-	// _ptMaxSamples's 16) until the user happened to open it once.
+	// _ptParams.maxSamples()'s 16) until the user happened to open it once.
 	void loadRayTracingSettingsFromDisk();
 
 	// True when the most recently built PT scene combines orthographic
@@ -978,7 +976,7 @@ public:
 	qint64 rayTracingElapsedMs() const { return _ptSessionElapsedTimer.isValid() ? _ptSessionElapsedTimer.elapsed() : 0; }
 
 	// Whether whichever backend's session is CURRENTLY the active one
-	// (per _ptEnginePreference) is running - used by the paintGL()/
+	// (per _ptParams.enginePreference()) is running - used by the paintGL()/
 	// applicationStateChanged watchdogs that self-heal a stuck-idle path-
 	// traced mode. Checking only _rtSession.isRunning() unconditionally (an
 	// earlier version of both watchdogs did) is permanently false whenever
@@ -1113,7 +1111,7 @@ public:
 	// and RtRenderDialog::onExportClicked() for when this is used vs the
 	// fast downscale-existing-frame path). Dispatches to CPU (RtEmbreeScene/
 	// CpuPathTracer) or GPU (renderRayTracedOfflineGpu(), RtOptixSceneTracer)
-	// based on _ptEnginePreference - same engine the interactive viewport is
+	// based on _ptParams.enginePreference() - same engine the interactive viewport is
 	// currently using. Genuinely blocks the calling thread for the whole
 	// render - no worker thread - per an explicit call that a blocking
 	// offline export is acceptable; the caller is expected to pump
@@ -1671,17 +1669,10 @@ public:
 	// Plot3D text notes: screen-space labels at positions in the plots' own (scaled) space, drawn whether or not the axes box is shown. Each
 	// belongs to a plot and is that plot's `index`-th note. They can be placed (armed tool: a click on a plot snaps to its nearest data point or
 	// surface point), dragged, edited by double-click and deleted from the right-click menu.
-	struct Plot3DNote
-	{
-		QUuid plot;
-		int index = 0;
-		QString text;
-		QVector3D position;
-		QVector3D color{ 1.0f, 0.88f, 0.35f };
-	};
+	using Plot3DNote = ::Plot3DNote;
 	void setPlot3DNotes(const QVector<Plot3DNote>& notes);
 	void setPlot3DNotePlacementArmed(bool armed);
-	bool plot3DNotePlacementArmed() const { return _plot3DNotePlaceArmed; }
+	bool plot3DNotePlacementArmed() const { return _plot3DNotes.placementArmed(); }
 	int plot3DNoteAt(const QPoint& pixel) const; // index into the notes last set, or -1
 	// Hover probe for Plot3D surfaces: while the cursor is over an enabled plot's surface, the curves where the X, Y and Z
 	// planes through the hovered point cut that surface are drawn, with the point's coordinates. Off by default.
@@ -1692,7 +1683,7 @@ public:
 	// heads of an animated pathline plot. Not scene content - not saved, exported, picked or path traced.
 	void setPlot3DPointOverlay(const QUuid& meshUuid, std::vector<float> positionsAndColours, float size);
 	void clearPlot3DPointOverlay(const QUuid& meshUuid);
-	bool plot3DSectionProbeEnabled(const QUuid& meshUuid) const { return _sectionProbeMeshes.contains(meshUuid); }
+	bool plot3DSectionProbeEnabled(const QUuid& meshUuid) const { return _sectionProbe.enabled(meshUuid); }
 	bool hasPlot3DAxisLayout() const { return _plot3DAxisLayout.has_value(); }
 	bool plot3DAxisVisible() const { return _plot3DAxisVisible && _plot3DAxisLayout.has_value(); }
 
@@ -1746,11 +1737,11 @@ public:
 	// while it is active. `meshUuids` (2-4) are shown in reading order.
 	void setCompareResults(const QVector<QUuid>& meshUuids, CompareArrangement arrangement);
 	void clearCompare();
-	bool compareActive() const { return _compareActive; }
-	QVector<QUuid> compareMeshes() const { return _compareMeshes; }
+	bool compareActive() const { return _compare.active(); }
+	QVector<QUuid> compareMeshes() const { return _compare.meshes(); }
 	// Every compared result has its own camera (orbit, pan and zoom act on the pane under the cursor). With `linked` on, a
 	// navigation drag or wheel turn moves all panes together instead.
-	void setCompareLinkCameras(bool linked) { _compareLinkCameras = linked; }
+	void setCompareLinkCameras(bool linked) { _compare.setLinkCameras(linked); }
 	int comparePaneOfMesh(const QUuid& meshUuid) const;   // -1 when the mesh is not in a pane
 	QRect comparePaneRect(int paneIndex) const;           // widget coordinates; empty when there is no such pane
 
@@ -2036,6 +2027,26 @@ private:
 	std::vector<int> activeTransformGizmoSelectionIds() const;
 	void applyExplodedViewManualPlacementSessionTransform();
 	void syncTransformGizmoToSelection();
+	// ITransformGizmoHost: what the gizmo drags need from this viewport.
+	bool hasDocument() const override { return _viewer != nullptr; }
+	bool hasGizmo() const override { return _transformGizmo != nullptr; }
+	int gizmoMeshCount() const override { return static_cast<int>(_sceneRuntime.meshStore().size()); }
+	SceneMesh* gizmoMeshAt(int id) override { return _sceneRuntime.meshAt(id); }
+	QUuid gizmoMeshUuid(int id) const override { return getUuidByIndex(id); }
+	BoundingSphere gizmoSelectionSphere() const override { return computeTransformGizmoSelectionSphere(); }
+	std::vector<int> gizmoSelectionIds() const override { return activeTransformGizmoSelectionIds(); }
+	const Camera* gizmoCameraAt(const QPoint& pixel) override { return getCameraForPoint(pixel); }
+	QRect gizmoViewportAt(const QPoint& pixel) const override;
+	int gizmoViewportHeight() const override { return height(); }
+	void gizmoShowTranslation(const QVector3D& value) override;
+	void gizmoShowScale(const QVector3D& value) override;
+	void gizmoShowRotation(const QVector3D& value) override;
+	void gizmoPushTransform(const QMap<QUuid, TransformState>& before, const QMap<QUuid, TransformState>& after, const QString& text, bool exploded) override;
+	void gizmoTransformValuesChanged() override;
+	void gizmoInvalidateShadows() override { _renderCtrl.setShadowMapNeedsInitialization(true); }
+	void gizmoRedraw() override { update(); }
+	void gizmoManualPlacementChanged() override { emit explodedViewManualPlacementChanged(); }
+
 	bool beginTransformGizmoDrag(TransformGizmo::Handle handle, const QPoint& pixel);
 	bool beginTransformGizmoTranslationDrag(TransformGizmo::Handle handle, const QPoint& pixel);
 	void updateTransformGizmoTranslationDrag(const QPoint& pixel);
@@ -2114,10 +2125,7 @@ private:
 	// Draws the halo underlay of the wire lines (wider, no depth writes) by calling drawAll with the shader's halo pass on.
 	void drawWireHalo(float lineWidth, const std::function<void()>& drawAll);
 	// The background gradient as the last gradientBackground() call drew it (what the wire shader keeps its lines apart from).
-	QVector3D _wireBgTop{0.45f, 0.45f, 0.45f};
-	QVector3D _wireBgBottom{0.9f, 0.9f, 0.9f};
-	int _wireBgStyle = 0;
-	float _wireMaxLineWidth = 0.0f; // widest line the context draws (0 = not queried yet); the halo needs about 3 px
+	WireBackground _wireBg;
 	void gradientBackground(float top_r, float top_g, float top_b, float top_a,
 		float bot_r, float bot_g, float bot_b, float bot_a, int gradientStyle);
 	void syncCameraWorldUp();
@@ -2288,22 +2296,14 @@ private:
 
 	ExplodedViewRuntimeController _explodedViewCtrl;
 
-	// Explosion: the layout (which part goes where) depends on everything but the factor, so a factor-only tick can reuse it. The
-	// key records what the layout was computed from; boundsRevision is the runtime bounds revision right after the offsets were
-	// applied, so any other change to a mesh's transform or bounds makes the next tick recompute the layout.
-	struct ExplosionLayoutKey
-	{
-		QSet<QUuid> assemblies;
-		QUuid anchor;
-		int mode = 0;
-		QVector3D vector;
-		int strategy = 0;
-		int depth = 0;
-		quint64 boundsRevision = 0;
-		bool valid = false;
-	};
-	ExplosionLayoutKey _explosionLayoutKey;
-	// Active for a short while after each explosion update, so interactionLowRes() treats a moving explosion like camera motion
+	// Explosion: turns the panel's settings into mesh offsets, reusing the layout when only the factor changed (see ExplosionLayoutController);
+	// this widget is its host.
+	ExplosionLayoutController _explosion{*this, _explodedViewCtrl};
+	SceneMesh* explosionMesh(const QUuid& uuid) override { return getMeshByUuid(uuid); }
+	void explosionClearOffsets() override;
+	SceneGraph* explosionSceneGraph() override;
+	void explosionLevelsAvailable(int levels) override;
+	AssemblyRelationGraph::AutoPlacementHints explosionBuildHints(bool hierarchical, const ExplodedGroupTree::Tree& tree, const QSet<QUuid>& assemblies) override;	// Active for a short while after each explosion update, so interactionLowRes() treats a moving explosion like camera motion
 	// (coarse LOD copies, small-part culling, single-sample) and a full-quality frame follows when it stops.
 	QTimer* _explosionMotionTimer = nullptr;
 	void noteExplosionMotion();
@@ -2317,6 +2317,8 @@ private:
 	// reference so all existing call sites in ViewportWidget.cpp remain unchanged.
 	// Declaration order: _viewCtrl must come before all its aliases.
 	ViewportInteractionController _viewCtrl;
+	// The translate / scale / rotate drags of the transform gizmo (see TransformGizmoDragController); this widget is their host.
+	TransformGizmoDragController _gizmoDrags{*this, _viewCtrl, _explodedViewCtrl};
 
 	// Cached per-frame culling contexts â€” rebuilt in extractFrustumPlanes() /
 	// rebuildClippingContext(). Avoids repeated look-ups inside tight render loops.
@@ -2343,9 +2345,7 @@ private:
     TabbedViewportToolbar* _tabbedToolbar = nullptr;
 
 	QSet<int> _keys;
-	DisplayMode _displayMode;
-	bool _realismEnabled = false;
-	ShadingNormalMode _shadingNormalMode = ShadingNormalMode::SMOOTH;
+	DisplayState _display; // display mode, realism and shading normals
 	// _renderingMode, _bgTopColor, _bgBotColor, _gradientStyle â†’ SceneRenderController (Phase 12)
 	int _modelNum;
 	QImage _texImage, _texBuffer;
@@ -2353,28 +2353,12 @@ private:
 	TextRenderer* _textRenderer;
 	TextRenderer* _axisTextRenderer;
 	std::optional<Plot3DAxisLayout> _plot3DAxisLayout;
-	QVector<Plot3DNote> _plot3DNotes;
-	QVector<QRectF> _plot3DNoteRects; // where each note was drawn last frame (widget coordinates), for hit-testing
-	bool _plot3DNotePlaceArmed = false;
-	int _plot3DNoteDrag = -1;         // the note being dragged, or -1
-	float _plot3DNoteDragDepth = 0.0f; // its window depth, kept while it is dragged (it slides in the view plane)
-	bool _plot3DNoteDragMoved = false;
+	Plot3DNotes _plot3DNotes; // the 3D plots' text notes with their placement and drag state
 	void drawPlot3DNotes();
 	void handlePlot3DNotePlaceClick(const QPoint& pixel);
 	bool _plot3DAxisVisible = false;
-	// Hover section probe (see setPlot3DSectionProbeEnabled()). The per-mesh cache holds a compact copy of the positions
-	// and triangles because SceneMesh::vertices() copies the whole vertex array, far too heavy per mouse move.
-	struct SectionProbeCache { std::vector<float> positions; std::vector<unsigned int> indices; std::vector<int> neighbours; quint64 revision = ~0ull; };
-	struct Plot3DPointOverlay { std::vector<float> data; float size = 6.0f; };
-	QHash<QUuid, Plot3DPointOverlay> _plot3DPointOverlays;
-	QSet<QUuid> _sectionProbeMeshes;
-	QHash<QUuid, std::array<Plot3DAxisConfig, 3>> _sectionProbeAxes;
-	QHash<QUuid, SectionProbeCache> _sectionProbeCaches;
-	QUuid _sectionProbeMesh;            // the mesh the curves below belong to (null = nothing drawn)
-	QVector3D _sectionProbePoint;       // hovered point in the mesh's own coordinates
-	std::vector<float> _sectionProbeLines; // pos(3) + colour(3) per vertex, mesh coordinates
-	QString _sectionProbeText;
-	QPoint _sectionProbePixel;
+	Plot3DSectionProbe _sectionProbe;       // hover probe of Plot3D surfaces (see setPlot3DSectionProbeEnabled())
+	Plot3DPointOverlays _plot3DPointOverlays; // markers drawn over Plot3D meshes
 	QString _labelTop, _labelFront, _labelLeft, _labelIsometric, _labelDimetric, _labelTrimetric;
 	QString _labelAxisX, _labelAxisY, _labelAxisZ;
 	QString _modelName;
@@ -2384,25 +2368,10 @@ private:
 	QRubberBand* _rubberBand;
 	QRubberBand* _selectRect;
 	QTimer* _inertiaTimer        = nullptr;
-	// Inertia is stepped by elapsed time, not per tick: a slow frame (heavy model) then moves the camera further in one step
-	// instead of running several 16 ms ticks between two displayed frames, so the coast keeps its duration and speed.
-	QElapsedTimer _inertiaClock;
-	bool _inertiaClockRunning = false;
-	// Mouse positions of the current rotate drag over the last ~100 ms (position, event time in ms): the release velocity of the coast is
-	// measured over this window instead of taken from the last mouse event alone.
-	QList<QPair<QPoint, qint64>> _rotateSamples;
-	bool _inertiaStepPending = false;     // a deferred frame-driven step is scheduled
-	bool _inertiaFrameStepped = false;   // the last step came from frameSwapped (then the timer stays out of the way)
-	QPointF _inertiaPanRemainder;   // the fraction of a pixel not yet moved by the pan coast
+	InertiaPacer _inertia; // when the coast steps and how much time a step stands for
 
-	// Lasso selection state. _lassoPoints accumulates screen-space points
-	// across mouseMoveEvent()s during one drag (member, not local, since it
-	// must persist between event calls) - cleared at the start of each new
-	// drag and drawn as a live overlay polyline while _lassoDragging.
-	bool _lassoToolArmed = false;
-	bool _lassoDragging = false;
-	QPolygon _lassoPoints;
-	LassoOverlayWidget* _lassoOverlay = nullptr;
+	// The freeform selection tool: armed state, the drag path and its overlay (see LassoTool).
+	LassoTool _lasso;
 
 	// Eyedropper state - see the EyedropperPhase enum/setEyedropperArmed()
 	// doc comment above. _eyedropperMaterial is only meaningful once phase
@@ -2410,40 +2379,17 @@ private:
 	// stroke's targets so a stroke never no-op-reapplies a mesh's material
 	// to itself; _eyedropperStrokeTargets accumulates across one drag,
 	// flushed (and cleared) on release.
-	EyedropperPhase _eyedropperPhase = EyedropperPhase::Idle;
-	Material _eyedropperMaterial;
-	QUuid _eyedropperSampleMeshUuid;
-	QVector<QUuid> _eyedropperStrokeTargets;
-	// Suppress the normal whole-mesh hover highlight while armed - same
-	// reasoning and save/restore shape as AnnotationController::
-	// setAnnotationToolArmed()/SeamMarkingController::setSeamToolArmed()/
-	// MeasurementController::setMeasurementTool()'s identical blocks (it's
-	// ambiguous while a click means "sample"/"brush" instead of "select").
-	HoverHighlightMode _savedHoverHighlightModeBeforeEyedropper = HoverHighlightMode::RaycastOnly;
-	// True only while a brush stroke is genuinely armed for the CURRENT
-	// press - set at the start of a fresh mousePressEvent that brushes (not
-	// during the sample press's own transition to Brushing), cleared on
-	// release. Without this, the sample press's own trailing mouseMoveEvent
-	// (near-unavoidable mouse jitter during any real click) could brush-and-
-	// apply within the very same gesture that just sampled - confirmed real
-	// bug, fix requires a genuinely new press before painting starts.
-	bool _eyedropperBrushGestureActive = false;
+	EyedropperTool _eyedropper; // phase, sampled material, stroke targets and the saved hover mode (see ViewportPickTools.h)
 	void handleEyedropperSampleClick(const QPoint& pixel);
 	void eyedropperBrushAt(const QPoint& pixel);
 
 	// Color eyedropper state - see setColorPickArmed()'s doc comment above.
 	// Single bool, no phase enum needed (there's no brush/apply step).
-	bool _colorPickArmed = false;
-	HoverHighlightMode _savedHoverHighlightModeBeforeColorPick = HoverHighlightMode::RaycastOnly;
+	ColorPickTool _colorPick;
 	void handleColorPickClick(const QPoint& pixel);
 
 	// Simulation chart point picking - see setSimulationChartPickArmed()'s doc comment above.
-	bool _simulationChartPickArmed = false;
-	int _simulationChartPickPointsNeeded = 1;
-	std::function<bool(const QUuid&)> _simulationChartPickMeshFilter;
-	QUuid _simulationChartPickMeshUuid; // the mesh the pick's first accepted point landed on; every later point of the same pick must match it
-	QVector<QVector3D> _simulationChartPickedPoints; // local (mesh) space, not world - see the header comment above
-	HoverHighlightMode _savedHoverHighlightModeBeforeChartPick = HoverHighlightMode::RaycastOnly;
+	SimulationChartPick _chartPick; // armed state, points collected so far (mesh-local), mesh filter
 	void handleSimulationChartPickClick(const QPoint& pixel);
 
 	// Restores whichever cursor the CURRENTLY-armed single-click tool
@@ -2565,26 +2511,8 @@ private:
 	// cross-checks against this before treating a timeout as a real settle.
 	qint64 _lastCameraInteractionMs = 0;
 
-	// User-adjustable PT quality settings - see setRayTracingMaxSamples()/
-	// setRayTracingMaxBounces()'s doc comments. Defaults match
-	// RtRayTracingSession/CpuPathTracer::Settings's own defaults exactly, so
-	// behavior is unchanged until a user actually opens RtRenderDialog and
-	// changes them. _ptMaxSamples deliberately lower (16, not the old 128) -
-	// a fast, responsive default that still lets the live viewport refine
-	// quickly; the same spinBoxMaxSamples value also drives offline Export
-	// (see RtRenderDialog::onExportClicked()), so users doing a final
-	// high-quality render should raise it there before exporting.
-	uint32_t _ptMaxSamples = 16;
-	int      _ptMaxBounces = 6;
-	bool     _ptDenoiserEnabled = true;
-	bool     _ptEnvImportanceSamplingEnabled = true;
-	float    _ptFireflyClampThreshold = 3.0f;
-	int      _ptMaxTransmissionBounces = 32;
-	int      _ptRussianRouletteStartDepth = 3;
-	int      _ptMaxVolumeScatterBounces = 64;
-	int      _ptMaxShadowRayHits = 8; // CPU (Embree) only - matches CpuPathTracer::Settings::maxShadowRayHits' default
-	DenoiserDevicePreference _ptDenoiserDevicePreference = DenoiserDevicePreference::Auto;
-	RtRayTracingEnginePreference _ptEnginePreference = RtRayTracingEnginePreference::Auto;
+	// User-adjustable ray-tracing quality settings (see RayTracingParameters); the setRayTracing*/rayTracing* methods forward to it.
+	RayTracingParameters _ptParams;
 	RtOptixRayTracingSession _ptOptixSession; // GPU-backend counterpart to _rtSession above - see startOptixTestRayTracedSession()
 
 	// Same-frame, GPU-resident, non-blocking-submission interactive PT
@@ -2838,9 +2766,7 @@ private:
 	// What the shadow map was last rendered from: the light position and the scene bounds its frustum is fitted to. The light position
 	// follows the floor and the bounds, which change after the first shadow pass of a new model, so renderToShadowBuffer() compares
 	// these with the current values and renders again when they differ (radius < 0: nothing rendered yet).
-	QVector3D _shadowInputLight;
-	QVector3D _shadowInputCenter;
-	float _shadowInputRadius = -1.0f;
+	ShadowInputs _shadowInputs;
 	QString _lastLightDiagState; // the last state line logged by the per-frame light diagnostic
 	// _lightOffsetX/Y/Z â†’ SceneRenderController._lightOffset (Phase 12)
 
@@ -2940,18 +2866,8 @@ private:
 	// an explicit reset) so later enables don't overwrite the user's box.
 	bool _boxClipLimitsSeeded = false;
 
-	// Single active plane-gizmo drag session (never more than one at once,
-	// unlike the multi-mesh transform gizmo - no mesh-id-keyed map needed).
-	PlaneGizmo* _activePlaneGizmoDrag = nullptr;
-	QPoint _planeGizmoDragStartPixel;
-	float _planeGizmoDragStartPosition = 0.0f;
-
-	// Live numeric readout shown next to the cursor while a plane-gizmo drag
-	// is in progress - set every drag-move frame in updatePlaneGizmoDrag(),
-	// drawn by drawPlaneGizmoDragLabel() (gated on _activePlaneGizmoDrag !=
-	// nullptr, so no separate "valid" flag is needed).
-	QString _planeGizmoDragLabelText;
-	QPoint _planeGizmoDragLabelPixel;
+	// Hover, drag and drag readout of the plane gizmos (see PlaneGizmoInteraction).
+	PlaneGizmoInteraction _planeGizmoUi;
 
 	// Same shape as the plane-gizmo drag label above, for Surface Analysis'
 	// mouse-hover numeric readout - set (or cleared to empty, which
@@ -2959,36 +2875,9 @@ private:
 	// updateSurfaceAnalysisHoverReadout() on plain mouse-move.
 	QVector<VertexMarker> _vertexMarkers;
 
-	// Compare mode state. While a pane is being drawn, `_paneMeshFilter` restricts isMeshVisible() to that pane's mesh.
-	bool _compareActive = false;
-	QVector<QUuid> _compareMeshes;
-	CompareArrangement _compareArrangement = CompareArrangement::SideBySide;
-	std::vector<ComparePane> _comparePanes;
-	// ---- Compare mode: one camera per pane. A pane's camera looks at its result's centre with the shared camera's orientation
-	// turned by `rotation` (in view space, about that centre) and the shared view range divided by `zoom`; `offset` moves the
-	// look-at point (view-frame world units), which is how a pane is panned. The shared camera itself then only supplies the
-	// starting orientation (the view buttons and Fit reset every pane to it).
-	struct ComparePaneView
-	{
-		QQuaternion rotation;
-		float zoom = 0.0f;       // 0 = not fitted yet: fitted to the pane on the next frame
-		QPointF offset;          // look-at point relative to the result's centre along the pane's right / up axes
-		float pixelsPerUnit = 1.0f; // window pixels per world unit at zoom 1 (measured each frame, used by navigation)
-		QSize fittedPaneSize;    // the pane size the zoom was fitted for
-	};
-	std::vector<ComparePaneView> _comparePaneViews;
-	std::vector<Camera> _comparePaneCameras; // the camera each pane was drawn with (last frame)
-	bool _compareLinkCameras = false;
-	struct PaneNavigation
-	{
-		enum class Mode { None, Rotate, Pan, Zoom };
-		Mode mode = Mode::None;
-		int pane = -1;
-		QPoint last;
-	};
-	PaneNavigation _paneNav;
-	void updateComparePaneViews();
-	void resetComparePaneViews();
+	// Compare mode (see ComparePanes). While a pane is being drawn, _paneMeshFilter restricts isMeshVisible() to that pane's mesh.
+	ComparePanes _compare;
+	using PaneNavigation = ComparePanes::Navigation;
 	std::vector<QVector3D> sampleMeshPoints(const SceneMesh* mesh) const;
 	bool comparePaneNavPress(QMouseEvent* e);
 	bool comparePaneNavMove(QMouseEvent* e);
@@ -3000,11 +2889,6 @@ private:
 	QPoint _surfaceAnalysisHoverPixel;
 	QColor _surfaceAnalysisHoverTextColor = Qt::white;
 
-	// Whichever gizmo (if any) is currently under the cursor with no button
-	// held - see updatePlaneGizmoHover()'s own doc comment. Tracked
-	// separately from _activePlaneGizmoDrag so hover can be cleared on the
-	// previously-hovered gizmo even after the pointer moves off it entirely.
-	PlaneGizmo* _hoveredPlaneGizmo = nullptr;
 
 
 	Camera* _primaryCamera;
@@ -3057,40 +2941,25 @@ private:
 	bool simulationOverlaysHideCaps() const;
 
 	// Fixture gizmos of the imported punctual lights (see drawLights()): one renderable per part.
-	LightFixtureRenderable* _fixtureBulbGlass = nullptr;
-	LightFixtureRenderable* _fixtureBulbBase = nullptr;
-	LightFixtureRenderable* _fixtureBulbHalo = nullptr;
-	LightFixtureRenderable* _fixtureSpotBody = nullptr;
-	LightFixtureRenderable* _fixtureSpotLens = nullptr;
-	LightFixtureRenderable* _fixtureSunHead = nullptr;
-	LightFixtureRenderable* _fixtureBeamCone = nullptr;
-	LightFixtureRenderable* _fixtureBeamRim = nullptr;
-	LightFixtureRenderable* _fixtureBeamFill = nullptr;
-	LightFixtureRenderable* _fixtureLampShade = nullptr;
+	LightFixtureSet _fixtures;
 	QString _selectedLightFile;          // source file key of the selected light ("__user__" for scene lights)
 	int     _selectedLightIndex = -1;    // its index within that file's lights; -1 = no selection
 
 	// Dragging a handle of the transform gizmo on the selected scene light (move along an axis, or turn the aim about an axis).
-	struct LightGizmoDrag
-	{
-		bool                     active = false;
-		TransformGizmo::Handle   handle = TransformGizmo::Handle::None;
-		QPoint                   startPixel;
-		QVector3D                axis;          // translation axis, or the rotation plane's normal
-		QVector3D                pivot;         // gizmo pivot when the drag began
-		float                    dragScale = 1.0f;   // world length of the axis used to turn mouse motion into distance
-		QVector3D                startVector;   // rotation: start direction in the plane, from the pivot
-		GltfLightEntry           startEntry;
-		GltfLightEntry           currentEntry;
-	};
-	LightGizmoDrag _lightDrag;
+	LightGizmoDragController _lightDrag{*this, *this};
+	// ILightGizmoHost: what that drag needs from this viewport.
+	bool lightSelected(GltfLightEntry& entry) const override { return selectedSceneLight(entry); }
+	float lightSceneRadius() const override { return _viewCtrl.boundingSphere().getRadius(); }
+	void lightApply(const GltfLightEntry& entry) override;
+	void lightClearGizmoInteraction() override { if (_transformGizmo) _transformGizmo->clearInteraction(); }
+	void lightPushEdit(bool aim, const GltfLightEntry& before, const GltfLightEntry& after, const QString& text) override;
 	bool _clickSelecting = false;       // inside the viewport's click selection, so an empty-space result can end the light selection
 	bool _lightDragCancelled = false;   // Escape cancelled the drag; the mouse is still down, and the rest of its gesture is ignored
 
 	// The selected light, when it is a scene light that exists; false otherwise.
 	bool selectedSceneLight(GltfLightEntry& entry) const;
 	// Where a light's fixture (and its gizmo) sits in the scene: the emitter for point and spot lights, the sun head for a sun.
-	QVector3D lightFixturePosition(const GPULight& light) const;
+	QVector3D lightFixturePosition(const GPULight& light) const override;
 	// True while the transform gizmo is showing for the selected scene light.
 	bool lightGizmoActive() const;
 	// A left press at `pixel`: grab a handle of the selected light's gizmo, or select the light fixture under the cursor.
