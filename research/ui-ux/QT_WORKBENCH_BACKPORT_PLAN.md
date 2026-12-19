@@ -10,7 +10,7 @@ This was a read-only source and document review of the Web repository. No Web ap
 
 ## What is actually being ported
 
-Web **Classic** retains the original menu, floating File/Standard/Tools toolbar, transparent Model Tree overlay and right dock. Qt already supplies those concepts: `TabbedViewportToolbar`, `ModelViewer::attachNavigationOverlay`, the native MDI area and the tabified Document/Properties/Environment docks. A whole-Classic port would mostly reproduce the current Qt shell.
+Web **Classic** retains the original menu, floating File/Standard/Tools toolbar, transparent Model Tree overlay and right dock. Qt already supplies those concepts: `RibbonBar`, `ModelViewer::attachNavigationOverlay`, the native MDI area and the tabified Document/Properties/Environment docks. A whole-Classic port would mostly reproduce the current Qt shell.
 
 The **left tool rail, View/Inspect/Edit/Visualize/Recent workspaces, compact header, contextual selection strip, persistent canvas controls, command search and routed/expandable Inspector** are the newer Web adaptive shell. `LayoutPreference.js` enables that shell for Tablet and Compact and leaves it off for Classic. The owner's 10 December Web decision accepted one adaptive shell with a compact desktop arrangement and explicit Classic fallback; Web device/workflow acceptance is still qualified in its records. That Web decision does not itself approve a Qt layout.
 
@@ -29,7 +29,7 @@ The **left tool rail, View/Inspect/Edit/Visualize/Recent workspaces, compact hea
 | Narrow windows | Right splitter can collapse; tree overlays the viewport | Keep a minimum useful canvas. Collapse the rail and present Inspector as one supporting surface when space is short. Preserve camera orientation/target and cancel an active drag before geometry changes. Breakpoints follow measured Qt available width and DPI, not Web CSS pixels copied literally. |
 | Visual system | Qt theme, stock icons and several panel-specific layouts | Use existing stock icons, clear focus/checked states and measured compact/coarse-input sizes. Group dense Environment, Simulation and Plot controls in labeled sections after the shared shell is accepted. No global widget-size/style rewrite. |
 
-The main Qt implementation seams are `src/App/MainWindow.cpp`, `include/App/MainWindow.h`, `src/App/MainWindowViewMenus.cpp`, `src/App/ModelViewer.cpp`, `src/Viewport/TabbedViewportToolbar.cpp`, `src/App/QuickHelpDialog.cpp` and the existing panel classes. A Workbench shell should sit around the current `_rightPanelSplitter`/`QMdiArea`; a panel-host design must account for `_rightPanelWindow`'s shared dock widgets and state restoration. A new layout preference needs its own key and must not overwrite `dockStateNativeMdi`, `dockStateRightPanel`, `rightPanelSplitterState`, navigation pin/width or toolbar tab/pin settings.
+The main Qt implementation seams are `src/App/MainWindow.cpp`, `include/App/MainWindow.h`, `src/App/MainWindowViewMenus.cpp`, `src/App/ModelViewer.cpp`, `src/Viewport/RibbonBar.cpp`, `src/App/QuickHelpDialog.cpp` and the existing panel classes. A Workbench shell should sit around the current `_rightPanelSplitter`/`QMdiArea`; a panel-host design must account for `_rightPanelWindow`'s shared dock widgets and state restoration. A new layout preference needs its own key and must not overwrite `dockStateNativeMdi`, `dockStateRightPanel`, `rightPanelSplitterState`, navigation pin/width or toolbar tab/pin settings.
 
 ## Delivery order and owner gates
 

@@ -37,6 +37,7 @@ class QResizeEvent;
 class StatusBalloon;
 
 #ifdef _WIN32
+class ViewportWidget;
 class QWinTaskbarProgress;
 #endif //
 QT_END_NAMESPACE
@@ -309,6 +310,17 @@ private:
 	QToolButton* _workbenchRailToggle = nullptr;
 	QAction* _workbenchLayoutAction = nullptr;
 	bool _workbenchEnabled = false;
+	// The Workbench's floating controls over each document's viewport: the quick view tools (with their pin and auto-hide timer) and the
+	// selection actions strip. Created by installWorkbenchCanvasControls() and looked up by viewport.
+	struct CanvasOverlay
+	{
+		QPointer<QWidget> controls;
+		QPointer<QToolButton> pin;
+		QPointer<QTimer> hideTimer;
+		QPointer<QWidget> selectionBar;
+	};
+	QHash<const ViewportWidget*, CanvasOverlay> _canvasOverlays;
+	CanvasOverlay canvasOverlay(const ViewportWidget* viewport) const { return _canvasOverlays.value(viewport); }
 	// Every rail tool (id = "<workspace>|<label>") so the Recent workspace can show pinned and recently used tools.
 	struct WorkbenchTool { QString label; QIcon icon; std::function<void()> run; };
 	QHash<QString, WorkbenchTool> _workbenchTools;

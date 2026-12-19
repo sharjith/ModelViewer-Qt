@@ -1,4 +1,4 @@
-﻿#include "ViewportSettings.h"
+#include "ViewportSettings.h"
 #include "RayTracingSettings.h"
 #include "BackgroundSettings.h"
 #include "TextureMipChain.h"
@@ -349,9 +349,9 @@ _floorPlane(nullptr),
 
 
 	// Setup the view toolbar
-	_tabbedToolbar = new TabbedViewportToolbar(this);
-	_viewToolbar = _tabbedToolbar->viewToolbar();
-    connect(_tabbedToolbar, &TabbedViewportToolbar::commandRequested, this, &ViewportWidget::toolCommandRequested);
+	_ribbonBar = new RibbonBar(this);
+	_viewToolbar = _ribbonBar->viewToolbar();
+    connect(_ribbonBar, &RibbonBar::commandRequested, this, &ViewportWidget::toolCommandRequested);
 
 	connect(_viewToolbar, &ViewToolbar::zoomViewRequested, this, [this]() {
 		setZoomingActive(true);
@@ -834,12 +834,12 @@ _floorPlane(nullptr),
 	_lowerLayout->setRowWrapPolicy(QFormLayout::DontWrapRows);
 	_lowerLayout->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
 
-	// _viewToolbar is only the button-row sub-widget INSIDE _tabbedToolbar
-	// (see "_viewToolbar = _tabbedToolbar->viewToolbar();" above) - using
-	// its height alone undercounts the tab-selector row TabbedViewportToolbar
+	// _viewToolbar is only the button-row sub-widget INSIDE _ribbonBar
+	// (see "_viewToolbar = _ribbonBar->viewToolbar();" above) - using
+	// its height alone undercounts the tab-selector row RibbonBar
 	// adds on top, so the Clipping Planes/Exploded View panels (anchored to
 	// this margin) sat low enough to crowd the now-taller tabbed toolbar.
-	// _tabbedToolbar->height() is the full combined height.
+	// _ribbonBar->height() is the full combined height.
 	// The ribbon band opens over the top of the viewport, so nothing needs to stay clear at the bottom.
 	_lowerLayout->setContentsMargins(0, 0, 0, 0);
 
@@ -4617,7 +4617,7 @@ void ViewportWidget::updateSurfaceAnalysisHoverReadout(const QPoint& pixel)
 		return;
 	}
 	SurfaceAnalysisDialog* dialog = _viewer
-		? _viewer->findChild<SurfaceAnalysisDialog*>(QString(), Qt::FindDirectChildrenOnly)
+		? _viewer->toolWindow<SurfaceAnalysisDialog>()
 		: nullptr;
 	// Two readouts share this label: the Surface Analysis value, and (over a simulation result) the result value.
 	const bool analysisReadout = dialog && dialog->hoverReadoutEnabled();
@@ -16700,14 +16700,14 @@ void ViewportWidget::raiseViewportToolbar()
 {
     // Overlay panels are siblings of the container, not of its toolbar pages.
     // Raising must preserve the current hidden/pinned state and selected tab.
-    if (_tabbedToolbar)
-        _tabbedToolbar->raise();
+    if (_ribbonBar)
+        _ribbonBar->raise();
 }
 
 void ViewportWidget::resizeEvent(QResizeEvent* event)
 {
-	if (_tabbedToolbar)
-        _tabbedToolbar->reposition();
+	if (_ribbonBar)
+        _ribbonBar->reposition();
 	_lasso.resizeOverlay(rect());
 	QOpenGLWidget::resizeEvent(event);
 	if (_viewer)

@@ -1,6 +1,6 @@
-﻿#include "Workbench/WorkbenchSettings.h"
+#include "Workbench/WorkbenchSettings.h"
 #include "ViewportSettings.h"
-#include "TabbedViewportToolbar.h"
+#include "RibbonBar.h"
 #include "ViewToolbar.h"
 #include "ToolsToolbar.h"
 #include "FileToolbar.h"
@@ -60,9 +60,9 @@ static QIcon simulationFieldIcon()
     return QIcon(image);
 }
 
-TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewport), _viewport(viewport)
+RibbonBar::RibbonBar(QWidget* viewport) : QWidget(viewport), _viewport(viewport)
 {
-    setObjectName(QStringLiteral("tabbedViewportToolbar"));
+    setObjectName(QStringLiteral("ribbonBar"));
     setAutoFillBackground(false);
     // The band of the ribbon: one group's buttons in captioned clusters, laid over the top of the viewport while a group is open. The
     // groups themselves are chosen in the window's top row (RibbonTabStrip); the shared choice lives in RibbonState.
@@ -88,13 +88,13 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     populateVisualization();
     layout->addWidget(_pages);
     RibbonState& state = RibbonState::instance();
-    connect(&state, &RibbonState::tabChanged, this, &TabbedViewportToolbar::applyTab);
-    connect(&state, &RibbonState::openChanged, this, &TabbedViewportToolbar::applyOpen);
+    connect(&state, &RibbonState::tabChanged, this, &RibbonBar::applyTab);
+    connect(&state, &RibbonState::openChanged, this, &RibbonBar::applyOpen);
     connect(&state, &RibbonState::pinnedChanged, this, [this]() { update(); });
-    connect(_file, &FileToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
-    connect(_tools, &ToolsToolbar::commandRequested, this, &TabbedViewportToolbar::commandRequested);
-    connect(_tools, &ToolsToolbar::contentSizeChanged, this, &TabbedViewportToolbar::reposition);
-    connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, &TabbedViewportToolbar::reposition);
+    connect(_file, &FileToolbar::contentSizeChanged, this, &RibbonBar::reposition);
+    connect(_tools, &ToolsToolbar::commandRequested, this, &RibbonBar::commandRequested);
+    connect(_tools, &ToolsToolbar::contentSizeChanged, this, &RibbonBar::reposition);
+    connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, &RibbonBar::reposition);
     // A click in the viewport (outside the band) or Escape closes the band, unless it is pinned open.
     _viewport->installEventFilter(this);
     auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), this);
@@ -106,7 +106,7 @@ TabbedViewportToolbar::TabbedViewportToolbar(QWidget* viewport) : QWidget(viewpo
     reposition();
     applyOpen(state.isOpen());
 }
-void TabbedViewportToolbar::populateVisualization()
+void RibbonBar::populateVisualization()
 {
     auto* window = MainWindow::mainWindow();
     auto* row = new QHBoxLayout(_visualization);
@@ -133,7 +133,7 @@ void TabbedViewportToolbar::populateVisualization()
     divider();
     connect(_rayAction, &QAction::triggered, this, [this, rayMenuAction]() {
         auto* viewer = visualizationDocument();
-        auto* dialog = viewer ? viewer->findChild<RtRenderDialog*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+        auto* dialog = viewer ? viewer->toolWindow<RtRenderDialog>() : nullptr;
         if (dialog && dialog->isVisible()) dialog->close();
         else if (rayMenuAction) rayMenuAction->trigger();
         refreshVisualizationButtons();
@@ -179,7 +179,7 @@ void TabbedViewportToolbar::populateVisualization()
     RibbonGroups::apply(row, { tr("Render"), tr("Simulation"), tr("Plot") });
     connect(_plotAction, &QAction::triggered, this, [this, plotMenuAction]() {
         auto* viewer = visualizationDocument();
-        auto* dialog = viewer ? viewer->findChild<Plot3DPanel*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+        auto* dialog = viewer ? viewer->toolWindow<Plot3DPanel>() : nullptr;
         if (dialog && dialog->isVisible()) dialog->hide();
         else if (plotMenuAction) plotMenuAction->trigger();
         refreshVisualizationButtons();
@@ -188,10 +188,10 @@ void TabbedViewportToolbar::populateVisualization()
         if (window) window->showPlot3DControls();
     });
     for (QAction* action : { rayMenuAction, simulationAction, plotMenuAction })
-        if (action) connect(action, &QAction::changed, this, &TabbedViewportToolbar::refreshVisualizationButtons);
+        if (action) connect(action, &QAction::changed, this, &RibbonBar::refreshVisualizationButtons);
     for (QAction* action : { rayMenuAction, plotMenuAction })
         if (action) connect(action, &QAction::triggered, this,
-            [this]() { QTimer::singleShot(0, this, &TabbedViewportToolbar::refreshVisualizationButtons); });
+            [this]() { QTimer::singleShot(0, this, &RibbonBar::refreshVisualizationButtons); });
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this,
         [this, simulationPrimary, simulationControls, plotControls]() {
             _rayAction->setText(tr("Ray Tracing"));
@@ -203,20 +203,20 @@ void TabbedViewportToolbar::populateVisualization()
     refreshVisualizationButtons();
 }
 
-ModelViewer* TabbedViewportToolbar::visualizationDocument() const
+ModelViewer* RibbonBar::visualizationDocument() const
 {
     for (QWidget* widget = _viewport; widget; widget = widget->parentWidget())
         if (auto* viewer = qobject_cast<ModelViewer*>(widget)) return viewer;
     return nullptr;
 }
 
-void TabbedViewportToolbar::refreshVisualizationButtons()
+void RibbonBar::refreshVisualizationButtons()
 {
     auto* window = MainWindow::mainWindow();
     auto* viewer = visualizationDocument();
     const bool active = window && window->isActiveDocument(viewer);
-    auto* ray = viewer ? viewer->findChild<RtRenderDialog*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
-    auto* plot = viewer ? viewer->findChild<Plot3DPanel*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+    auto* ray = viewer ? viewer->toolWindow<RtRenderDialog>() : nullptr;
+    auto* plot = viewer ? viewer->toolWindow<Plot3DPanel>() : nullptr;
     if (ray) ray->installEventFilter(this);
     if (plot) plot->installEventFilter(this);
     if (_rayAction) {
@@ -230,7 +230,7 @@ void TabbedViewportToolbar::refreshVisualizationButtons()
 }
 
 // Over the top of the viewport, the full width, as tall as the chosen page.
-void TabbedViewportToolbar::reposition()
+void RibbonBar::reposition()
 {
     const QMargins margins = layout()->contentsMargins();
     const int pageHeight = std::max({ _file->sizeHint().height(), _standard->sizeHint().height(), _tools->sizeHint().height(), _visualization->sizeHint().height() });
@@ -238,14 +238,14 @@ void TabbedViewportToolbar::reposition()
     setGeometry(0, 0, host->width(), pageHeight + margins.top() + margins.bottom());
 }
 
-void TabbedViewportToolbar::applyTab(int tab)
+void RibbonBar::applyTab(int tab)
 {
     _standard->stopScrolling();
     _pages->setCurrentIndex(tab);
     if (tab == RibbonState::Visualize) refreshVisualizationButtons();
 }
 
-void TabbedViewportToolbar::applyOpen(bool open)
+void RibbonBar::applyOpen(bool open)
 {
     if (open && !_suppressed) {
         reposition();
@@ -260,20 +260,20 @@ void TabbedViewportToolbar::applyOpen(bool open)
     emit shownChanged();
 }
 
-void TabbedViewportToolbar::attachTo(QWidget* host)
+void RibbonBar::attachTo(QWidget* host)
 {
     setParent(host);
     applyOpen(RibbonState::instance().isOpen());
 }
 
 // The Workbench layout has no ribbon: the band stays away there whatever the shared state says.
-void TabbedViewportToolbar::setSuppressed(bool suppressed)
+void RibbonBar::setSuppressed(bool suppressed)
 {
     _suppressed = suppressed;
     applyOpen(RibbonState::instance().isOpen());
 }
 
-void TabbedViewportToolbar::paintEvent(QPaintEvent*)
+void RibbonBar::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     QColor panel = palette().color(QPalette::Window);
@@ -285,12 +285,12 @@ void TabbedViewportToolbar::paintEvent(QPaintEvent*)
     painter.drawLine(0, height() - 1, width(), height() - 1);
 }
 
-bool TabbedViewportToolbar::eventFilter(QObject* watched, QEvent* event)
+bool RibbonBar::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == _viewport && event->type() == QEvent::MouseButtonPress && isVisible()
         && !RibbonState::instance().isPinned())
         RibbonState::instance().setOpen(false);
     if (watched != this && watched != _viewport && (event->type() == QEvent::Show || event->type() == QEvent::Hide))
-        QTimer::singleShot(0, this, &TabbedViewportToolbar::refreshVisualizationButtons);
+        QTimer::singleShot(0, this, &RibbonBar::refreshVisualizationButtons);
     return QWidget::eventFilter(watched, event);
 }

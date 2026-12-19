@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <algorithm>
 #include <atomic>
@@ -80,7 +80,7 @@ class ToolsToolbar;
 #include <QString>
 #include <array>
 #include "ViewToolbar.h"
-#include "TabbedViewportToolbar.h"
+#include "RibbonBar.h"
 #include "SceneUtils.h"
 #include "PunctualLights.h"
 #include "GltfLightData.h"
@@ -1214,7 +1214,7 @@ public:
     ToolsToolbar* getToolsToolbar() const;
 	ViewToolbar* getViewToolbar() const { return _viewToolbar; }
 	// The ribbon band that opens over the top of this viewport.
-	TabbedViewportToolbar* tabbedToolbar() const { return _tabbedToolbar; }
+	RibbonBar* ribbonBar() const { return _ribbonBar; }
     void raiseViewportToolbar();
 
 	// Releases every GPU-context-bound resource's GL handles (via
@@ -2342,7 +2342,7 @@ private:
 	VisibilityComputationHelper::ScreenSizeContext _screenSizeCtx;
 
 	ViewToolbar* _viewToolbar;
-    TabbedViewportToolbar* _tabbedToolbar = nullptr;
+    RibbonBar* _ribbonBar = nullptr;
 
 	QSet<int> _keys;
 	DisplayState _display; // display mode, realism and shading normals

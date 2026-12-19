@@ -1,9 +1,9 @@
-﻿#include "MainWindow.h"
+#include "MainWindow.h"
 #include "ViewportSettings.h"
 #include "ui_MainWindow.h"
 #include "ModelViewer.h"
 #include "ViewportWidget.h"
-#include "TabbedViewportToolbar.h"
+#include "RibbonBar.h"
 #include "RibbonState.h"
 #include "IsoCornerIcons.h"
 #include <QActionGroup>

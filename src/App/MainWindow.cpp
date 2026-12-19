@@ -1,4 +1,4 @@
-﻿
+
 #include <QApplication>
 #include "GeneralSettings.h"
 #include <QCoreApplication>
@@ -389,9 +389,12 @@ MainWindow::MainWindow(QWidget* parent)
 			ModelViewer* child = activeMdiChild();
 			if (!child)
 				return;
-			Plot3DPanel* panel = child->findChild<Plot3DPanel*>(QString(), Qt::FindDirectChildrenOnly);
+			Plot3DPanel* panel = child->toolWindow<Plot3DPanel>();
 			if (!panel)
+			{
 				panel = new Plot3DPanel(child, child);
+				child->registerToolWindow(panel);
+			}
 			panel->loadPlotForEditing(meshUuid);
 			panel->show();
 			panel->raise();
@@ -929,7 +932,7 @@ MainWindow::MainWindow(QWidget* parent)
 		// so this naturally reduces to "create one" the first time and
 		// "bring the existing one forward" on every repeat click after.
 		ModelViewer* child = activeMdiChild();
-		if (RtRenderDialog* existing = child->findChild<RtRenderDialog*>(QString(), Qt::FindDirectChildrenOnly))
+		if (RtRenderDialog* existing = child->toolWindow<RtRenderDialog>())
 		{
 			existing->show();
 			existing->raise();
@@ -937,6 +940,7 @@ MainWindow::MainWindow(QWidget* parent)
 			return;
 		}
 		RtRenderDialog* dialog = new RtRenderDialog(child, child);
+		child->registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 		dialog->show();
 		});
@@ -1419,16 +1423,17 @@ void MainWindow::applyWorkbenchLayout(bool enabled)
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget()) {
 			auto* viewport = viewer->getViewportWidget();
-			if (auto* toolbar = viewport->tabbedToolbar()) toolbar->setSuppressed(enabled);
-			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
+			if (auto* toolbar = viewport->ribbonBar()) toolbar->setSuppressed(enabled);
+			const CanvasOverlay overlay = canvasOverlay(viewport);
+			if (auto* controls = overlay.controls.data()) {
 				controls->setVisible(enabled);
 				if (enabled) controls->raise();
-				if (auto* timer = controls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
+				if (auto* timer = overlay.hideTimer.data()) {
 					timer->stop();
 					if (enabled && !WorkbenchSettings::canvasPinned()) timer->start();
 				}
 			}
-			if (auto* actions = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
+			if (auto* actions = overlay.selectionBar.data()) {
 				actions->setVisible(enabled && viewer->hasSelection());
 				if (enabled && actions->isVisible()) actions->raise();
 			}
@@ -1466,7 +1471,7 @@ void MainWindow::updateWorkbenchPanelStates()
 	ModelViewer* doc = _activeDocument;
 	const auto open = [doc](auto* tag) {
 		using Panel = std::remove_pointer_t<decltype(tag)>;
-		const Panel* panel = doc ? doc->findChild<Panel*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+		const Panel* panel = doc ? doc->toolWindow<Panel>() : nullptr;
 		return panel && panel->isVisible();
 	};
 	const QList<QPair<QString, bool>> states = {
@@ -2181,7 +2186,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	if (!viewer || !viewer->getViewportWidget()) return;
 	auto* viewport = viewer->getViewportWidget();
 	if (_workbenchEnabled)
-		if (auto* toolbar = viewport->tabbedToolbar()) toolbar->setSuppressed(true);
+		if (auto* toolbar = viewport->ribbonBar()) toolbar->setSuppressed(true);
 	auto* controls = new QWidget(viewport);
 	controls->setObjectName(QStringLiteral("workbenchCanvasControls"));
 	controls->setAttribute(Qt::WA_StyledBackground);
@@ -2261,14 +2266,15 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 		WorkbenchSettings::setCanvasPinned(pinned);
 		for (ModelViewer* document : _viewers) {
 			if (!document || !document->getViewportWidget()) continue;
-			auto* other = document->getViewportWidget()->findChild<QToolButton*>(QStringLiteral("workbenchCanvasPin"));
+			const CanvasOverlay otherOverlay = canvasOverlay(document->getViewportWidget());
+			auto* other = otherOverlay.pin.data();
 			if (!other || other == pin) continue;
 			const QSignalBlocker blocker(other);
 			other->setChecked(pinned);
 			other->setIcon(QIcon(pinned ? QStringLiteral(":/icons/res/pin.png") : QStringLiteral(":/icons/res/unpin.png")));
 			other->setToolTip(pinned ? tr("Allow bottom toolbar to hide") : tr("Keep bottom toolbar visible"));
-			if (auto* otherControls = other->parentWidget())
-				if (auto* otherTimer = otherControls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
+			if (auto* otherControls = otherOverlay.controls.data())
+				if (auto* otherTimer = otherOverlay.hideTimer.data()) {
 					otherTimer->stop();
 					if (pinned && _workbenchEnabled) otherControls->show();
 					else if (_workbenchEnabled) otherTimer->start();
@@ -2342,6 +2348,7 @@ void MainWindow::installWorkbenchCanvasControls(ModelViewer* viewer)
 	if (auto* tree = viewer->getTreeModel())
 		connect(tree, &SceneTreeWidget::selectionUpdated, selectionBar, updateSelectionBar);
 	updateSelectionBar();
+	_canvasOverlays.insert(viewport, { controls, pin, hideTimer, selectionBar });
 	connect(viewport, &ViewportWidget::clippingPlanesChanged, this, [this]() { updateSectionRailIcon(); });
 	viewport->installEventFilter(this);
 }
@@ -2541,29 +2548,30 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 		return true;
 	}
 	if (_workbenchEnabled && event->type() == QEvent::MouseMove)
-		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
-			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls")))
-				if (auto* pin = controls->findChild<QToolButton*>(QStringLiteral("workbenchCanvasPin")))
-					if (auto* timer = controls->findChild<QTimer*>(QStringLiteral("workbenchCanvasHideTimer"))) {
-						const auto* move = static_cast<QMouseEvent*>(event);
-						if (pin->isChecked() || move->position().y() >= viewport->height() - 64) {
-							controls->show();
-							controls->raise();
-							if (!pin->isChecked()) timer->start();
-						} else if (controls->isVisible() && !timer->isActive()) timer->start();
-					}
+		if (auto* viewport = qobject_cast<ViewportWidget*>(watched)) {
+			const CanvasOverlay overlay = canvasOverlay(viewport);
+			if (overlay.controls && overlay.pin && overlay.hideTimer) {
+				const auto* move = static_cast<QMouseEvent*>(event);
+				if (overlay.pin->isChecked() || move->position().y() >= viewport->height() - 64) {
+					overlay.controls->show();
+					overlay.controls->raise();
+					if (!overlay.pin->isChecked()) overlay.hideTimer->start();
+				} else if (overlay.controls->isVisible() && !overlay.hideTimer->isActive()) overlay.hideTimer->start();
+			}
+		}
 	if (event->type() == QEvent::Resize) {
-		if (auto* viewport = qobject_cast<ViewportWidget*>(watched))
-			if (auto* controls = viewport->findChild<QWidget*>(QStringLiteral("workbenchCanvasControls"))) {
+		if (auto* viewport = qobject_cast<ViewportWidget*>(watched)) {
+			const CanvasOverlay overlay = canvasOverlay(viewport);
+			if (auto* controls = overlay.controls.data()) {
 				controls->move((viewport->width() - controls->width()) / 2, viewport->height() - controls->height() - 10);
 				if (_workbenchEnabled) controls->raise();
-				if (auto* selection = viewport->findChild<QWidget*>(QStringLiteral("workbenchSelectionActions"))) {
+				if (auto* selection = overlay.selectionBar.data()) {
 					placeSelectionStrip(viewport, selection);
 					if (_workbenchEnabled && selection->isVisible()) selection->raise();
 				}
 			}
-	}
-	if (event->type() == QEvent::ToolTip)
+		}
+	}	if (event->type() == QEvent::ToolTip)
 	{
 		auto* tabBar = qobject_cast<QTabBar*>(watched);
 		if (tabBar && _mdiArea && (tabBar->parentWidget() == _mdiArea || (_docTabs && tabBar == _docTabs->bar()) || (_topBar && tabBar == _topBar->documentTabs()->bar())))
@@ -2720,7 +2728,7 @@ void MainWindow::showAdd3DPlotDialog()
 		return;
 	if (_documentSecondaryTabWidget && _plot3DControlsPanel)
 		_documentSecondaryTabWidget->setCurrentWidget(_plot3DControlsPanel);
-	if (Plot3DPanel* existing = child->findChild<Plot3DPanel*>(QString(), Qt::FindDirectChildrenOnly))
+	if (Plot3DPanel* existing = child->toolWindow<Plot3DPanel>())
 	{
 		existing->show();
 		existing->raise();
@@ -2728,6 +2736,7 @@ void MainWindow::showAdd3DPlotDialog()
 		return;
 	}
 	auto* panel = new Plot3DPanel(child, child);
+	child->registerToolWindow(panel);
 	panel->show();
 }
 
@@ -3071,7 +3080,7 @@ void MainWindow::activateDocument(ModelViewer* child)
 	updateMenus();
 	for (ModelViewer* viewer : _viewers)
 		if (viewer && viewer->getViewportWidget())
-			if (auto* toolbar = viewer->getViewportWidget()->tabbedToolbar())
+			if (auto* toolbar = viewer->getViewportWidget()->ribbonBar())
 				toolbar->refreshVisualizationButtons();
 
 	// Disconnect from the PREVIOUS child's undo stack before connecting to

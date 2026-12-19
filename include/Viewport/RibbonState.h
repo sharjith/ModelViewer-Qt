@@ -1,8 +1,8 @@
-﻿#pragma once
+#pragma once
 #include <QObject>
 
 // The ribbon's state, shared by every document: which group (tab) is chosen, whether its band is open over the viewport, and whether the band
-// is kept open (pinned). The tab strip in the window's top row drives it; each document's TabbedViewportToolbar follows it.
+// is kept open (pinned). The tab strip in the window's top row drives it; each document's RibbonBar follows it.
 class RibbonState : public QObject
 {
     Q_OBJECT

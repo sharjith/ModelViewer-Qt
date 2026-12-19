@@ -1,7 +1,11 @@
-﻿#pragma once
+#pragma once
 
 
 #include <memory>
+#include <typeinfo>
+#include <QByteArray>
+#include <QHash>
+#include <QPointer>
 #include <QDateTime>
 #include "ui_ModelViewer.h"
 #include "IDocumentHost.h"
@@ -331,7 +335,7 @@ public:
 
 	// Attaches the navigation tree as a permanent transparent overlay on this
 	// document's own viewport - called once from the constructor. Hover-reveal
-	// like TabbedViewportToolbar: pinned (default) keeps it always fully
+	// like RibbonBar: pinned (default) keeps it always fully
 	// visible; unpinned narrows it to just the left-edge chevron strip after
 	// _navHideTimer's idle timeout, re-expanding on hover/proximity (see
 	// _navCollapseButton below). The separate navPinButton (.ui, in the
@@ -343,7 +347,7 @@ public:
 	void updateNavigationOverlayGeometry();
 
 	// Called from ViewportWidget::mouseMoveEvent() on every passive move (no
-	// button held), mirroring _tabbedToolbar->trackPointer() - reveals the
+	// button held), mirroring _ribbonBar->trackPointer() - reveals the
 	// nav panel when the pointer is near its collapsed strip (or already
 	// pinned/interacting), otherwise arms the auto-hide timer.
 	void trackPointerForNavigation(const QPoint& viewportPos);
@@ -975,7 +979,14 @@ protected:
 	void resizeEvent(QResizeEvent* event);
 	void mouseMoveEvent(QMouseEvent* event);
 
+public:
+	// The tool windows of this document (measurement, analysis, mesh-repair dialogs, the render and plot panels), at most one per type.
+	// They are looked up by type here, not by searching the Qt child list; a window that is closed (and deletes itself) drops out.
+	template<class T> T* toolWindow() const { return qobject_cast<T*>(_toolWindows.value(QByteArray(typeid(T).name())).data()); }
+	template<class T> void registerToolWindow(T* window) { _toolWindows.insert(QByteArray(typeid(T).name()), window); }
+
 private:
+	QHash<QByteArray, QPointer<QWidget>> _toolWindows;
 	IDocumentHost* _documentHost = nullptr; // the application shell; set once when the document is created
 	bool prepareOperationDialog(QWidget* keep = nullptr);
 	// Builds the scene node/mesh/legend for a loaded simulation result (main thread; see openSimulationResult()).
@@ -1216,7 +1227,7 @@ private:
 	void applyNavigationPinned(bool pinned);
 	// The actual toggle entry point: writes the persisted preference once,
 	// then calls applyNavigationPinned() on every open ModelViewer, matching
-	// TabbedViewportToolbar::setPinnedPreference()'s identical pattern.
+	// RibbonBar::setPinnedPreference()'s identical pattern.
 	static void setNavigationPinnedPreference(bool pinned);
 	void updateNavPinButton();
 	// User-draggable width, mirroring _lightTreeResizeHandle's pattern in

@@ -1,4 +1,4 @@
-﻿#include "ImportSettings.h"
+#include "ImportSettings.h"
 #include "GeneralSettings.h"
 #include "ExportSettings.h"
 #include "ViewportSettings.h"
@@ -350,7 +350,7 @@ ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent)
 	flayout->setContentsMargins(0, 0, 0, 0);
 	flayout->addWidget(_viewportWidget, 1);
 	// The ribbon's band is a sibling above the viewport in this frame: it covers the top of the viewport, or - pinned open - the viewport starts below it.
-	if (auto* band = _viewportWidget->tabbedToolbar())
+	if (auto* band = _viewportWidget->ribbonBar())
 		band->attachTo(glFrame);
 
 	connect(_viewportWidget, &ViewportWidget::singleSelectionDone, this, &ModelViewer::setListRow);
@@ -589,12 +589,12 @@ ModelViewer::ModelViewer(IDocumentHost* host, QWidget* parent) : QWidget(parent)
 	attachNavigationOverlay();
 	{
 		const auto makeRoomForBand = [this]() {
-			auto* band = _viewportWidget->tabbedToolbar();
+			auto* band = _viewportWidget->ribbonBar();
 			const bool pushDown = band && !band->isHidden() && RibbonState::instance().isPinned();
 			glFrame->layout()->setContentsMargins(0, pushDown ? band->height() : 0, 0, 0);
 			updateNavigationOverlayGeometry();
 		};
-		connect(_viewportWidget->tabbedToolbar(), &TabbedViewportToolbar::shownChanged, this, makeRoomForBand);
+		connect(_viewportWidget->ribbonBar(), &RibbonBar::shownChanged, this, makeRoomForBand);
 		connect(&RibbonState::instance(), &RibbonState::pinnedChanged, this, makeRoomForBand);
 		makeRoomForBand();
 	}
@@ -969,7 +969,7 @@ QString ModelViewer::getSupportedQtImagesFilter()
 // While the ribbon's band is open over the top of the viewport the navigation tree starts below it, so the two never overlap.
 static int ribbonBandHeight(const ViewportWidget* viewport)
 {
-	const TabbedViewportToolbar* band = viewport ? viewport->tabbedToolbar() : nullptr;
+	const RibbonBar* band = viewport ? viewport->ribbonBar() : nullptr;
 	// Pinned open, the viewport itself starts below the band, so only a floating band needs the tree moved.
 	return band && !band->isHidden() && !RibbonState::instance().isPinned() ? band->height() : 0;
 }
@@ -1114,7 +1114,7 @@ void ModelViewer::attachNavigationOverlay(){
 
 	if (_navigationOverlay)
 	{
-		// Hover-reveal machinery, mirroring TabbedViewportToolbar's own
+		// Hover-reveal machinery, mirroring RibbonBar's own
 		// _animation/_hideTimer exactly (220ms OutCubic, single-shot hide
 		// timer) - just animating geometry (width) instead of pos, since
 		// this panel resizes in place rather than sliding off-screen.
@@ -1141,7 +1141,7 @@ void ModelViewer::attachNavigationOverlay(){
 
 		// Hover-intent delay for trackPointerForNavigation()'s proximity check
 		// only - re-checks the cursor is STILL in the sensitive zone (via
-		// QCursor::pos(), same technique TabbedViewportToolbar::tryHide() uses
+		// QCursor::pos(), same technique RibbonBar::tryHide() uses
 		// to read current position from inside a timer callback) before
 		// actually revealing, rather than reacting to the very first frame
 		// the cursor was seen there. _navCollapseButton's own direct hover
@@ -1206,7 +1206,7 @@ void ModelViewer::revealNavigation()
 	// The nav panel is pinned by default, so this whole function (and its
 	// raise() above) runs on nearly every mouse move over the viewport via
 	// trackPointerForNavigation() - unconditionally re-raising here would
-	// permanently win the stacking order against TabbedViewportToolbar's own
+	// permanently win the stacking order against RibbonBar's own
 	// raise() calls (attachNavigationOverlay()'s one-time
 	// raiseViewportToolbar() at construction only established the ordering
 	// once, not permanently). Re-assert it right after every time this
@@ -1310,7 +1310,7 @@ bool ModelViewer::isNavigationInteracting() const
 }
 
 // Local, per-instance state application only - no QSettings write, no
-// broadcast to other documents. Mirrors TabbedViewportToolbar::applyPinned()
+// broadcast to other documents. Mirrors RibbonBar::applyPinned()
 // exactly, including why the split exists: setNavigationPinnedPreference()
 // below calls this on EVERY open ModelViewer (this one included), so this
 // method must never itself write settings or re-iterate instances, or that
@@ -1333,7 +1333,7 @@ void ModelViewer::applyNavigationPinned(bool pinned)
 // The actual pin-button toggle handler (see the toggled() connection in
 // attachNavigationOverlay()) - writes the persisted preference once, then
 // applies it uniformly to every open document's nav panel, matching
-// TabbedViewportToolbar::setPinnedPreference()'s identical app-wide sync.
+// RibbonBar::setPinnedPreference()'s identical app-wide sync.
 void ModelViewer::setNavigationPinnedPreference(bool pinned)
 {
 	GeneralSettings::setNavigationPanelPinned(pinned);
@@ -1738,11 +1738,13 @@ bool ModelViewer::prepareOperationDialog(QWidget* keep)
 
 void ModelViewer::openMeasurementDialog(const QUuid& selectId)
 {
-	MeasurementDialog* dialog = findChild<MeasurementDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	MeasurementDialog* dialog = toolWindow<MeasurementDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new MeasurementDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
     _viewportWidget->getToolsToolbar()->trackToolWindow(QStringLiteral("measure"), dialog);
@@ -1756,11 +1758,13 @@ void ModelViewer::openMeasurementDialog(const QUuid& selectId)
 
 void ModelViewer::openAnnotationDialog(const QUuid& selectId)
 {
-	AnnotationDialog* dialog = findChild<AnnotationDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	AnnotationDialog* dialog = toolWindow<AnnotationDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new AnnotationDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
     _viewportWidget->getToolsToolbar()->trackToolWindow(QStringLiteral("annotate"), dialog);
@@ -2285,7 +2289,7 @@ bool ModelViewer::eventFilter(QObject* watched, QEvent* event)
 				// isNavigationInteracting() covers the drag for the rest of its
 				// duration - a resize-drag counts as "still using the panel"
 				// just as much as an open flyout counts for
-				// TabbedViewportToolbar::isInteracting().
+				// RibbonBar::isInteracting().
 				_navResizeDragActive = true;
 				return true;
 			}
@@ -2520,13 +2524,13 @@ bool ModelViewer::cancelAnalysisIfBusy()
 	// background worker is active. Do not let closing this parent destroy a
 	// dialog whose member function is still on the stack; request cancellation
 	// and let the user close the document again once it has unwound.
-	if (auto* dialog = findChild<SurfaceAnalysisDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (auto* dialog = toolWindow<SurfaceAnalysisDialog>();
 		dialog && dialog->isComputationInFlight())
 	{
 		dialog->requestComputationCancel();
 		return true;
 	}
-	if (auto* dialog = findChild<MassPropertiesDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	if (auto* dialog = toolWindow<MassPropertiesDialog>();
 		dialog && dialog->isComputationInFlight())
 	{
 		dialog->requestComputationCancel();
@@ -4995,11 +4999,13 @@ void ModelViewer::purgeRedundantAssemblyNodes(SceneNode* scanRoot, bool automati
 
 void ModelViewer::openShrinkWrapDialog()
 {
-	ShrinkWrapDialog* dialog = findChild<ShrinkWrapDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	ShrinkWrapDialog* dialog = toolWindow<ShrinkWrapDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new ShrinkWrapDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	// Whatever's already tree-selected when the menu is clicked goes
@@ -5015,7 +5021,7 @@ void ModelViewer::openShrinkWrapDialog()
 
 void ModelViewer::openSurfaceAnalysisDialog(const QString& mode)
 {
-	SurfaceAnalysisDialog* dialog = findChild<SurfaceAnalysisDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	SurfaceAnalysisDialog* dialog = toolWindow<SurfaceAnalysisDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (dialog)
 	{
@@ -5025,6 +5031,8 @@ void ModelViewer::openSurfaceAnalysisDialog(const QString& mode)
 	{
 		// The constructor seeds the dialog's mesh list from the current viewport selection.
 		dialog = new SurfaceAnalysisDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
     if (!mode.isEmpty()) dialog->selectMode(mode);
@@ -5036,7 +5044,7 @@ void ModelViewer::openSurfaceAnalysisDialog(const QString& mode)
 
 void ModelViewer::openMassPropertiesDialog()
 {
-	MassPropertiesDialog* dialog = findChild<MassPropertiesDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	MassPropertiesDialog* dialog = toolWindow<MassPropertiesDialog>();
 	if (dialog)
 	{
 		dialog->seedFromViewportSelection();
@@ -5045,6 +5053,8 @@ void ModelViewer::openMassPropertiesDialog()
 	{
 		// The constructor seeds its mesh list from the current viewport selection and computes the first report.
 		dialog = new MassPropertiesDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	_viewportWidget->getToolsToolbar()->trackToolWindow(QStringLiteral("mass"), dialog);
@@ -5067,11 +5077,13 @@ void ModelViewer::commitShrinkWrap(SceneNode* wrapNode, SceneNode* wrapParent, i
 
 void ModelViewer::openSubdivisionDialog()
 {
-	SubdivisionDialog* dialog = findChild<SubdivisionDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	SubdivisionDialog* dialog = toolWindow<SubdivisionDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new SubdivisionDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	// Same seed-with-current-tree-selection convention as
@@ -5097,11 +5109,13 @@ void ModelViewer::commitSubdivision(SceneNode* node, SceneNode* parent, int posi
 
 void ModelViewer::openReconstructSurfaceDialog()
 {
-	ReconstructSurfaceDialog* dialog = findChild<ReconstructSurfaceDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	ReconstructSurfaceDialog* dialog = toolWindow<ReconstructSurfaceDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new ReconstructSurfaceDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	// Same seed-with-current-tree-selection convention as
@@ -5127,11 +5141,13 @@ void ModelViewer::commitReconstructSurface(SceneNode* node, SceneNode* parent, i
 
 void ModelViewer::openRepairMeshDialog()
 {
-	RepairMeshDialog* dialog = findChild<RepairMeshDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	RepairMeshDialog* dialog = toolWindow<RepairMeshDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new RepairMeshDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	// Same seed-with-current-tree-selection convention as
@@ -5175,11 +5191,13 @@ void ModelViewer::commitRepairMesh(const QVector<RepairMeshResult>& results, con
 
 void ModelViewer::openFillHolesDialog()
 {
-	FillHolesDialog* dialog = findChild<FillHolesDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	FillHolesDialog* dialog = toolWindow<FillHolesDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new FillHolesDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	// Same seed-with-current-tree-selection convention as
@@ -5384,11 +5402,13 @@ void ModelViewer::offerUvGenerationForTexturedMeshes(const QVector<QUuid>& meshU
 		return;
 	}
 
-	UVGenerationDialog* dialog = findChild<UVGenerationDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	UVGenerationDialog* dialog = toolWindow<UVGenerationDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new UVGenerationDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	dialog->addMeshUuids(needUvs);
@@ -5400,11 +5420,13 @@ void ModelViewer::offerUvGenerationForTexturedMeshes(const QVector<QUuid>& meshU
 
 void ModelViewer::openUVGenerationDialog()
 {
-	UVGenerationDialog* dialog = findChild<UVGenerationDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	UVGenerationDialog* dialog = toolWindow<UVGenerationDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new UVGenerationDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	// Whatever's already tree-selected when the menu is clicked goes
@@ -5535,11 +5557,13 @@ void ModelViewer::filterSelectionByMaterial()
 	// pattern as ModelViewer::openShrinkWrapDialog(). The dialog live-
 	// previews the selection as its material choice changes and applies
 	// Show Only/Hide directly, so there's nothing to read back here.
-	auto* dialog = findChild<FilterByMaterialDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	auto* dialog = toolWindow<FilterByMaterialDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
 		dialog = new FilterByMaterialDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	dialog->show();
@@ -5553,7 +5577,7 @@ void ModelViewer::filterSelectionByColor()
 	if (meshStore.empty())
 		return;
 
-	auto* dialog = findChild<FilterByColorDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	auto* dialog = toolWindow<FilterByColorDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
@@ -5581,6 +5605,8 @@ void ModelViewer::filterSelectionByColor()
 		const QVector<QVector3D> initialColors = dedupedColors({}, selectionColors);
 
 		dialog = new FilterByColorDialog(this, initialColors, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	dialog->show();
@@ -5594,7 +5620,7 @@ void ModelViewer::filterSelectionByBoundingBox()
 	if (meshStore.empty())
 		return;
 
-	auto* dialog = findChild<FilterByBoundingBoxDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	auto* dialog = toolWindow<FilterByBoundingBoxDialog>();
 	if (!prepareOperationDialog(dialog)) return;
 	if (!dialog)
 	{
@@ -5635,6 +5661,8 @@ void ModelViewer::filterSelectionByBoundingBox()
 		}
 
 		dialog = new FilterByBoundingBoxDialog(this, initialBounds, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	dialog->show();
@@ -6137,7 +6165,7 @@ void ModelViewer::displaySelectedMeshInfo()
 	// properties (volume, surface area, mass, center of mass) stay in the Tools -> Mass Properties... dialog.
 	if (getSelectedIDs().empty())
 		return;
-	MeshInfoDialog* dialog = findChild<MeshInfoDialog*>(QString(), Qt::FindDirectChildrenOnly);
+	MeshInfoDialog* dialog = toolWindow<MeshInfoDialog>();
 	if (dialog)
 	{
 		dialog->seedFromViewportSelection();
@@ -6145,6 +6173,8 @@ void ModelViewer::displaySelectedMeshInfo()
 	else
 	{
 		dialog = new MeshInfoDialog(this, this);
+		registerToolWindow(dialog);
+		registerToolWindow(dialog);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 	}
 	dialog->show();

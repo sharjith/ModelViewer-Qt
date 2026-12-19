@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <QWidget>
 class ViewToolbar;
 class ToolsToolbar;
@@ -11,11 +11,11 @@ class ModelViewer;
 // The band of the viewport ribbon: the buttons of the chosen group (Project, View, Model or Visualize) in captioned clusters, laid over the top
 // of the document's viewport while that group is open. The group is chosen in the window's top row (RibbonTabStrip); the choice, and whether the
 // band is open, are shared by all documents through RibbonState.
-class TabbedViewportToolbar : public QWidget
+class RibbonBar : public QWidget
 {
     Q_OBJECT
 public:
-    explicit TabbedViewportToolbar(QWidget* viewport);
+    explicit RibbonBar(QWidget* viewport);
     ViewToolbar* viewToolbar() const { return _standard; }
     ToolsToolbar* toolsToolbar() const { return _tools; }
     void reposition();

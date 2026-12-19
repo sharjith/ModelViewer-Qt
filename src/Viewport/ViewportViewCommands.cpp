@@ -2,7 +2,7 @@
 #include "ClippingPlanesEditor.h"
 #include "ExplodedViewPanel.h"
 #include "ModelViewer.h"
-#include "TabbedViewportToolbar.h"
+#include "RibbonBar.h"
 #include <QEvent>
 #include <iterator>
 
@@ -48,7 +48,7 @@ bool cornerFromCommand(const QString& command, IsoCorner current, IsoCorner& cor
 
 ToolsToolbar* ViewportWidget::getToolsToolbar() const
 {
-    return _tabbedToolbar->toolsToolbar();
+    return _ribbonBar->toolsToolbar();
 }
 
 QVariantMap ViewportWidget::viewMenuState() const
