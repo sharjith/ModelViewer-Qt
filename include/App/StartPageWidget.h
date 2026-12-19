@@ -37,6 +37,8 @@ protected:
 
 private:
 	void buildUi();
+	// Builds the page again in the current language (every text on it is made with tr() when the page is built).
+	void rebuildForLanguage();
 	// The "Video Tutorials" row, from data/start-page/videos.json; null when the manifest is missing or empty.
 	QWidget* buildVideoPanel(QWidget* parent);
 	void applyTheme();

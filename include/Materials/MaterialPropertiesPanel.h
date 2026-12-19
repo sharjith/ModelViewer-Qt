@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 
 #include <QWidget>
 #include <QIcon>
@@ -208,6 +209,9 @@ protected:
 private:
 	// Workbench-style arrangement of the existing widgets (sections, preview card, footer); no new data paths.
 	void arrangeWorkbenchLayout();
+	// Re-applies the texts that arrangeWorkbenchLayout() builds with tr() (section tabs, preview chip, footer, group titles, search hint),
+	// which retranslateUi() does not know about. Set at the end of arrangeWorkbenchLayout(); called on every language change.
+	std::function<void()> _retranslateWorkbenchLayout;
 	// Texture management
 	struct MapSlot
 	{

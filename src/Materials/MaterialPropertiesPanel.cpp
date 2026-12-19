@@ -1,4 +1,4 @@
-﻿#include "InspectorDensity.h"
+#include "InspectorDensity.h"
 #include "ChannelPackingEditorDialog.h"
 #include "Material.h"
 #include "LanguageManager.h"
@@ -227,6 +227,7 @@ namespace {
 class MaterialSection : public QWidget
 {
 public:
+	void setTitle(const QString& title) { _header->setText(title); }
 	MaterialSection(const QString& title, bool open, QWidget* parent)
 		: QWidget(parent), _open(open)
 	{
@@ -296,6 +297,8 @@ MaterialPropertiesPanel::MaterialPropertiesPanel(QWidget* parent)
 		_ui->retranslateUi(this);
 		if (_ui->comboBoxTexMode)
 			populatePreviewTexModeCombo(_ui->comboBoxTexMode);
+		if (_retranslateWorkbenchLayout)
+			_retranslateWorkbenchLayout();
 		});
 
 	// Enable right-click context menu
@@ -771,6 +774,26 @@ void MaterialPropertiesPanel::arrangeWorkbenchLayout()
 		connect(navButtons[i], &QToolButton::toggled, this, [showSection, i](bool on) { if (on) showSection(i); });
 	navButtons[0]->setChecked(true);
 	showSection(0);
+
+	// Everything above that was given a text with tr() is re-applied on a language change.
+	QList<QAction*> moreActions;
+	for (const auto& pair : synced) moreActions.append(pair.first);
+	_retranslateWorkbenchLayout = [this, navButtons, chip, more, moreActions, search, sectionWidgets]() {
+		const QStringList sections { tr("Library"), tr("Properties"), tr("Textures"), tr("Physical") };
+		for (int i = 0; i < navButtons.size() && i < sections.size(); ++i) navButtons[i]->setText(sections[i]);
+		chip->setToolTip(tr("Show or hide the preview options (sample model, lighting rig, view components)"));
+		chip->setText(chip->isChecked() ? QObject::tr("\u2699  Preview options  \u25BE") : QObject::tr("\u2699  Preview options  \u25B4")); // same context as the first setText
+		if (_ui->applyButton) _ui->applyButton->setText(tr("Apply"));
+		if (_ui->saveButton) _ui->saveButton->setText(tr("Save"));
+		more->setText(tr("More actions") + QStringLiteral(" \u22EF"));
+		const QStringList labels { tr("Eyedropper"), tr("New material"), tr("Save as"), tr("Reset from library"),
+			tr("Clear maps"), tr("Clear texture cache"), tr("Delete material") };
+		for (int i = 0; i < moreActions.size() && i < labels.size(); ++i) moreActions[i]->setText(labels[i]);
+		const QStringList titles { tr("Basic appearance"), tr("Surface options"), tr("Emission and occlusion"), tr("Coat and sheen"),
+			tr("Specular and anisotropy"), tr("Thin film"), tr("Transmission and refraction") };
+		for (int i = 0; i < sectionWidgets.size() && i < titles.size(); ++i) sectionWidgets[i]->setTitle(titles[i]);
+		search->setPlaceholderText(tr("Search material properties"));
+	};
 }
 
 MaterialPropertiesPanel::~MaterialPropertiesPanel()
@@ -1308,40 +1331,40 @@ void MaterialPropertiesPanel::setupTextureMetadataUI()
 	if (!_ui) return;
 
 	auto assignExistingMeta = [this](Material::TextureType type,
-		const char* uvName, const char* colorName, const char* packingName)
+		QLabel* uv, QLabel* colorSpace, QLabel* packing)
 	{
 		auto it = _textureSlots.find(type);
 		if (it == _textureSlots.end())
 			return;
 
-		it->metaUv = findChild<QLabel*>(QString::fromLatin1(uvName));
-		it->metaColorSpace = findChild<QLabel*>(QString::fromLatin1(colorName));
-		it->metaPacking = findChild<QLabel*>(QString::fromLatin1(packingName));
+		it->metaUv = uv;
+		it->metaColorSpace = colorSpace;
+		it->metaPacking = packing;
 	};
 
-	assignExistingMeta(Material::TextureType::Albedo, "lblAlbedoMetaUV", "lblAlbedoMetaColorSpace", "lblAlbedoMetaPacking");
-	assignExistingMeta(Material::TextureType::Opacity, "lblOpacityMetaUV", "lblOpacityMetaColorSpace", "lblOpacityMetaPacking");
-	assignExistingMeta(Material::TextureType::Emissive, "lblEmissiveMetaUV", "lblEmissiveMetaColorSpace", "lblEmissiveMetaPacking");
-	assignExistingMeta(Material::TextureType::Metallic, "lblMetallicMetaUV", "lblMetallicMetaColorSpace", "lblMetallicMetaPacking");
-	assignExistingMeta(Material::TextureType::AmbientOcclusion, "lblAOMetaUV", "lblAOMetaColorSpace", "lblAOMetaPacking");
-	assignExistingMeta(Material::TextureType::Height, "lblHeightMetaUV", "lblHeightMetaColorSpace", "lblHeightMetaPacking");
-	assignExistingMeta(Material::TextureType::Roughness, "lblRoughnessMetaUV", "lblRoughnessMetaColorSpace", "lblRoughnessMetaPacking");
-	assignExistingMeta(Material::TextureType::Normal, "lblNormalMetaUV", "lblNormalMetaColorSpace", "lblNormalMetaPacking");
-	assignExistingMeta(Material::TextureType::ClearcoatColor, "lblCCColorMetaUV", "lblCCColorMetaColorSpace", "lblCCColorMetaPacking");
-	assignExistingMeta(Material::TextureType::ClearcoatRoughness, "lblCCRoughMetaUV", "lblCCRoughMetaColorSpace", "lblCCRoughMetaPacking");
-	assignExistingMeta(Material::TextureType::ClearcoatNormal, "lblCCNormalMetaUV", "lblCCNormalMetaColorSpace", "lblCCNormalMetaPacking");
-	assignExistingMeta(Material::TextureType::SheenColor, "lblSheenColorMetaUV", "lblSheenColorMetaColorSpace", "lblSheenColorMetaPacking");
-	assignExistingMeta(Material::TextureType::SheenRoughness, "lblSheenRoughMetaUV", "lblSheenRoughMetaColorSpace", "lblSheenRoughMetaPacking");
-	assignExistingMeta(Material::TextureType::Iridescence, "lblIridFactorMetaUV", "lblIridFactorMetaColorSpace", "lblIridFactorMetaPacking");
-	assignExistingMeta(Material::TextureType::IridescenceThickness, "lblIridThicknessMetaUV", "lblIridThicknessMetaColorSpace", "lblIridThicknessMetaPacking");
-	assignExistingMeta(Material::TextureType::Transmission, "lblTransmissionMetaUV", "lblTransmissionMetaColorSpace", "lblTransmissionMetaPacking");
-	assignExistingMeta(Material::TextureType::IOR, "lblIORMetaUV", "lblIORMetaColorSpace", "lblIORMetaPacking");
-	assignExistingMeta(Material::TextureType::Thickness, "lblThicknessMetaUV", "lblThicknessMetaColorSpace", "lblThicknessMetaPacking");
-	assignExistingMeta(Material::TextureType::SpecularFactor, "lblSpecFactorMetaUV", "lblSpecFactorMetaColorSpace", "lblSpecFactorMetaPacking");
-	assignExistingMeta(Material::TextureType::SpecularColor, "lblSpecColorMetaUV", "lblSpecColorMetaColorSpace", "lblSpecColorMetaPacking");
-	assignExistingMeta(Material::TextureType::Anisotropy, "lblAnisotropyMetaUV", "lblAnisotropyMetaColorSpace", "lblAnisotropyMetaPacking");
-	assignExistingMeta(Material::TextureType::DiffuseTransmission, "lblDiffuseTransMetaUV", "lblDiffuseTransMetaColorSpace", "lblDiffuseTransMetaPacking");
-	assignExistingMeta(Material::TextureType::DiffuseTransmissionColor, "lblDiffuseTransColorMetaUV", "lblDiffuseTransColorMetaColorSpace", "lblDiffuseTransColorMetaPacking");
+	assignExistingMeta(Material::TextureType::Albedo, _ui->lblAlbedoMetaUV, _ui->lblAlbedoMetaColorSpace, _ui->lblAlbedoMetaPacking);
+	assignExistingMeta(Material::TextureType::Opacity, _ui->lblOpacityMetaUV, _ui->lblOpacityMetaColorSpace, _ui->lblOpacityMetaPacking);
+	assignExistingMeta(Material::TextureType::Emissive, _ui->lblEmissiveMetaUV, _ui->lblEmissiveMetaColorSpace, _ui->lblEmissiveMetaPacking);
+	assignExistingMeta(Material::TextureType::Metallic, _ui->lblMetallicMetaUV, _ui->lblMetallicMetaColorSpace, _ui->lblMetallicMetaPacking);
+	assignExistingMeta(Material::TextureType::AmbientOcclusion, _ui->lblAOMetaUV, _ui->lblAOMetaColorSpace, _ui->lblAOMetaPacking);
+	assignExistingMeta(Material::TextureType::Height, _ui->lblHeightMetaUV, _ui->lblHeightMetaColorSpace, _ui->lblHeightMetaPacking);
+	assignExistingMeta(Material::TextureType::Roughness, _ui->lblRoughnessMetaUV, _ui->lblRoughnessMetaColorSpace, _ui->lblRoughnessMetaPacking);
+	assignExistingMeta(Material::TextureType::Normal, _ui->lblNormalMetaUV, _ui->lblNormalMetaColorSpace, _ui->lblNormalMetaPacking);
+	assignExistingMeta(Material::TextureType::ClearcoatColor, _ui->lblCCColorMetaUV, _ui->lblCCColorMetaColorSpace, _ui->lblCCColorMetaPacking);
+	assignExistingMeta(Material::TextureType::ClearcoatRoughness, _ui->lblCCRoughMetaUV, _ui->lblCCRoughMetaColorSpace, _ui->lblCCRoughMetaPacking);
+	assignExistingMeta(Material::TextureType::ClearcoatNormal, _ui->lblCCNormalMetaUV, _ui->lblCCNormalMetaColorSpace, _ui->lblCCNormalMetaPacking);
+	assignExistingMeta(Material::TextureType::SheenColor, _ui->lblSheenColorMetaUV, _ui->lblSheenColorMetaColorSpace, _ui->lblSheenColorMetaPacking);
+	assignExistingMeta(Material::TextureType::SheenRoughness, _ui->lblSheenRoughMetaUV, _ui->lblSheenRoughMetaColorSpace, _ui->lblSheenRoughMetaPacking);
+	assignExistingMeta(Material::TextureType::Iridescence, _ui->lblIridFactorMetaUV, _ui->lblIridFactorMetaColorSpace, _ui->lblIridFactorMetaPacking);
+	assignExistingMeta(Material::TextureType::IridescenceThickness, _ui->lblIridThicknessMetaUV, _ui->lblIridThicknessMetaColorSpace, _ui->lblIridThicknessMetaPacking);
+	assignExistingMeta(Material::TextureType::Transmission, _ui->lblTransmissionMetaUV, _ui->lblTransmissionMetaColorSpace, _ui->lblTransmissionMetaPacking);
+	assignExistingMeta(Material::TextureType::IOR, _ui->lblIORMetaUV, _ui->lblIORMetaColorSpace, _ui->lblIORMetaPacking);
+	assignExistingMeta(Material::TextureType::Thickness, _ui->lblThicknessMetaUV, _ui->lblThicknessMetaColorSpace, _ui->lblThicknessMetaPacking);
+	assignExistingMeta(Material::TextureType::SpecularFactor, _ui->lblSpecFactorMetaUV, _ui->lblSpecFactorMetaColorSpace, _ui->lblSpecFactorMetaPacking);
+	assignExistingMeta(Material::TextureType::SpecularColor, _ui->lblSpecColorMetaUV, _ui->lblSpecColorMetaColorSpace, _ui->lblSpecColorMetaPacking);
+	assignExistingMeta(Material::TextureType::Anisotropy, _ui->lblAnisotropyMetaUV, _ui->lblAnisotropyMetaColorSpace, _ui->lblAnisotropyMetaPacking);
+	assignExistingMeta(Material::TextureType::DiffuseTransmission, _ui->lblDiffuseTransMetaUV, _ui->lblDiffuseTransMetaColorSpace, _ui->lblDiffuseTransMetaPacking);
+	assignExistingMeta(Material::TextureType::DiffuseTransmissionColor, _ui->lblDiffuseTransColorMetaUV, _ui->lblDiffuseTransColorMetaColorSpace, _ui->lblDiffuseTransColorMetaPacking);
 
 	for (auto it = _textureSlots.begin(); it != _textureSlots.end(); ++it)
 		updateTextureMetadata(it.key());

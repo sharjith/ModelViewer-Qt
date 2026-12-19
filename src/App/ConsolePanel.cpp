@@ -1,4 +1,5 @@
 #include "ConsolePanel.h"
+#include "LanguageManager.h"
 
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
@@ -29,6 +30,7 @@ ConsolePanel::ConsolePanel(QWidget* parent)
     // main.cpp) ends up on top of it, it becomes practically unreachable.
     // Back to a normal Qt::Window.
     setWindowTitle(tr("Console"));
+    connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this]() { setWindowTitle(tr("Console")); });
     setAttribute(Qt::WA_DeleteOnClose, false);
 
     QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());

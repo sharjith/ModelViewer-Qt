@@ -1,4 +1,5 @@
 #include "Workbench/WorkbenchDocumentTabs.h"
+#include "LanguageManager.h"
 
 #include <QAction>
 #include <QEvent>
@@ -107,6 +108,7 @@ QToolButton* WorkbenchDocumentTabs::buildWindowList(QWidget* parent)
 	windowList->setIcon(QIcon(glyph));
 	windowList->setIconSize(QSize(18, 18));
 	windowList->setToolTip(tr("Open documents"));
+	connect(&LanguageManager::instance(), &LanguageManager::languageChanged, windowList, [windowList]() { windowList->setToolTip(tr("Open documents")); });
 	windowList->setPopupMode(QToolButton::InstantPopup);
 	auto* windowMenu = new QMenu(windowList);
 	windowList->setMenu(windowMenu);

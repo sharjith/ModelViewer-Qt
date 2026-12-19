@@ -1,4 +1,4 @@
-﻿#include "ExplodedViewPanel.h"
+#include "ExplodedViewPanel.h"
 
 #include "CapturedStepsTreeWidget.h"
 #include "MeshSelectionEditor.h"
@@ -1084,6 +1084,12 @@ ExplodedViewPanel::ExplodedViewPanel(ViewportWidget* parent)
     // pattern this app uses instead of overriding changeEvent().
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this]() {
         retranslateUi(this);
+        // The texts the panel sets itself while it works (not part of the .ui) are put in the new language too.
+        if (comboBoxExplodeDepth && comboBoxExplodeDepth->count() > 0)
+            comboBoxExplodeDepth->setItemText(0, tr("All"));
+        updatePresetDirtyIndicator();
+        updateManualPlacementUi();
+        updateAssemblyPickButtonVisual(pushButtonSelectAssembly && pushButtonSelectAssembly->isChecked());
         });
 
     _draftPreviewTimer = new QTimer(this);

@@ -1,4 +1,5 @@
 #include "StartPageWidget.h"
+#include "LanguageManager.h"
 
 #include "MainWindow.h"
 #include "PathUtils.h"
@@ -397,6 +398,24 @@ StartPageWidget::StartPageWidget(QWidget* parent)
 	QSettings settings(QCoreApplication::organizationName(), QCoreApplication::applicationName());
 	_whatsNewDue = WhatsNew::dueOnStartup(settings);
 
+	buildUi();
+	applyTheme();
+	refreshRecentFiles();
+	connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, &StartPageWidget::rebuildForLanguage);
+}
+
+void StartPageWidget::rebuildForLanguage()
+{
+	setWindowTitle(tr("Start Page"));
+	_recentLayout = nullptr;
+	_showOnStartup = nullptr;
+	if (QLayout* old = layout()) {
+		while (QLayoutItem* item = old->takeAt(0)) {
+			if (QWidget* widget = item->widget()) widget->deleteLater();
+			delete item;
+		}
+		delete old;
+	}
 	buildUi();
 	applyTheme();
 	refreshRecentFiles();

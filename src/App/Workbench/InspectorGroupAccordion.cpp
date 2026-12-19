@@ -1,4 +1,5 @@
-﻿#include "Workbench/InspectorGroupAccordion.h"
+#include "Workbench/InspectorGroupAccordion.h"
+#include "LanguageManager.h"
 
 #include <QDebug>
 #include <QSplitter>
@@ -16,6 +17,8 @@ InspectorGroupAccordion::InspectorGroupAccordion(QSplitter* splitter, QTabWidget
 		auto* arrow = new QToolButton(_groups[group]);
 		arrow->setAutoRaise(true);
 		arrow->setToolTip(tr("Fold this group so the other one takes the whole height"));
+		connect(&LanguageManager::instance(), &LanguageManager::languageChanged, arrow,
+			[arrow]() { arrow->setToolTip(tr("Fold this group so the other one takes the whole height")); });
 		_groups[group]->setCornerWidget(arrow, Qt::TopRightCorner);
 		_arrows[group] = arrow;
 		// Clicks only; the log line tells whether a fold ever comes from anything else.
