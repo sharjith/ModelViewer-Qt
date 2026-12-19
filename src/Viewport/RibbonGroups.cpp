@@ -1,4 +1,5 @@
-﻿#include "RibbonGroups.h"
+#include "RibbonGroups.h"
+#include "LanguageManager.h"
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -8,8 +9,9 @@
 
 namespace RibbonGroups
 {
-void apply(QHBoxLayout* layout, const QStringList& captions)
+void apply(QHBoxLayout* layout, const std::function<QStringList()>& captionsFn)
 {
+    const QStringList captions = captionsFn();
     if (!layout || !layout->parentWidget())
         return;
     QWidget* parent = layout->parentWidget();
@@ -50,6 +52,8 @@ void apply(QHBoxLayout* layout, const QStringList& captions)
             caption->setTextFormat(Qt::PlainText);
             caption->setStyleSheet(QStringLiteral("QLabel#ribbonCaption { background: transparent; color: palette(window-text); font-size: 11px; font-weight: 500; padding: 0 0 1px 0; }"));
             column->addWidget(caption);
+            QObject::connect(&LanguageManager::instance(), &LanguageManager::languageChanged, caption,
+                [caption, captionsFn, index = group]() { caption->setText(captionsFn().value(index)); });
             layout->addWidget(wrapper);
         }
         else {

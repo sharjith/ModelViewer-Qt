@@ -1,4 +1,4 @@
-﻿#include "FileToolbar.h"
+#include "FileToolbar.h"
 #include "MainWindow.h"
 #include "LanguageManager.h"
 #include "FlyOutViewButton.h"
@@ -95,7 +95,7 @@ void FileToolbar::populate()
     addActionButton(QStringLiteral("actionUndo"));
     addActionButton(QStringLiteral("actionRedo"));
     row->addStretch();
-    RibbonGroups::apply(row, { tr("File"), tr("Save"), tr("Import and export"), tr("History") });
+    RibbonGroups::apply(row, [this]() { return QStringList { tr("File"), tr("Save"), tr("Import and export"), tr("History") }; });
     emit contentSizeChanged();
 }
 

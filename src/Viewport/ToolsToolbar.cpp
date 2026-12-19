@@ -1,4 +1,4 @@
-﻿#include "ToolsToolbar.h"
+#include "ToolsToolbar.h"
 #include "FlyOutViewButton.h"
 #include "RibbonGroups.h"
 #include "LanguageManager.h"
@@ -138,7 +138,7 @@ ToolsToolbar::ToolsToolbar(QWidget* parent) : QWidget(parent)
         _debugButton->setVisible(showDebug);
     }
     // Group the buttons under captions (the Texture Debugger section after the last divider stays as it is).
-    RibbonGroups::apply(commands, { tr("Analyse"), tr("Split and merge"), tr("Organise"), tr("Mesh editing"), tr("Reports") });
+    RibbonGroups::apply(commands, [this]() { return QStringList { tr("Analyse"), tr("Split and merge"), tr("Organise"), tr("Mesh editing"), tr("Reports") }; });
     // Resolve style-dependent button metrics before freezing content width.
     _content->ensurePolished();
     _content->setFixedWidth(commands->sizeHint().width());

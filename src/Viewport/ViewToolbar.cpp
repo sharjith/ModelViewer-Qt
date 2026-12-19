@@ -1,4 +1,4 @@
-﻿
+
 #include "ViewToolbar.h"
 #include "IsoCornerIcons.h"
 #include "FlyOutViewButton.h"
@@ -1120,7 +1120,7 @@ ViewToolbar::ViewToolbar(QWidget* viewport, QWidget* parent)
     retranslateUI();
 
     // The buttons between two dividers become one group with its caption.
-    RibbonGroups::apply(_mainLayout, { tr("Navigate"), tr("Camera"), tr("Views"), tr("Display"), tr("Section"), tr("Scene") });
+    RibbonGroups::apply(_mainLayout, [this]() { return QStringList { tr("Navigate"), tr("Camera"), tr("Views"), tr("Display"), tr("Section"), tr("Scene") }; });
 
     connect(&LanguageManager::instance(), &LanguageManager::languageChanged, this, [this]() {
         retranslateUI();

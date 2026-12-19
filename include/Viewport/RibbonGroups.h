@@ -1,5 +1,6 @@
-﻿#pragma once
+#pragma once
 #include <QStringList>
+#include <functional>
 
 class QHBoxLayout;
 
@@ -11,5 +12,6 @@ namespace RibbonGroups
     // The button icons, and the height the pages reserve: those icons plus the button padding, and the caption row.
     constexpr int kIconSize = 32;
     constexpr int kPageHeight = 72;
-    void apply(QHBoxLayout* layout, const QStringList& captions);
+    // captions() is called now and again whenever the language changes, so the captions follow the language: write the tr() calls inside it.
+    void apply(QHBoxLayout* layout, const std::function<QStringList()>& captions);
 }

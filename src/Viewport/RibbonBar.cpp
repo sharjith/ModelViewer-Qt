@@ -176,7 +176,7 @@ void RibbonBar::populateVisualization()
     _plotButton->setPopupMode(QToolButton::DelayedPopup);
     row->addWidget(_plotButton);
     row->addStretch();
-    RibbonGroups::apply(row, { tr("Render"), tr("Simulation"), tr("Plot") });
+    RibbonGroups::apply(row, [this]() { return QStringList { tr("Render"), tr("Simulation"), tr("Plot") }; });
     connect(_plotAction, &QAction::triggered, this, [this, plotMenuAction]() {
         auto* viewer = visualizationDocument();
         auto* dialog = viewer ? viewer->toolWindow<Plot3DPanel>() : nullptr;
